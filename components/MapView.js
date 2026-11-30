@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { THEMES } from '@/lib/places';
 import { ThemeChips } from './Filters';
 
-const START_LEVEL = 10; // 처음 지도 축척 (숫자가 클수록 넓게 보임. 예전 8)
+const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
 let sdkPromise = null;
 function loadKakao() {
@@ -142,7 +142,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     silent ? { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 } : { enableHighAccuracy: true, timeout: 8000 });
   }
 
-  function locate() { showMyLocation({ level: 5, silent: false }); }
+  function locate() { showMyLocation({ level: START_LEVEL, silent: false }); }
 
   return (
     <div className="screen home-screen">
