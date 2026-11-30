@@ -193,7 +193,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         {shiftSummary.length > 0 && <div className="cal-read-shifts">{shiftSummary}</div>}
         {(together.length > 0 || dayBookings.length > 0) && (
           <div className="field">
-            <label>이날 하자 💕</label>
+            <label>To Do</label>
             {together.map((p) => planRow(p, false))}
             {bookingRows}
           </div>
@@ -272,7 +272,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       </div>
 
       <div className="field">
-        <label>이날 하자 💕</label>
+        <label>To Do</label>
         {together.map((p) => planRow(p, true))}
         {bookingRows}
         <input className="input" maxLength={60} placeholder="예: 성수 팝업 가기, 영화 보기" value={title}
