@@ -15,7 +15,7 @@ function loadKakao() {
   if (sdkPromise) return sdkPromise;
   sdkPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_JS_KEY}&autoload=false`;
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_JS_KEY}&autoload=false&libraries=clusterer`;
     s.async = true;
     s.onload = () => window.kakao.maps.load(() => resolve(window.kakao));
     s.onerror = () => { sdkPromise = null; reject(new Error('카카오맵을 불러오지 못했어요')); };
@@ -23,6 +23,14 @@ function loadKakao() {
   });
   return sdkPromise;
 }
+
+// 핀 묶음(클러스터): 이 축척보다 넓게 볼 때만 가까운 핀을 숫자 동그라미로 묶음
+const CLUSTER_MIN_LEVEL = 6;
+const clusterStyle = (size, font) => ({
+  width: `${size}px`, height: `${size}px`, lineHeight: `${size - 6}px`, borderRadius: '50%',
+  background: '#ff7a59', color: '#fff', border: '3px solid #fff', textAlign: 'center',
+  fontWeight: '700', fontSize: `${font}px`, boxShadow: '0 2px 8px rgba(0,0,0,.25)',
+});
 
 function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,6 +40,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
+  const clusterRef = useRef(null);
   const myLoc = useRef(null);
   const myPos = useRef(null);   // 마지막으로 받은 내 위치 { lat, lng }
   const nearSeq = useRef(0);    // '내 근처 맞춤' 요청 번호 (늦게 온 위치 응답 무시용)
@@ -84,6 +93,15 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         center: new kakao.maps.LatLng(37.5665, 126.978), // 위치를 못 받으면 서울
         level: START_LEVEL,
       });
+      // 묶음을 누르면 기본 동작으로 그쪽으로 확대됨
+      clusterRef.current = new kakao.maps.MarkerClusterer({
+        map: mapRef.current,
+        averageCenter: true,
+        minLevel: CLUSTER_MIN_LEVEL,
+        gridSize: 70,
+        calculator: [10, 30],
+        styles: [clusterStyle(40, 14), clusterStyle(48, 15), clusterStyle(56, 16)],
+      });
       draw(false);
       setReady(true);
       kakao.maps.event.addListener(mapRef.current, 'click', () => setPeekId(null));
@@ -128,6 +146,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     const kakao = window.kakao;
     const map = mapRef.current;
     if (!kakao || !map) return;
+    const cluster = clusterRef.current;
+    if (cluster) cluster.clear();
     overlays.current.forEach((o) => o.setMap(null));
     overlays.current = [];
     pinNodes.current = new Map();
@@ -148,11 +168,12 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       if (selected) node.classList.add('on');
       const ov = new kakao.maps.CustomOverlay({ position: pos, content: node, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: selected ? 100 : 0 });
       pinNodes.current.set(p.id, { node, ov });
-      ov.setMap(map);
+      if (!cluster) ov.setMap(map);
       overlays.current.push(ov);
       bounds.extend(pos);
       n++;
     });
+    if (cluster) cluster.addMarkers(overlays.current);
     if (fit && n > 0) {
       if (n === 1) { map.setCenter(bounds.getSouthWest()); map.setLevel(4); }
       else map.setBounds(bounds, 50, 30, 30, 30);
