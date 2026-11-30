@@ -18,6 +18,7 @@ export default function Home() {
   const [tab, setTab] = useState('map');
   const [filters, setFilters] = useState({ theme: 'all', sido: 'all', status: 'all' });
   const [adding, setAdding] = useState(null);   // null | { text }
+  const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소
   const [selectedId, setSelectedId] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
@@ -56,6 +57,7 @@ export default function Home() {
   const loadPlaces = useCallback(async () => {
     const { data } = await supabase.from('places').select('*').order('created_at', { ascending: false });
     setPlaces(data || []);
+    return data || [];
   }, []);
 
   useEffect(() => {
@@ -96,6 +98,7 @@ export default function Home() {
     <div className="app">
       {tab === 'map' && (
         <MapView places={filtered} allPlaces={places} theme={filters.theme}
+          focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={(theme) => setFilters({ ...filters, theme })} onSelect={(p) => setSelectedId(p.id)}
           header={<HomeHeader couple={couple} members={members} onEdit={() => setEditCouple(true)} />} />
       )}
@@ -130,7 +133,20 @@ export default function Home() {
       {adding && (
         <AddSheet coupleId={couple.id} userId={session.user.id} initialText={adding.text}
           onClose={() => setAdding(null)}
-          onSaved={(name) => { setAdding(null); loadPlaces(); toast(`'${name}' 저장했어요 💕`); }} />
+          onSaved={async (name, id) => {
+            setAdding(null);
+            toast(`'${name}' 저장했어요 💕`);
+            const list = await loadPlaces();
+            const p = list.find((x) => x.id === id);
+            if (!p || p.lat == null) return;
+            // 지금 필터에 안 걸리는 곳이면 필터를 풀어서 핀이 보이게
+            const hidden = (filters.theme !== 'all' && filters.theme !== p.theme) ||
+              (filters.sido !== 'all' && filters.sido !== p.region_sido) ||
+              (filters.status !== 'all' && filters.status !== p.status);
+            if (hidden) setFilters({ theme: 'all', sido: 'all', status: 'all' });
+            setTab('map');
+            setFocusId(id);
+          }} />
       )}
       {selected && (
         <DetailSheet key={selected.id} place={selected} members={members}

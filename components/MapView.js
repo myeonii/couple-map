@@ -23,12 +23,13 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header }) {
+export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
   const myLoc = useRef(null);
   const [err, setErr] = useState('');
+  const [ready, setReady] = useState(false);
   const [panel, setPanel] = useState(false);
 
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
@@ -47,6 +48,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         level: 8,
       });
       draw(false); // 처음엔 서울 중심 그대로
+      setReady(true);
     }).catch((e) => setErr(e?.message || '지도 로딩 실패'));
     // 카드 크기가 바뀌면(화면 회전, 주소창 등) 지도 다시 맞추기
     const onResize = () => mapRef.current?.relayout();
@@ -63,6 +65,19 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     draw(themeChanged);
     /* eslint-disable-next-line */
   }, [places, theme]);
+
+  // 방금 저장한 장소로 이동 (마커 다시 그린 뒤에 실행되도록 위 효과 다음에 둠)
+  useEffect(() => {
+    if (!ready || !focusId) return;
+    const p = allPlaces.find((x) => x.id === focusId);
+    if (!p) return; // 아직 목록에 안 들어왔으면 다음 갱신 때
+    if (p.lat != null) {
+      mapRef.current.setLevel(4);
+      mapRef.current.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
+    }
+    onFocused();
+    /* eslint-disable-next-line */
+  }, [ready, focusId, allPlaces]);
 
   function draw(fit) {
     const kakao = window.kakao;
