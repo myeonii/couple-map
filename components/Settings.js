@@ -2,12 +2,32 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
-export default function Settings({ couple, members, me, toast, onEditCouple }) {
+export default function Settings({ couple, members, me, toast, onEditCouple, onLeft }) {
   const partner = members.find((m) => m.user_id !== me.id);
   const [pwOpen, setPwOpen] = useState(false);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
+
+  async function leave() {
+    const alone = !partner;
+    const msg = alone
+      ? `혼자 남은 공간이라 나가면 '${couple.name}'의 장소와 위시가 모두 지워져요. 되돌릴 수 없어요. 그래도 나갈까요?`
+      : `'${couple.name}'에서 나갈까요? 장소와 위시는 상대방에게 그대로 남아요.`;
+    if (!confirm(msg)) return;
+    if (alone && !confirm('정말 모두 지울까요? 마지막 확인이에요.')) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('leave_couple', { p_delete_space: alone });
+    setBusy(false);
+    if (error) {
+      toast(/could not find|does not exist/i.test(error.message)
+        ? 'DB에 leave_couple 함수가 아직 없어요. schema.sql 맨 아래 블록을 실행해 주세요'
+        : error.message === 'LAST_MEMBER' ? '혼자 남은 공간이에요. 다시 시도해 주세요' : error.message);
+      return;
+    }
+    toast('공간에서 나왔어요');
+    onLeft();
+  }
 
   async function savePassword() {
     setBusy(true);
@@ -75,6 +95,11 @@ export default function Settings({ couple, members, me, toast, onEditCouple }) {
             </form>
           )}
         </div>
+
+        <button className="menu-item" disabled={busy} onClick={leave}>
+          <span style={{ color: '#e5484d' }}>이 공간에서 나가기</span>
+          <span className="hint" style={{ margin: 0 }}>{partner ? '데이터는 상대방에게 남아요' : '혼자라 공간이 지워져요'}</span>
+        </button>
 
         <button className="menu-item" onClick={() => supabase.auth.signOut()}>
           <span>로그아웃</span><span className="hint" style={{ margin: 0 }}>{me.email}</span>

@@ -205,3 +205,26 @@ end $$;
 drop trigger if exists places_unlink_wishes on public.places;
 create trigger places_unlink_wishes after delete on public.places
   for each row execute function public.unlink_deleted_place();
+
+-- =========================================================
+-- 공간에서 나가기 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- 상대가 남아 있으면 나만 빠지고 데이터는 그대로.
+-- 혼자 남은 공간이면 p_delete_space = true 일 때만 공간(장소·위시 포함)을 지우고 나가요.
+-- =========================================================
+create or replace function public.leave_couple(p_delete_space boolean default false)
+returns void language plpgsql security definer set search_path = public as $$
+declare cid uuid; n int;
+begin
+  if auth.uid() is null then raise exception '로그인이 필요해요'; end if;
+  select couple_id into cid from members where user_id = auth.uid();
+  if cid is null then raise exception '들어가 있는 공간이 없어요'; end if;
+  select count(*) into n from members where couple_id = cid;
+  if n <= 1 and not p_delete_space then
+    raise exception 'LAST_MEMBER';
+  end if;
+  delete from members where user_id = auth.uid();
+  if n <= 1 then delete from couples where id = cid; end if;
+end $$;
+
+revoke all on function public.leave_couple(boolean) from public, anon;
+grant execute on function public.leave_couple(boolean) to authenticated;

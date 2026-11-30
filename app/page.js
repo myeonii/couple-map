@@ -108,7 +108,8 @@ export default function Home() {
           onPlaceAdded={loadPlaces}
           onOpenPlace={(p) => setSelectedId(p.id)} />
       )}
-      {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)} />}
+      {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
+        onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
 
       <nav className="tabbar">
         <button className={`tab ${tab === 'map' ? 'on' : ''}`} onClick={() => setTab('map')}>
