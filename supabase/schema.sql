@@ -339,3 +339,8 @@ alter table public.couples add column if not exists note_at timestamptz;
 do $$ begin
   alter publication supabase_realtime add table public.couples;
 exception when others then null; end $$;
+
+-- =========================================================
+-- 다음 데이트 날짜 (타이틀 밑 한 줄) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.couples add column if not exists next_date date;

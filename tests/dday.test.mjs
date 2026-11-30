@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayCount, nextAnniversary, todayYmd, formatYmd } from '../lib/dday.js';
+import { dayCount, nextAnniversary, todayYmd, formatYmd, nextDateLabel } from '../lib/dday.js';
 
 test('시작한 날이 1일', () => {
   assert.equal(dayCount('2026-01-01', '2026-01-01'), 1);
@@ -28,4 +28,12 @@ test('시작 전이면 기념일 없음, 날짜 포맷', () => {
   assert.equal(nextAnniversary('2027-01-01', '2026-11-30'), null);
   assert.equal(formatYmd('2026-03-05'), '2026.3.5');
   assert.equal(todayYmd(new Date(2026, 10, 30)), '2026-11-30');
+});
+
+test('다음 데이트 표시', () => {
+  assert.deepEqual(nextDateLabel('2026-12-06', '2026-11-30'), { date: '12.6(일)', when: 'D-6' });
+  assert.equal(nextDateLabel('2026-12-01', '2026-11-30').when, '내일');
+  assert.equal(nextDateLabel('2026-11-30', '2026-11-30').when, '오늘');
+  assert.equal(nextDateLabel('2026-11-29', '2026-11-30'), null); // 지나면 안 보임
+  assert.equal(nextDateLabel(null, '2026-11-30'), null);
 });

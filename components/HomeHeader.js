@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { dayCount, todayYmd, formatYmd } from '@/lib/dday';
+import { dayCount, todayYmd, formatYmd, nextDateLabel } from '@/lib/dday';
 import Sheet from './Sheet';
 
 export function CoupleEditSheet({ couple, onClose, onSaved }) {
@@ -97,9 +97,43 @@ function ago(iso) {
   return `${Math.round(h / 24)}일 전`;
 }
 
+// 다음 데이트 날짜 고르기
+function NextDateSheet({ couple, onClose, onSaved }) {
+  const [date, setDate] = useState(couple.next_date || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function save(value) {
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('couples').update({ next_date: value || null }).eq('id', couple.id);
+    setBusy(false);
+    if (error) {
+      setErr(/next_date/.test(error.message) ? "DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '다음 데이트' 블록을 실행해 주세요" : error.message);
+      return;
+    }
+    onSaved(value ? '다음 데이트를 정했어요 💕' : '다음 데이트를 지웠어요');
+  }
+
+  return (
+    <Sheet title="다음 데이트 💕" onClose={onClose}>
+      <input className="input" type="date" min={todayYmd()} value={date} onChange={(e) => setDate(e.target.value)} />
+      {err && <div className="error">{err}</div>}
+      <button className="btn primary block" style={{ marginTop: 12 }} disabled={busy || !date || date === couple.next_date}
+        onClick={() => save(date)}>
+        {busy ? <span className="spinner" /> : '저장'}
+      </button>
+      {couple.next_date && (
+        <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => save('')}>지우기</button>
+      )}
+    </Sheet>
+  );
+}
+
 export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
   const [editing, setEditing] = useState(false);
+  const [pickingDate, setPickingDate] = useState(false);
   const today = todayYmd();
+  const next = nextDateLabel(couple.next_date, today); // 지났으면 null → '정하기' 안내
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
   const names = members.map((m) => m.nickname).filter(Boolean);
   const writer = couple.note_by && members.find((m) => m.user_id === couple.note_by)?.nickname;
@@ -118,6 +152,11 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
         <div className="home-title-row">
           <h1 className="home-title">{couple.name || '우리'}</h1>
         </div>
+        <button className={`next-date ${next ? '' : 'unset'}`} onClick={() => setPickingDate(true)}>
+          {next
+            ? <>다음 데이트 {next.date} · <b>{next.when}</b></>
+            : '다음 데이트 정하기 ›'}
+        </button>
       </div>
 
       <button className={`postit ${couple.note ? '' : 'postit-empty'}`} onClick={() => setEditing(true)} aria-label="오늘의 한마디">
@@ -131,6 +170,10 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
       {editing && (
         <NoteSheet couple={couple} userId={userId} writer={writer} onClose={() => setEditing(false)}
           onSaved={(m) => { setEditing(false); onNoteSaved(m); }} />
+      )}
+      {pickingDate && (
+        <NextDateSheet couple={couple} onClose={() => setPickingDate(false)}
+          onSaved={(m) => { setPickingDate(false); onNoteSaved(m); }} />
       )}
     </header>
   );
