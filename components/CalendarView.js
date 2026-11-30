@@ -28,6 +28,8 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   const [title, setTitle] = useState('');
   const [placeId, setPlaceId] = useState('');
   const [wishId, setWishId] = useState('');
+  const [picker, setPicker] = useState(null); // 'place' | 'wish' | null (붙이기 검색 열림)
+  const [pickQ, setPickQ] = useState('');
   const [myTitle, setMyTitle] = useState('');      // 개인 일정
   const [myWho, setMyWho] = useState(userId);
   const [wishes, setWishes] = useState([]);
@@ -39,6 +41,15 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   }, []);
   const wishOf = (id) => wishes.find((w) => w.id === id);
   const short = (t, n = 24) => (t.length > n ? `${t.slice(0, n)}…` : t);
+  // 붙이기 검색: 비어 있으면 최근 것(장소는 최근 저장, 위시는 아직 안 한 것 먼저) 6개, 치면 맞는 것 6개
+  const q = pickQ.trim().toLowerCase();
+  const pickResults = picker === 'place'
+    ? places.filter((p) => !q || `${p.name} ${p.address || ''}`.toLowerCase().includes(q)).slice(0, 6)
+      .map((p) => ({ id: p.id, label: `📍 ${p.name}`, sub: p.region_sigungu || '' }))
+    : picker === 'wish'
+      ? wishes.filter((w) => !q || w.content.toLowerCase().includes(q)).slice(0, 6)
+        .map((w) => ({ id: w.id, label: `${w.done ? '✓' : '✍️'} ${short(w.content.replace(/\s+/g, ' '), 30)}` }))
+      : [];
   const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const placeOf = (id) => places.find((p) => p.id === id);
   const sortedPlaces = useMemo(() => [...places].sort((a, b) => a.name.localeCompare(b.name)), [places]);
@@ -239,7 +250,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
               );
             }
             return (
-              <div key={m.user_id} className="cal-shift-pick">
+              <div key={m.user_id} className={`cal-shift-pick ${cur ? 'has-pick' : ''}`}>
                 <b className="who">{nick(m)}</b>
                 {[...SHIFT_ORDER, 'sub_morning', 'sub_night'].map((k) => (
                   <button key={k} disabled={busy} className={cur === k ? 'on' : ''}
@@ -277,26 +288,30 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
           <input className="input" maxLength={60} placeholder="할 일 적기" value={title}
             onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); } }} />
-          <label className={`todo-attach ${placeId ? 'on' : ''}`} aria-label="장소 붙이기">
-            📍
-            <select value={placeId} onChange={(e) => setPlaceId(e.target.value)}>
-              <option value="">장소 안 붙임</option>
-              {sortedPlaces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
-          <label className={`todo-attach ${wishId ? 'on' : ''}`} aria-label="위시 붙이기">
-            ✍️
-            <select value={wishId} onChange={(e) => setWishId(e.target.value)}>
-              <option value="">위시 안 붙임</option>
-              {wishes.map((w) => <option key={w.id} value={w.id}>{w.done ? '✓ ' : ''}{short(w.content.replace(/\s+/g, ' '))}</option>)}
-            </select>
-          </label>
           <button className="btn primary sm todo-add-btn" disabled={busy || (!title.trim() && !placeId && !wishId)} onClick={addPlan}>추가</button>
         </div>
-        {(placeId || wishId) && (
-          <div className="todo-picked">
-            {placeId && <span className="place-chip">📍 {placeOf(placeId)?.name}<button className="chip-x" aria-label="장소 빼기" onClick={() => setPlaceId('')}>✕</button></span>}
-            {wishId && <span className="place-chip wish-link">✍️ {short(wishOf(wishId)?.content || '', 14)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishId('')}>✕</button></span>}
+        {/* 붙인 것 칩 + 붙이기 버튼. 누르면 검색칸이 열림 (비어 있으면 최근 6개) */}
+        <div className="todo-picked">
+          {placeId
+            ? <span className="place-chip">📍 {placeOf(placeId)?.name}<button className="chip-x" aria-label="장소 빼기" onClick={() => setPlaceId('')}>✕</button></span>
+            : <button className={`todo-attach-btn ${picker === 'place' ? 'on' : ''}`} onClick={() => { setPicker(picker === 'place' ? null : 'place'); setPickQ(''); }}>📍 장소 붙이기</button>}
+          {wishId
+            ? <span className="place-chip wish-link">✍️ {short(wishOf(wishId)?.content || '', 14)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishId('')}>✕</button></span>
+            : <button className={`todo-attach-btn ${picker === 'wish' ? 'on' : ''}`} onClick={() => { setPicker(picker === 'wish' ? null : 'wish'); setPickQ(''); }}>✍️ 위시 붙이기</button>}
+        </div>
+        {picker && (
+          <div className="todo-search">
+            <input className="input" autoFocus value={pickQ} onChange={(e) => setPickQ(e.target.value)}
+              placeholder={picker === 'place' ? '장소 이름으로 찾기' : '위시 내용으로 찾기'} />
+            {pickResults.map((r) => (
+              <button key={r.id} className="todo-search-item" onClick={() => {
+                if (picker === 'place') setPlaceId(r.id); else setWishId(r.id);
+                setPicker(null); setPickQ('');
+              }}>
+                <span>{r.label}</span>{r.sub && <span className="sub">{r.sub}</span>}
+              </button>
+            ))}
+            {pickResults.length === 0 && <p className="hint">맞는 {picker === 'place' ? '장소' : '위시'}가 없어요</p>}
           </div>
         )}
       </div>
