@@ -9,6 +9,7 @@ import { BookingSheet } from './BookingView';
 import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
 import { todayYmd } from '@/lib/dday';
 import AutoTextarea from './AutoTextarea';
+import { extractTags, stripTags, countTags } from '@/lib/tags';
 
 function fmtDate(iso) {
   const d = new Date(iso);
@@ -67,7 +68,12 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     const linked = placeIds.map((id) => places.find((p) => p.id === id)).filter(Boolean);
     return (
       <Sheet title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}>
-        <div className="wish-read">{wish.content}</div>
+        {extractTags(wish.content).length > 0 && (
+          <div className="wish-tags" style={{ margin: '0 0 8px' }}>
+            {extractTags(wish.content).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
+          </div>
+        )}
+        <div className="wish-read">{stripTags(wish.content)}</div>
         <div className="hint" style={{ margin: '6px 2px 14px' }}>{[writer, fmtDate(wish.created_at)].filter(Boolean).join(' · ')}</div>
         {linked.length > 0 && (
           <div className="field">
@@ -138,6 +144,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const [wishes, setWishes] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState('todo');
+  const [tag, setTag] = useState('all'); // 태그 칩 (#여행 등)
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -181,7 +188,11 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const placeOf = (id) => places.find((p) => p.id === id);
   const todo = wishes.filter((w) => !w.done);
   const done = wishes.filter((w) => w.done);
-  const shown = view === 'todo' ? todo : done;
+  const inView = view === 'todo' ? todo : done;
+  // 태그(#여행 등)로 거르기: 지금 보는 목록(하고 싶은 것/해본 것)에서 쓴 태그만 칩으로
+  const tagCounts = countTags(inView, (w) => w.content);
+  const activeTag = tagCounts.some(([t]) => t === tag) ? tag : 'all';
+  const shown = activeTag === 'all' ? inView : inView.filter((w) => extractTags(w.content).includes(activeTag));
   const editing = wishes.find((w) => w.id === editingId);
 
   return (
@@ -198,12 +209,22 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
             ✓ 해본 것 <span className="n">{done.length}</span>
           </button>
         </div>
+        {tagCounts.length > 0 && (
+          <div className="chips wish-tag-chips">
+            <button className={`chip ${activeTag === 'all' ? 'on' : ''}`} onClick={() => setTag('all')}>전체</button>
+            {tagCounts.map(([t, n]) => (
+              <button key={t} className={`chip ${activeTag === t ? 'on' : ''}`} onClick={() => setTag(activeTag === t ? 'all' : t)}>
+                #{t} <span className="n">{n}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="list">
         <div className="wish-compose">
           <AutoTextarea minRows={4} className="wish-input" value={draft} onChange={(e) => setDraft(e.target.value)}
-            placeholder={'하고 싶은 걸 자유롭게 적어요\n예: 가을에 단풍 보면서 기차 타고 강릉 가기, 바다 앞 카페에서 책 읽기'} />
+            placeholder={'하고 싶은 걸 자유롭게 적어요. #태그 를 붙이면 나눠 볼 수 있어요\n예: 가을에 기차 타고 강릉 가기 #여행'} />
           <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !draft.trim()} onClick={add}>
             {busy ? <span className="spinner" /> : '위시 추가'}
           </button>
@@ -228,7 +249,8 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
               </button>
               {/* 한 줄 카드: 내용은 한 줄로 자르고, 붙은 장소·티켓·인스타는 개수만. 누르면 자세히(수정 창) */}
               <button className="body wish-line" onClick={() => setEditingId(w.id)}>
-                <span className="text">{w.content.replace(/\s*\n\s*/g, ' ')}</span>
+                {extractTags(w.content).slice(0, 2).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
+                <span className="text">{stripTags(w.content).replace(/\s*\n\s*/g, ' ')}</span>
                 {(linked.length > 0 || bks.length > 0 || instaN > 0) && (
                   <span className="wish-counts">
                     {linked.length > 0 && <span>📍{linked.length}</span>}
