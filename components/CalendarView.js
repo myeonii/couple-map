@@ -299,10 +299,8 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
           );
         })}
       </div>
-      {/* 달력 아래 안내 문구 */}
-      <div className="cal-foot">
-        <p className="hint"><span className="cal-heart">♥</span> 둘 다 쉬는 날<br />날짜를 누르면 근무를 고치고 할 일을 적어요<br />몇 달치 근무는 ⚙️ 설정 → 근무 채우기</p>
-      </div>
+      {/* 달력 아래 여백 (하단 탭에 마지막 줄이 가리지 않게) */}
+      <div className="cal-foot" />
 
       {openDay && (
         <DaySheet key={`day-${openDay}`} day={openDay} coupleId={coupleId} userId={userId} members={members}
