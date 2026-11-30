@@ -135,28 +135,25 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
   const today = todayYmd();
   const next = nextDateLabel(couple.next_date, today); // 지났으면 null → '정하기' 안내
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
-  const names = members.map((m) => m.nickname).filter(Boolean);
   const writer = couple.note_by && members.find((m) => m.user_id === couple.note_by)?.nickname;
 
   return (
     <header className="home-head">
       <div className="home-head-text">
-        <div className="home-top">
-          <span className="home-names">
-            {names.length ? names.join(' 💕 ') : '우리 갈 곳'}
-            {days != null && days > 0 && (
-              <span className="home-days" title={`${formatYmd(couple.started_on)}부터`}> · {days.toLocaleString()}일</span>
-            )}
-          </span>
-        </div>
         <div className="home-title-row">
           <h1 className="home-title">{couple.name || '우리'}</h1>
         </div>
-        <button className={`next-date ${next ? '' : 'unset'}`} onClick={() => setPickingDate(true)}>
-          {next
-            ? <>다음 데이트 {next.date} · <b>{next.when}</b></>
-            : '다음 데이트 정하기 ›'}
-        </button>
+        {/* 타이틀 밑 한 줄: ○일 · 다음 데이트 */}
+        <div className="home-sub">
+          {days != null && days > 0 && (
+            <span className="home-days" title={`${formatYmd(couple.started_on)}부터`}>{days.toLocaleString()}일</span>
+          )}
+          <button className={`next-date ${next ? '' : 'unset'}`} onClick={() => setPickingDate(true)}>
+            {next
+              ? <>다음 데이트 {next.date} <b>{next.when}</b></>
+              : '다음 데이트 정하기 ›'}
+          </button>
+        </div>
       </div>
 
       <button className={`postit ${couple.note ? '' : 'postit-empty'}`} onClick={() => setEditing(true)} aria-label="오늘의 한마디">
