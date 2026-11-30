@@ -136,21 +136,17 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   }
 
   // 같이 할 일 한 줄. 제목이 붙인 장소·위시 이름과 같으면 칩을 따로 달지 않고 제목에 아이콘만
+  // 같이 할 일 한 줄: 글자는 제목 한 번만. 붙인 위시·장소는 제목 앞 아이콘(✍️ 📍)으로만, 장소가 있으면 눌러서 상세
   const planRow = (p, editable) => {
     const place = p.place_id && placeOf(p.place_id);
     const wish = p.wish_id && wishOf(p.wish_id);
-    const same = (t) => t && t.replace(/\s+/g, ' ').slice(0, 60).trim() === p.title.trim();
-    const placeSame = place && same(place.name);
-    const wishSame = wish && same(wish.content);
+    const icons = `${wish ? '✍️' : ''}${place ? '📍' : ''}`;
+    const label = <>{icons && <span className="cal-plan-icons">{icons}</span>}{p.title}</>;
     return (
       <div key={p.id} className="cal-plan-item">
-        {placeSame ? (
-          <button className="t cal-plan-link" onClick={() => onOpenPlace(place)}>📍 {p.title} ›</button>
-        ) : (
-          <span className="t">{wishSame ? '✍️ ' : ''}{p.title}</span>
-        )}
-        {place && !placeSame && <button className="place-chip" onClick={() => onOpenPlace(place)}>📍 {place.name}</button>}
-        {wish && !wishSame && <span className="place-chip wish-link">✍️ {short(wish.content, 14)}</span>}
+        {place
+          ? <button className="t cal-plan-link" onClick={() => onOpenPlace(place)}>{label} ›</button>
+          : <span className="t">{label}</span>}
         {editable && <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>}
       </div>
     );
