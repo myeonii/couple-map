@@ -11,6 +11,7 @@ import WishView from '@/components/WishView';
 import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
 import BookingView from '@/components/BookingView';
 import VisitSheet from '@/components/VisitSheet';
+import TabIcon from '@/components/TabIcon';
 
 export default function Home() {
   const [session, setSession] = useState(undefined); // undefined = 확인 중
@@ -157,21 +158,21 @@ export default function Home() {
 
       <nav className="tabbar">
         <button className={`tab ${tab === 'map' ? 'on' : ''}`} onClick={() => setTab('map')}>
-          <span className="ico">🗺️</span>지도
+          <TabIcon name="map" />지도
         </button>
         <button className={`tab ${tab === 'list' ? 'on' : ''}`} onClick={() => {
           // 목록 탭을 누르면 항상 내 주변부터 (테마·상태 필터는 그대로)
           setFilters((f) => ({ ...f, sido: 'near', sigungu: 'all' }));
           setTab('list');
         }}>
-          <span className="ico">📋</span>목록
+          <TabIcon name="list" />목록
         </button>
         <button className="tab-add" onClick={() => setAdding({ text: '' })} aria-label="장소 추가"><span>＋</span></button>
         <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => setTab('wish')}>
-          <span className="ico">✍️</span>위시
+          <TabIcon name="wish" />위시
         </button>
         <button className={`tab ${tab === 'settings' ? 'on' : ''}`} onClick={() => setTab('settings')}>
-          <span className="ico">⚙️</span>설정
+          <TabIcon name="settings" />설정
         </button>
       </nav>
 

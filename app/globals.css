@@ -44,9 +44,9 @@ a { color: inherit; text-decoration: none; }
   background: rgba(255,255,255,.97); border-top: 1px solid var(--line);
 }
 .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--sub); height: 100%; justify-content: center; }
-.tab .ico { font-size: 22px; line-height: 1; filter: grayscale(1); opacity: .55; }
+.tab .ico { width: 24px; height: 24px; stroke-width: 1.8; } /* 선 아이콘, 색은 글자색 따라감 */
 .tab.on { color: var(--text); font-weight: 600; }
-.tab.on .ico { filter: none; opacity: 1; }
+.tab.on .ico { stroke-width: 2.2; }
 .tab-add { display: flex; justify-content: center; }
 .tab-add span {
   width: 52px; height: 52px; border-radius: 18px; background: var(--point); color: #fff;
