@@ -2,28 +2,51 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
+const AUTH_ERRORS = [
+  [/invalid login credentials/i, '이메일이나 비밀번호가 맞지 않아요'],
+  [/already registered|already been registered/i, '이미 가입된 이메일이에요. 로그인 탭에서 들어와 주세요'],
+  [/password should be at least/i, '비밀번호는 6자 이상이어야 해요'],
+  [/email not confirmed/i, 'Supabase에서 Confirm email 설정을 꺼 주세요 (README 참고)'],
+  [/unable to validate email|invalid email/i, '이메일 형식이 올바르지 않아요'],
+  [/rate limit|too many/i, '시도가 너무 많아요. 잠시 후 다시 해 주세요'],
+];
+const korean = (msg) => (AUTH_ERRORS.find(([re]) => re.test(msg)) || [, msg])[1];
+
 export function Login() {
+  const [mode, setMode] = useState('login'); // login | signup
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
 
-  async function send() {
-    setBusy(true); setErr('');
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined },
-    });
+  const signup = mode === 'signup';
+  const ready = email.trim() && pw.length >= 6 && (!signup || pw === pw2);
+
+  async function submit() {
+    if (!ready) return;
+    setBusy(true); setErr(''); setInfo('');
+    const creds = { email: email.trim(), password: pw };
+    const { data, error } = signup
+      ? await supabase.auth.signUp(creds)
+      : await supabase.auth.signInWithPassword(creds);
     setBusy(false);
-    if (error) setErr(error.message); else setSent(true);
+    if (error) { setErr(korean(error.message)); return; }
+    // 이메일 인증이 켜져 있으면 세션 없이 돌아옴
+    if (signup && !data.session) setInfo('가입은 됐지만 이메일 인증이 켜져 있어요. Supabase에서 Confirm email을 끄고 로그인해 주세요');
   }
 
-  async function verify() {
-    setBusy(true); setErr('');
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+  async function sendLink() {
+    if (!email.trim()) { setErr('이메일을 먼저 입력해 주세요'); return; }
+    setBusy(true); setErr(''); setInfo('');
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin },
+    });
     setBusy(false);
-    if (error) setErr('코드가 맞지 않거나 만료됐어요');
+    if (error) setErr(korean(error.message));
+    else setInfo('메일로 로그인 링크를 보냈어요. 로그인한 뒤 설정에서 비밀번호를 정해 주세요');
   }
 
   return (
@@ -33,34 +56,41 @@ export function Login() {
         <h1>우리 갈 곳</h1>
         <p>둘이 가고 싶은 곳을 한 지도에</p>
       </div>
-      {!sent ? (
-        <>
+      <div className="seg">
+        <button className={!signup ? 'on' : ''} onClick={() => { setMode('login'); setErr(''); setInfo(''); }}>로그인</button>
+        <button className={signup ? 'on' : ''} onClick={() => { setMode('signup'); setErr(''); setInfo(''); }}>회원가입</button>
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="field">
+          <label>이메일</label>
+          <input className="input" type="email" inputMode="email" autoComplete="email"
+            placeholder="me@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="field">
+          <label>비밀번호 {signup && <span style={{ fontWeight: 400 }}>· 6자 이상</span>}</label>
+          <input className="input" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
+            value={pw} onChange={(e) => setPw(e.target.value)} />
+        </div>
+        {signup && (
           <div className="field">
-            <label>이메일</label>
-            <input className="input" type="email" inputMode="email" autoComplete="email"
-              placeholder="me@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label>비밀번호 확인</label>
+            <input className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+            {pw2 && pw !== pw2 && <p className="hint" style={{ color: '#e5484d' }}>비밀번호가 서로 달라요</p>}
           </div>
-          {err && <div className="error">{err}</div>}
-          <button className="btn primary block" disabled={!email || busy} onClick={send}>
-            {busy ? <span className="spinner" /> : '로그인 코드 받기'}
+        )}
+        {err && <div className="error">{err}</div>}
+        {info && <div className="box" style={{ fontSize: 14 }}>{info}</div>}
+        <button type="submit" className="btn primary block" disabled={!ready || busy}>
+          {busy ? <span className="spinner" /> : signup ? '가입하고 시작하기' : '로그인'}
+        </button>
+      </form>
+      {!signup && (
+        <p className="hint" style={{ textAlign: 'center', marginTop: 16 }}>
+          예전에 메일 링크로 가입해서 비밀번호가 없다면{' '}
+          <button style={{ textDecoration: 'underline', color: 'var(--text)', fontSize: 13 }} disabled={busy} onClick={sendLink}>
+            메일 링크로 로그인
           </button>
-        </>
-      ) : (
-        <>
-          <div className="field">
-            <label>메일로 받은 6자리 코드</label>
-            <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={8}
-              placeholder="123456" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-            <p className="hint">메일 속 링크를 눌러도 로그인돼요. 홈 화면에 설치한 앱에서는 코드 입력이 편해요.</p>
-          </div>
-          {err && <div className="error">{err}</div>}
-          <button className="btn primary block" disabled={code.length < 6 || busy} onClick={verify}>
-            {busy ? <span className="spinner" /> : '로그인'}
-          </button>
-          <button className="btn block" style={{ marginTop: 8 }} onClick={() => { setSent(false); setCode(''); }}>
-            이메일 다시 입력
-          </button>
-        </>
+        </p>
       )}
     </div>
   );

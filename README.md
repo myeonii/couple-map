@@ -4,7 +4,7 @@
 둘이 같이 보는 지도와 목록에 저장돼요. 모바일 우선으로 만들었어요.
 
 ## 1단계에 들어간 기능
-- 이메일 코드 로그인, 초대코드로 커플 공간 연결 (최대 2명)
+- 이메일 + 비밀번호 로그인 (메일 발송 없음), 초대코드로 커플 공간 연결 (최대 2명)
 - 링크 파싱: `naver.me`, `map.naver.com`, `kko.to`, `place.map.kakao.com`, 앱 공유 문구 전체
 - 이름으로 직접 검색 (카카오 로컬 검색)
 - 자동 분류: 테마(맛집/카페/숙소/놀거리/기타), 지역(시·도 / 시·군·구)
@@ -36,13 +36,12 @@
 ### 1. Supabase (DB와 로그인)
 1. https://supabase.com 에서 새 프로젝트 만들기 (Region: Northeast Asia (Seoul))
 2. **SQL Editor**에 `supabase/schema.sql` 전체를 붙여넣고 **Run**
-3. **Authentication → Email Templates → Magic Link** 본문에 아래 줄 추가 (코드 로그인용)
-   ```
-   <p>로그인 코드: <b>{{ .Token }}</b></p>
-   ```
+3. **Authentication → Sign In / Providers → Email**에서 **Confirm email 끄기**
+   (무료 플랜 기본 메일 발송기는 팀원에게만, 시간당 2통만 보내서 가입 확인 메일을 쓰기 어려워요)
 4. **Authentication → URL Configuration**
    - Site URL: 배포 주소 (예: `https://our-places.vercel.app`)
    - Redirect URLs: 배포 주소와 `http://localhost:3000`
+   (메일 링크 로그인을 쓸 때만 필요)
 5. **Project Settings → API**에서 `URL`과 `anon public` 키 복사
 
 ### 2. 카카오 개발자 (지도와 장소 검색)

@@ -1,8 +1,22 @@
 'use client';
+import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
 export default function Settings({ couple, members, me, toast, onEditCouple }) {
   const partner = members.find((m) => m.user_id !== me.id);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function savePassword() {
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) { toast(/at least/i.test(error.message) ? '비밀번호는 6자 이상이어야 해요' : error.message); return; }
+    setPw(''); setPw2(''); setPwOpen(false);
+    toast('비밀번호를 저장했어요. 이제 이 비밀번호로 로그인하면 돼요');
+  }
 
   async function copy() {
     try { await navigator.clipboard.writeText(couple.invite_code); toast('초대코드를 복사했어요'); }
@@ -43,6 +57,23 @@ export default function Settings({ couple, members, me, toast, onEditCouple }) {
             아이폰: Safari 공유 버튼 → &apos;홈 화면에 추가&apos;<br />
             안드로이드: 크롬 메뉴 → &apos;앱 설치&apos;. 설치하면 네이버/카카오 지도 앱의 공유 메뉴에 바로 떠요.
           </div>
+        </div>
+
+        <div className="box">
+          <button style={{ fontWeight: 600, width: '100%', textAlign: 'left' }} onClick={() => setPwOpen(!pwOpen)}>
+            🔑 비밀번호 설정 · 변경 <span className="hint" style={{ float: 'right', margin: 0 }}>{pwOpen ? '접기' : '열기'}</span>
+          </button>
+          {pwOpen && (
+            <form style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); savePassword(); }}>
+              <input className="input" type="password" autoComplete="new-password" placeholder="새 비밀번호 (6자 이상)"
+                value={pw} onChange={(e) => setPw(e.target.value)} />
+              <input className="input" style={{ marginTop: 8 }} type="password" autoComplete="new-password" placeholder="한 번 더"
+                value={pw2} onChange={(e) => setPw2(e.target.value)} />
+              {pw2 && pw !== pw2 && <p className="hint" style={{ color: '#e5484d' }}>비밀번호가 서로 달라요</p>}
+              <button type="submit" className="btn sm dark block" style={{ marginTop: 8 }}
+                disabled={busy || pw.length < 6 || pw !== pw2}>저장</button>
+            </form>
+          )}
         </div>
 
         <button className="menu-item" onClick={() => supabase.auth.signOut()}>
