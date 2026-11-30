@@ -221,7 +221,8 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
   // 칸에는 교대 근무(모닝·야간이 있는 사람)만 크게 보여 줌. 평일 근무하는 사람은 '둘 다 쉼' 표시에만 씀
   const shiftWorkers = members.filter((m) => shifts.some((s) => s.user_id === m.user_id && (s.kind === 'morning' || s.kind === 'night')));
   const plansOf = (d) => plans.filter((p) => p.day === d);
-  const bookingsOf = (d) => bookings.filter((b) => modeOf(b) === 'date' && !b.used && b.starts_on && b.starts_on <= d && (b.ends_on || b.starts_on) >= d);
+  // 티켓은 날짜 지정(공연·예약)만, 그 시작날 하루에만 (기간 내내 깔지 않음). 유효기간 티켓은 안 보여 줌
+  const bookingsOf = (d) => bookings.filter((b) => modeOf(b) === 'date' && !b.used && b.starts_on === d);
   const bothOff = (d) => members.length === 2 && members.every((m) => byDay[d]?.[m.user_id] === 'off');
   const go = (delta) => setYm(shiftMonth(ym.year, ym.month, delta));
 
