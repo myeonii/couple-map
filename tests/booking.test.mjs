@@ -15,8 +15,9 @@ test('유효기간 티켓: 만료까지 남은 날', () => {
   assert.equal(bookingStatus({ mode: 'until', ends_on: '2026-12-10' }, T).urgent, false);
 });
 
-test('mode 없는 예전 데이터는 유효기간으로, 만료일 없으면 무시', () => {
-  assert.equal(bookingStatus({ starts_on: '2026-12-04' }, T), null);
+test('mode 없으면 유효기간으로 봄 (만료일 없으면 만료 없음)', () => {
+  assert.equal(bookingStatus({ starts_on: '2026-12-04' }, T).reason, 'notyet');
+  assert.equal(bookingStatus({ mode: 'date' }, T), null); // 정해진 날인데 날짜가 없으면 무시
 });
 
 test('날짜 지정 티켓', () => {
@@ -59,12 +60,15 @@ test('홈에 띄울 하나: 30일 안에서 가장 급한 것, 사용함·만료
   assert.equal(nextBooking([], T), null);
 });
 
-test('만료일 빠른 입력: n달 뒤 (말일 처리)', async () => {
-  const { addMonths, defaultModeOf } = await import('../lib/booking.js');
-  assert.equal(addMonths('2026-12-01', 1), '2027-01-01');
-  assert.equal(addMonths('2026-01-31', 1), '2026-02-28');
-  assert.equal(addMonths('2026-12-01', 12), '2027-12-01');
-  assert.equal(addMonths('', 1), '');
+test('유효기간 티켓: 만료 없음', async () => {
+  const { defaultModeOf } = await import('../lib/booking.js');
+  const b = { mode: 'until', starts_on: '2026-11-01', ends_on: null };
+  assert.equal(bookingStatus(b, T).phase, 'ongoing');
+  assert.equal(badgeText(bookingStatus(b, T)), '만료 없음');
+  assert.equal(formatRange(b), '11.1(일)부터 · 만료 없음');
+  assert.equal(formatRange({ mode: 'until' }), '만료 없음');
+  assert.equal(bookingStatus({ mode: 'until', starts_on: '2027-01-01' }, T).phase, 'upcoming');
+  assert.equal(nextBooking([b], T), null); // 홈에 띄울 만큼 급하지 않음
   assert.equal(defaultModeOf('voucher'), 'until');
   assert.equal(defaultModeOf('show'), 'date');
 });

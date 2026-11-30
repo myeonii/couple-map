@@ -440,3 +440,11 @@ alter table public.plans add column if not exists is_date boolean not null defau
 -- =========================================================
 alter table public.wishes add column if not exists done_on date;
 update public.wishes set done_on = (updated_at at time zone 'Asia/Seoul')::date where done and done_on is null;
+
+-- =========================================================
+-- 티켓 만료 없음 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   유효기간 티켓(mode 'until')도 만료일(ends_on)을 비울 수 있게 (멤버십·평생 이용권 등)
+-- =========================================================
+alter table public.bookings drop constraint if exists bookings_mode_check;
+alter table public.bookings add constraint bookings_mode_check check (
+  mode = 'until' or (mode = 'date' and starts_on is not null));
