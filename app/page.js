@@ -18,7 +18,7 @@ export default function Home() {
   const [members, setMembers] = useState([]);
   const [places, setPlaces] = useState([]);
   const [tab, setTab] = useState('map');
-  const [filters, setFilters] = useState({ theme: 'all', sido: 'all', status: 'all' }); // 목록 탭 전용
+  const [filters, setFilters] = useState({ theme: 'all', sido: 'all', sigungu: 'all', status: 'all' }); // 목록 탭 전용
   const [mapTheme, setMapTheme] = useState('all'); // 지도 탭 전용 (목록과 따로)
   const [adding, setAdding] = useState(null);   // null | { text }
   const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소
@@ -101,7 +101,9 @@ export default function Home() {
 
   const filtered = useMemo(() => places.filter((p) =>
     (filters.theme === 'all' || p.theme === filters.theme) &&
-    (filters.sido === 'all' || p.region_sido === filters.sido) &&
+    // sido: 'all' | 'near'(내 주변: 거르지 않고 거리순 정렬만) | 시·도 이름
+    (filters.sido === 'all' || filters.sido === 'near' || p.region_sido === filters.sido) &&
+    (filters.sigungu === 'all' || p.region_sigungu === filters.sigungu) &&
     (filters.status === 'all' || p.status === filters.status)
   ), [places, filters]);
   const mapPlaces = useMemo(() => (mapTheme === 'all' ? places : places.filter((p) => p.theme === mapTheme)), [places, mapTheme]);

@@ -1,16 +1,20 @@
 'use client';
-import { THEMES } from '@/lib/places';
+import { useEffect, useState } from 'react';
+import { THEMES, distanceKm, formatDistance } from '@/lib/places';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 
-function Card({ p, onSelect }) {
+function Card({ p, onSelect, dist }) {
   const t = THEMES[p.theme] || THEMES.etc;
   return (
     <button className="card" onClick={() => onSelect(p)}>
       <div className="em" style={{ background: t.color + '22' }}>{t.emoji}</div>
       <div className="body">
         <div className="name">{p.name}</div>
-        <div className="meta">{p.address || '위치 없음'}{p.memo ? ` · ${p.memo}` : ''}</div>
+        <div className="meta">
+          {dist != null && <b className="dist">{formatDistance(dist)}</b>}
+          {p.address || '위치 없음'}{p.memo ? ` · ${p.memo}` : ''}
+        </div>
         {p.status === 'visited' && <div className="meta"><VisitLine place={p} size={12} /></div>}
       </div>
       <span className={`badge ${p.status === 'visited' ? 'visited' : ''}`}>{p.status === 'visited' ? '다녀옴' : '가고싶음'}</span>
@@ -18,58 +22,117 @@ function Card({ p, onSelect }) {
   );
 }
 
+// 투명한 진짜 <select>를 칩 위에 덮어서 폰 기본 고르기 창을 그대로 씀
+function SelectChip({ label, on, value, onChange, children, ariaLabel }) {
+  return (
+    <label className={`region-select ${on ? 'on' : ''}`}>
+      <span>{label} ▾</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={ariaLabel}>{children}</select>
+    </label>
+  );
+}
+
 const STATUS = [['all', '전체'], ['want', '가고싶음'], ['visited', '다녀옴']];
+const countBy = (list, key) => {
+  const m = new Map();
+  list.forEach((p) => p[key] && m.set(p[key], (m.get(p[key]) || 0) + 1));
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
 
-// 한 화면에서 거르기: 테마 칩 한 줄 + [지역 ▾] + [전체|가고싶음|다녀옴]. 목록은 항상 지역(시·군·구)별로 묶음
+// 한 화면에서 거르기: 테마 칩 + [지역 ▾][구 ▾] + [전체|가고싶음|다녀옴]
+// 지역에서 '내 주변'을 고르면 지역 묶음 대신 가까운 순으로 나열
 export default function ListView({ places, allPlaces, filters, setFilters, onSelect }) {
-  const set = (k) => (v) => setFilters({ ...filters, [k]: v });
+  const set = (patch) => setFilters({ ...filters, ...patch });
+  const near = filters.sido === 'near';
+  const [me, setMe] = useState(null);         // { lat, lng }
+  const [locErr, setLocErr] = useState('');
 
-  // 지역 고르기 목록: 많이 저장한 시·도 순
-  const sidoCount = new Map();
-  allPlaces.forEach((p) => p.region_sido && sidoCount.set(p.region_sido, (sidoCount.get(p.region_sido) || 0) + 1));
-  const sidos = [...sidoCount.entries()].sort((a, b) => b[1] - a[1]);
+  // '내 주변'을 고르면 현재 위치 받기
+  useEffect(() => {
+    if (!near) return;
+    if (!navigator.geolocation) { setLocErr('이 브라우저는 위치를 지원하지 않아요'); return; }
+    setLocErr('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => setLocErr('위치 권한을 허용해야 가까운 순으로 볼 수 있어요'),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+    );
+  }, [near]);
 
+  const sidos = countBy(allPlaces, 'region_sido');
+  const sigungus = !near && filters.sido !== 'all'
+    ? countBy(allPlaces.filter((p) => p.region_sido === filters.sido), 'region_sigungu') : [];
+  const filtered = filters.theme !== 'all' || filters.sido !== 'all' || filters.sigungu !== 'all' || filters.status !== 'all';
+
+  // 내 주변: 거리순 (좌표 없는 곳은 맨 뒤)
+  const nearList = near && me
+    ? places.map((p) => ({ p, d: distanceKm(me.lat, me.lng, p.lat, p.lng) }))
+      .sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity))
+    : [];
+
+  // 지역별 묶기
   const groups = new Map();
-  places.forEach((p) => {
-    const k = p.region_sido ? `${p.region_sido} ${p.region_sigungu || ''}`.trim() : '지역 미상';
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(p);
-  });
+  if (!near) {
+    places.forEach((p) => {
+      const k = p.region_sido ? `${p.region_sido} ${p.region_sigungu || ''}`.trim() : '지역 미상';
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(p);
+    });
+  }
   const entries = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  const filtered = filters.theme !== 'all' || filters.sido !== 'all' || filters.status !== 'all';
+  const empty = near ? (me && nearList.length === 0) : entries.length === 0;
 
   return (
     <div className="screen">
       <div className="topbar">
         <h1>목록</h1>
-        <ThemeChips places={allPlaces} value={filters.theme} onChange={set('theme')} />
+        <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
         <div className="list-filter-row">
-          <label className={`region-select ${filters.sido !== 'all' ? 'on' : ''}`}>
-            <span>📍 {filters.sido === 'all' ? '전국' : filters.sido} ▾</span>
-            <select value={filters.sido} onChange={(e) => set('sido')(e.target.value)} aria-label="지역">
-              <option value="all">전국 ({allPlaces.length})</option>
-              {sidos.map(([s, n]) => <option key={s} value={s}>{s} ({n})</option>)}
-            </select>
-          </label>
-          <div className="seg status-seg">
-            {STATUS.map(([k, l]) => (
-              <button key={k} className={filters.status === k ? 'on' : ''} onClick={() => set('status')(k)}>{l}</button>
-            ))}
-          </div>
+          <SelectChip ariaLabel="지역" on={filters.sido !== 'all'} value={filters.sido}
+            label={near ? '🧭 내 주변' : `📍 ${filters.sido === 'all' ? '전국' : filters.sido}`}
+            onChange={(sido) => set({ sido, sigungu: 'all' })}>
+            <option value="all">전국 ({allPlaces.length})</option>
+            <option value="near">🧭 내 주변 (가까운 순)</option>
+            {sidos.map(([s, n]) => <option key={s} value={s}>{s} ({n})</option>)}
+          </SelectChip>
+          {sigungus.length > 0 && (
+            <SelectChip ariaLabel="구·시·군" on={filters.sigungu !== 'all'} value={filters.sigungu}
+              label={filters.sigungu === 'all' ? '전체' : filters.sigungu}
+              onChange={(sigungu) => set({ sigungu })}>
+              <option value="all">{filters.sido} 전체</option>
+              {sigungus.map(([g, n]) => <option key={g} value={g}>{g} ({n})</option>)}
+            </SelectChip>
+          )}
+        </div>
+        <div className="seg status-seg">
+          {STATUS.map(([k, l]) => (
+            <button key={k} className={filters.status === k ? 'on' : ''} onClick={() => set({ status: k })}>{l}</button>
+          ))}
         </div>
       </div>
       <div className="list">
-        {entries.length === 0 && (
+        {near && !me && !locErr && <div className="empty"><span className="spinner dark" /><div style={{ marginTop: 8 }}>내 위치 찾는 중…</div></div>}
+        {near && locErr && <div className="error">{locErr}</div>}
+
+        {empty && (
           <div className="empty">
             <div className="big">🫙</div>
             {allPlaces.length ? '조건에 맞는 곳이 없어요' : '아직 저장한 곳이 없어요'}
             {filtered && allPlaces.length > 0 && (
               <div><button className="btn sm" style={{ marginTop: 12 }}
-                onClick={() => setFilters({ theme: 'all', sido: 'all', status: 'all' })}>필터 모두 풀기</button></div>
+                onClick={() => setFilters({ theme: 'all', sido: 'all', sigungu: 'all', status: 'all' })}>필터 모두 풀기</button></div>
             )}
           </div>
         )}
-        {entries.map(([k, items]) => (
+
+        {near && nearList.length > 0 && (
+          <section>
+            <div className="group-title"><span>🧭 가까운 순</span><span>{nearList.length}</span></div>
+            {nearList.map(({ p, d }) => <Card key={p.id} p={p} dist={d} onSelect={onSelect} />)}
+          </section>
+        )}
+
+        {!near && entries.map(([k, items]) => (
           <section key={k}>
             <div className="group-title"><span>📍 {k}</span><span>{items.length}</span></div>
             {items.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
