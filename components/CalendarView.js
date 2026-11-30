@@ -24,7 +24,16 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
   onClose, onChanged, onOpenPlace, toast }) {
   const [title, setTitle] = useState('');
   const [placeId, setPlaceId] = useState('');
+  const [wishId, setWishId] = useState('');
+  const [wishes, setWishes] = useState([]);
   const [busy, setBusy] = useState(false);
+  // 위시 붙이기용: 창을 열 때 위시 목록 (아직 안 한 것 먼저)
+  useEffect(() => {
+    supabase.from('wishes').select('id, content, done').order('created_at', { ascending: false })
+      .then(({ data }) => setWishes((data || []).sort((a, b) => a.done - b.done)));
+  }, []);
+  const wishOf = (id) => wishes.find((w) => w.id === id);
+  const short = (t, n = 24) => (t.length > n ? `${t.slice(0, n)}…` : t);
   const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const placeOf = (id) => places.find((p) => p.id === id);
   const sortedPlaces = useMemo(() => [...places].sort((a, b) => a.name.localeCompare(b.name)), [places]);
@@ -41,14 +50,14 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
   }
 
   async function addPlan() {
-    const t = title.trim() || placeOf(placeId)?.name;
+    const t = title.trim() || placeOf(placeId)?.name || wishOf(wishId)?.content.replace(/\s+/g, ' ');
     if (!t || busy) return;
     setBusy(true);
     const { error } = await supabase.from('plans')
-      .insert({ couple_id: coupleId, day, title: t.slice(0, 60), place_id: placeId || null, created_by: userId });
+      .insert({ couple_id: coupleId, day, title: t.slice(0, 60), place_id: placeId || null, wish_id: wishId || null, created_by: userId });
     setBusy(false);
     if (error) { toast(/plans/.test(error.message) ? SETUP_MSG : error.message); return; }
-    setTitle(''); setPlaceId('');
+    setTitle(''); setPlaceId(''); setWishId('');
     onChanged();
   }
 
@@ -90,6 +99,7 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
             {p.place_id && placeOf(p.place_id) && (
               <button className="place-chip" onClick={() => onOpenPlace(placeOf(p.place_id))}>📍 {placeOf(p.place_id).name}</button>
             )}
+            {p.wish_id && wishOf(p.wish_id) && <span className="place-chip wish-link">✍️ {short(wishOf(p.wish_id).content, 14)}</span>}
             <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>
           </div>
         ))}
@@ -106,7 +116,13 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
             <option value="">📍 저장한 장소 붙이기 (선택)</option>
             {sortedPlaces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <button className="btn primary sm" style={{ height: 48 }} disabled={busy || (!title.trim() && !placeId)} onClick={addPlan}>추가</button>
+        </div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <select className="input" style={{ flex: 1 }} value={wishId} onChange={(e) => setWishId(e.target.value)} aria-label="위시 붙이기">
+            <option value="">✍️ 위시 붙이기 (선택)</option>
+            {wishes.map((w) => <option key={w.id} value={w.id}>{w.done ? '✓ ' : ''}{short(w.content.replace(/\s+/g, ' '))}</option>)}
+          </select>
+          <button className="btn primary sm" style={{ height: 48 }} disabled={busy || (!title.trim() && !placeId && !wishId)} onClick={addPlan}>추가</button>
         </div>
       </div>
     </Sheet>
