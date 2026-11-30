@@ -94,14 +94,28 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
       <div className="field">
         <label>이날 하자 💕</label>
         {plans.map((p) => (
-          <div key={p.id} className="cal-plan-item">
-            <span className="t">{p.title}</span>
-            {p.place_id && placeOf(p.place_id) && (
-              <button className="place-chip" onClick={() => onOpenPlace(placeOf(p.place_id))}>📍 {placeOf(p.place_id).name}</button>
-            )}
-            {p.wish_id && wishOf(p.wish_id) && <span className="place-chip wish-link">✍️ {short(wishOf(p.wish_id).content, 14)}</span>}
-            <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>
-          </div>
+          // 제목이 붙인 장소·위시 이름과 같으면(제목을 비우고 골랐을 때) 칩을 따로 달지 않고 제목에 아이콘만
+          (() => {
+            const place = p.place_id && placeOf(p.place_id);
+            const wish = p.wish_id && wishOf(p.wish_id);
+            const same = (t) => t && t.replace(/\s+/g, ' ').slice(0, 60).trim() === p.title.trim();
+            const placeSame = place && same(place.name);
+            const wishSame = wish && same(wish.content);
+            return (
+              <div key={p.id} className="cal-plan-item">
+                {placeSame ? (
+                  <button className="t cal-plan-link" onClick={() => onOpenPlace(place)}>📍 {p.title} ›</button>
+                ) : (
+                  <span className="t">{wishSame ? '✍️ ' : ''}{p.title}</span>
+                )}
+                {place && !placeSame && (
+                  <button className="place-chip" onClick={() => onOpenPlace(place)}>📍 {place.name}</button>
+                )}
+                {wish && !wishSame && <span className="place-chip wish-link">✍️ {short(wish.content, 14)}</span>}
+                <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>
+              </div>
+            );
+          })()
         ))}
         {dayBookings.map((b) => (
           <div key={b.id} className="cal-plan-item booking">

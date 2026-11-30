@@ -460,3 +460,4 @@ a { color: inherit; text-decoration: none; }
 .cal-plan-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 6px; border-radius: 12px; background: var(--point-soft); font-size: 14px; }
 .cal-plan-item.booking { background: #f3f0ff; }
 .cal-plan-item .t { flex: 1; min-width: 0; word-break: break-all; }
+.cal-plan-link { text-align: left; font-weight: 600; }
