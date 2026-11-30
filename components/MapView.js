@@ -28,9 +28,11 @@ function loadKakao() {
 // 핀 묶음(클러스터): 이 축척보다 넓게 볼 때만 가까운 핀을 숫자 동그라미로 묶음
 const CLUSTER_MIN_LEVEL = 6;
 const CLUSTER_ZOOM_MIN = 4; // 묶음을 눌렀을 때 이보다 더 확대하지는 않음 (축척 4 ≈ 100m)
-const clusterStyle = (size, font) => ({
+// 묶인 개수가 많을수록 크고 진하게: 2~3 / 4~6 / 7~11 / 12~19 / 20+
+const CLUSTER_STEPS = [4, 7, 12, 20];
+const clusterStyle = (size, font, bg) => ({
   width: `${size}px`, height: `${size}px`, lineHeight: `${size - 6}px`, borderRadius: '50%',
-  background: '#ff7a59', color: '#fff', border: '3px solid #fff', textAlign: 'center',
+  background: bg, color: '#fff', border: '3px solid #fff', textAlign: 'center',
   fontWeight: '700', fontSize: `${font}px`, boxShadow: '0 2px 8px rgba(0,0,0,.25)',
 });
 
@@ -103,8 +105,14 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         minLevel: CLUSTER_MIN_LEVEL,
         disableClickZoom: true, // 기본 동작은 한 단계만 확대해서 묶음이 안 풀림 → 아래에서 직접
         gridSize: 50, // 작을수록 가까운 핀끼리만 묶임
-        calculator: [10, 30],
-        styles: [clusterStyle(40, 14), clusterStyle(48, 15), clusterStyle(56, 16)],
+        calculator: CLUSTER_STEPS,
+        styles: [
+          clusterStyle(32, 13, '#ff9a80'),
+          clusterStyle(40, 14, '#ff8566'),
+          clusterStyle(48, 15, '#ff7a59'),
+          clusterStyle(56, 16, '#f2643f'),
+          clusterStyle(64, 18, '#e2532e'),
+        ],
       });
       // 묶음을 누르면 묶인 핀들이 다 보이게 맞추되, 묶음이 풀리는 축척까지는 꼭 확대
       kakao.maps.event.addListener(clusterRef.current, 'clusterclick', (c) => {
