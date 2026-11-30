@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { THEMES } from '@/lib/places';
+import { THEMES, nearbyPlaces } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
@@ -32,6 +32,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const mapRef = useRef(null);
   const overlays = useRef([]);
   const myLoc = useRef(null);
+  const myPos = useRef(null);   // 마지막으로 받은 내 위치 { lat, lng }
+  const nearSeq = useRef(0);    // '내 근처 맞춤' 요청 번호 (늦게 온 위치 응답 무시용)
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
   const focusRef = useRef(focusId); // 저장 직후 이동할 곳이 있으면 내 위치로 덮어쓰지 않기
@@ -79,12 +81,14 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 장소가 바뀌면 마커만 다시 그림. 테마 필터를 직접 바꿨을 때만 핀이 다 보이게 화면 맞춤
+  // 장소가 바뀌면 마커만 다시 그림. 테마 칩을 직접 눌렀을 때만 내 근처 그 테마 장소들로 화면 맞춤
+  // (저장 직후·목록에서 고른 곳으로 이동하느라 테마가 바뀐 경우는 제외)
   const lastTheme = useRef(theme);
   useEffect(() => {
     const themeChanged = lastTheme.current !== theme;
     lastTheme.current = theme;
-    draw(themeChanged);
+    draw(false);
+    if (themeChanged && !focusRef.current) focusNearby();
     /* eslint-disable-next-line */
   }, [places, theme]);
 
@@ -93,6 +97,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     if (!ready || !focusId) return;
     const p = allPlaces.find((x) => x.id === focusId);
     if (!p) return; // 아직 목록에 안 들어왔으면 다음 갱신 때
+    nearSeq.current++; // 위치 기다리던 '내 근처 맞춤'이 있으면 취소
     if (p.lat != null) {
       mapRef.current.setLevel(4);
       mapRef.current.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
@@ -153,18 +158,56 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     else onChanged(visited ? '가고싶음으로 바꿨어요' : '다녀옴으로 표시했어요 🎉');
   }
 
+  // 내 위치 파란 점 그리기 (위치는 myPos에 기억)
+  function drawMyDot(lat, lng) {
+    const kakao = window.kakao;
+    myPos.current = { lat, lng };
+    const ll = new kakao.maps.LatLng(lat, lng);
+    if (myLoc.current) myLoc.current.setMap(null);
+    const dot = document.createElement('div');
+    dot.style.cssText = 'width:16px;height:16px;border-radius:50%;background:#2f80ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,255,.25)';
+    myLoc.current = new kakao.maps.CustomOverlay({ position: ll, content: dot, xAnchor: 0.5, yAnchor: 0.5 });
+    myLoc.current.setMap(mapRef.current);
+    return ll;
+  }
+
+  // 테마 칩을 눌렀을 때: 내 위치와 근처의 그 테마 장소들이 한 화면에 보이게
+  // 위치를 못 받으면 예전처럼 그 테마 핀 전체가 보이게
+  function focusNearby() {
+    const kakao = window.kakao;
+    const map = mapRef.current;
+    if (!kakao || !map) return;
+    const seq = ++nearSeq.current;
+    const fit = (me) => {
+      if (seq !== nearSeq.current || !mapRef.current) return; // 그 사이 다른 칩·이동이 있었으면 무시
+      if (!me) { draw(true); return; }
+      const near = nearbyPlaces(me, places);
+      const bounds = new kakao.maps.LatLngBounds();
+      bounds.extend(new kakao.maps.LatLng(me.lat, me.lng));
+      near.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+      if (near.length === 0) { map.setCenter(new kakao.maps.LatLng(me.lat, me.lng)); return; }
+      map.setBounds(bounds, 60, 40, 40, 40);
+      if (map.getLevel() < 4) map.setLevel(4); // 너무 확대되지 않게
+    };
+    if (myPos.current) { fit(myPos.current); return; } // 이미 아는 위치면 바로
+    if (!navigator.geolocation) { fit(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (seq !== nearSeq.current || !mapRef.current) return;
+        drawMyDot(pos.coords.latitude, pos.coords.longitude);
+        fit(myPos.current);
+      },
+      () => fit(null),
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 },
+    );
+  }
+
   // 내 위치 파란 점 + 그 위치로 이동. silent면 실패해도 알림 없음
   function showMyLocation({ level, silent }) {
-    const kakao = window.kakao;
     if (!navigator.geolocation || !mapRef.current) return;
     navigator.geolocation.getCurrentPosition((pos) => {
       if (!mapRef.current || (silent && focusRef.current)) return;
-      const ll = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-      if (myLoc.current) myLoc.current.setMap(null);
-      const dot = document.createElement('div');
-      dot.style.cssText = 'width:16px;height:16px;border-radius:50%;background:#2f80ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,255,.25)';
-      myLoc.current = new kakao.maps.CustomOverlay({ position: ll, content: dot, xAnchor: 0.5, yAnchor: 0.5 });
-      myLoc.current.setMap(mapRef.current);
+      const ll = drawMyDot(pos.coords.latitude, pos.coords.longitude);
       mapRef.current.setLevel(level);
       mapRef.current.setCenter(ll);
     }, () => { if (!silent) alert('위치 권한을 허용해 주세요'); },

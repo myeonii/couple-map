@@ -1,6 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceKm, formatDistance } from '../lib/places.js';
+import { distanceKm, formatDistance, nearbyPlaces } from '../lib/places.js';
+
+const me = { lat: 37.5665, lng: 126.978 }; // 서울시청
+const P = (id, lat, lng) => ({ id, lat, lng });
+
+test('내 근처: 반경 안이 충분하면 반경 안만 가까운 순', () => {
+  const list = [
+    P('far', 35.1796, 129.0756),     // 부산
+    P('b', 37.5700, 126.9830),       // 약 0.6km
+    P('a', 37.5670, 126.9785),       // 약 0.07km
+    P('c', 37.5600, 126.9900),       // 약 1.3km
+    P('nocoord', null, null),
+  ];
+  assert.deepEqual(nearbyPlaces(me, list).map((p) => p.id), ['a', 'b', 'c']);
+});
+
+test('내 근처: 반경 안이 모자라면 가장 가까운 min곳', () => {
+  const list = [P('busan', 35.1796, 129.0756), P('near', 37.567, 126.9785), P('gangnam', 37.4979, 127.0276), P('jeju', 33.4996, 126.5312)];
+  assert.deepEqual(nearbyPlaces(me, list).map((p) => p.id), ['near', 'gangnam', 'busan']);
+});
+
+test('내 근처: 최대 개수, 위치·장소 없음', () => {
+  const many = Array.from({ length: 15 }, (_, i) => P(`p${i}`, 37.5665 + i * 0.001, 126.978));
+  assert.equal(nearbyPlaces(me, many).length, 10);
+  assert.deepEqual(nearbyPlaces(null, many), []);
+  assert.deepEqual(nearbyPlaces(me, []), []);
+});
 
 test('거리 계산: 서울시청 ↔ 강남역 약 8.8km', () => {
   const d = distanceKm(37.5665, 126.978, 37.4979, 127.0276);
