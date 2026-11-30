@@ -33,20 +33,25 @@ function SelectChip({ label, on, value, onChange, children, ariaLabel }) {
   );
 }
 
-const STATUS = [['all', '전체'], ['want', '가고싶음'], ['visited', '다녀옴']];
 const countBy = (list, key) => {
   const m = new Map();
   list.forEach((p) => p[key] && m.set(p[key], (m.get(p[key]) || 0) + 1));
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 };
 
-// 한 화면에서 거르기: 테마 칩 + [지역 ▾][구 ▾] + [전체|가고싶음|다녀옴]
-// 지역에서 '내 주변'(기본값)을 고르면 지역 묶음 대신 가까운 순으로 나열
-export const DEFAULT_FILTERS = { theme: 'all', sido: 'near', sigungu: 'all', status: 'all' };
+// 한 화면에서 거르기: 테마 칩 + [지역 ▾][구 ▾] ··· [✓ 다녀온 곳]
+// 평소엔 가고싶은 곳만. 지역에서 '내 주변'(기본값)을 고르면 지역 묶음 대신 가까운 순으로 나열
+// '다녀온 곳' 칩을 켜면 다녀온 곳만 최근에 다녀온 순으로 (내 주변이면 지역은 거르지 않음)
+export const DEFAULT_FILTERS = { theme: 'all', sido: 'near', sigungu: 'all', status: 'want' };
+
+// 다녀온 날짜 최근 순 (날짜 없으면 뒤로, 그다음 저장한 순)
+const byVisitedRecent = (a, b) =>
+  (b.visited_on || '').localeCompare(a.visited_on || '') || (b.created_at || '').localeCompare(a.created_at || '');
 
 export default function ListView({ places, allPlaces, filters, setFilters, onSelect }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
-  const wantNear = filters.sido === 'near';
+  const visited = filters.status === 'visited';
+  const wantNear = filters.sido === 'near' && !visited; // 다녀온 곳은 최근 순이라 위치 불필요
   const [me, setMe] = useState(null);         // { lat, lng }
   const [locErr, setLocErr] = useState('');
   const near = wantNear && !locErr;            // 위치를 못 받으면 지역별 묶음으로 대신 보여 줌
@@ -76,9 +81,13 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
       .sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity))
     : [];
 
+  // 다녀온 곳: 최근 순 한 줄
+  const visitedList = visited ? [...places].sort(byVisitedRecent) : [];
+  const visitedCount = allPlaces.filter((p) => p.status === 'visited' && (filters.theme === 'all' || p.theme === filters.theme)).length;
+
   // 지역별 묶기
   const groups = new Map();
-  if (!near) {
+  if (!near && !visited) {
     places.forEach((p) => {
       const k = p.region_sido ? `${p.region_sido} ${p.region_sigungu || ''}`.trim() : '지역 미상';
       if (!groups.has(k)) groups.set(k, []);
@@ -86,7 +95,8 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
     });
   }
   const entries = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  const empty = near ? (me && nearList.length === 0) : entries.length === 0;
+  const empty = visited ? visitedList.length === 0 : near ? (me && nearList.length === 0) : entries.length === 0;
+  const allFolded = entries.length > 0 && entries.every(([k]) => folded.has(k));
 
   return (
     <div className="screen">
@@ -95,7 +105,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
         <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
         <div className="list-filter-row">
           <SelectChip ariaLabel="지역" on={filters.sido !== 'all'} value={filters.sido}
-            label={wantNear ? '🧭 내 주변' : `📍 ${filters.sido === 'all' ? '전국' : filters.sido}`}
+            label={wantNear ? '🧭 내 주변' : `📍 ${filters.sido === 'all' || filters.sido === 'near' ? '전국' : filters.sido}`}
             onChange={(sido) => set({ sido, sigungu: 'all' })}>
             <option value="all">전국 ({allPlaces.length})</option>
             <option value="near">🧭 내 주변 (가까운 순)</option>
@@ -109,17 +119,17 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
               {sigungus.map(([g, n]) => <option key={g} value={g}>{g} ({n})</option>)}
             </SelectChip>
           )}
-          {!near && entries.length > 1 && (
-            <div className="fold-all">
-              <button onClick={() => setFolded(new Set(entries.map(([k]) => k)))}>모두 접기</button>
-              <button onClick={() => setFolded(new Set())}>모두 펼치기</button>
-            </div>
-          )}
-        </div>
-        <div className="seg status-seg">
-          {STATUS.map(([k, l]) => (
-            <button key={k} className={filters.status === k ? 'on' : ''} onClick={() => set({ status: k })}>{l}</button>
-          ))}
+          <div className="filter-right">
+            {!near && !visited && entries.length > 1 && (
+              <button className="fold-all" onClick={() => setFolded(allFolded ? new Set() : new Set(entries.map(([k]) => k)))}>
+                {allFolded ? '모두 펼치기' : '모두 접기'}
+              </button>
+            )}
+            <button className={`visited-toggle ${visited ? 'on' : ''}`} aria-pressed={visited}
+              onClick={() => set({ status: visited ? 'want' : 'visited' })}>
+              ✓ 다녀온 곳 <span className="n">{visitedCount}</span>
+            </button>
+          </div>
         </div>
       </div>
       <div className="list">
@@ -129,12 +139,20 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
         {empty && (
           <div className="empty">
             <div className="big">🫙</div>
-            {allPlaces.length ? '조건에 맞는 곳이 없어요' : '아직 저장한 곳이 없어요'}
+            {!allPlaces.length ? '아직 저장한 곳이 없어요'
+              : visited ? '아직 다녀온 곳이 없어요' : '조건에 맞는 가고싶은 곳이 없어요'}
             {filtered && allPlaces.length > 0 && (
               <div><button className="btn sm" style={{ marginTop: 12 }}
                 onClick={() => setFilters(DEFAULT_FILTERS)}>필터 모두 풀기</button></div>
             )}
           </div>
+        )}
+
+        {visited && visitedList.length > 0 && (
+          <section>
+            <div className="group-title"><span>✓ 다녀온 곳 · 최근 순</span><span>{visitedList.length}</span></div>
+            {visitedList.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
+          </section>
         )}
 
         {near && nearList.length > 0 && (
@@ -144,7 +162,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           </section>
         )}
 
-        {!near && entries.map(([k, items]) => {
+        {!near && !visited && entries.map(([k, items]) => {
           const closed = folded.has(k);
           return (
             <section key={k}>
