@@ -3,24 +3,26 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { todayYmd } from '@/lib/dday';
 import {
-  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays,
+  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind,
 } from '@/lib/calendar';
 import { KINDS as BOOKING_KINDS, modeOf } from '@/lib/booking';
 import Sheet from './Sheet';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const SETUP_MSG = "캘린더 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더' 블록을 실행해 주세요";
-const KIND_ORDER = ['morning', 'night', 'off', 'work'];
+// 고를 수 있는 근무: 교대 근무하는 사람은 모닝·야간·비·휴가, 평일 근무하는 사람은 근무·쉼·휴가
+const SHIFT_ORDER = ['morning', 'night', 'off', 'vacation'];
+const WEEKDAY_ORDER = ['work', 'off', 'vacation'];
 
-function ShiftPill({ kind, small }) {
+function ShiftPill({ kind, small, label }) {
   if (!kind || !SHIFT_KINDS[kind]) return null;
-  return <span className={`shift-pill ${kind} ${small ? 'sm' : ''}`}>{SHIFT_KINDS[kind].label}</span>;
+  return <span className={`shift-pill ${kind} ${small ? 'sm' : ''}`}>{label || SHIFT_KINDS[kind].label}</span>;
 }
 
 const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(ymd)]})`;
 
 // 날짜를 누르면: 그날 근무 고치기 + "이때 이거 하자" 계획
-function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, dayBookings, isNextDate,
+function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsOf, plans, places, dayBookings, isNextDate,
   onClose, onChanged, onOpenPlace, toast }) {
   const [title, setTitle] = useState('');
   const [placeId, setPlaceId] = useState('');
@@ -37,7 +39,7 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
   const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const placeOf = (id) => places.find((p) => p.id === id);
   const sortedPlaces = useMemo(() => [...places].sort((a, b) => a.name.localeCompare(b.name)), [places]);
-  const bothOff = members.length === 2 && members.every((m) => shiftsOf[m.user_id] === 'off');
+  const bothOff = members.length === 2 && members.every((m) => isOffKind(shiftsOf[m.user_id]));
 
   async function setShift(m, kind) {
     setBusy(true);
@@ -79,10 +81,10 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
           <div key={m.user_id} className="cal-shift-row">
             <b>{nick(m)}</b>
             <div className="cal-shift-pick">
-              {KIND_ORDER.map((k) => (
+              {(shiftWorkerIds.includes(m.user_id) ? SHIFT_ORDER : WEEKDAY_ORDER).map((k) => (
                 <button key={k} disabled={busy} className={shiftsOf[m.user_id] === k ? 'on' : ''}
                   onClick={() => setShift(m, shiftsOf[m.user_id] === k ? null : k)}>
-                  <ShiftPill kind={k} small />
+                  <ShiftPill kind={k} small label={k === 'off' && !shiftWorkerIds.includes(m.user_id) ? '쉼' : undefined} />
                 </button>
               ))}
             </div>
@@ -252,7 +254,8 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
   const plansOf = (d) => plans.filter((p) => p.day === d);
   // 티켓은 날짜 지정(공연·예약)만, 그 시작날 하루에만 (기간 내내 깔지 않음). 유효기간 티켓은 안 보여 줌
   const bookingsOf = (d) => bookings.filter((b) => modeOf(b) === 'date' && !b.used && b.starts_on === d);
-  const bothOff = (d) => members.length === 2 && members.every((m) => byDay[d]?.[m.user_id] === 'off');
+  const bothOff = (d) => members.length === 2 && members.every((m) => isOffKind(byDay[d]?.[m.user_id]));
+  const nickOf = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const go = (delta) => setYm(shiftMonth(ym.year, ym.month, delta));
 
   return (
@@ -293,6 +296,9 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
                 {bothOff(ymd) && <span className="cal-heart">♥</span>}
               </div>
               {shiftWorkers.map((m) => <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
+              {/* 평일 근무하는 사람은 휴가일 때만 칸에 표시 */}
+              {members.filter((m) => !shiftWorkers.includes(m) && byDay[ymd]?.[m.user_id] === 'vacation')
+                .map((m) => <ShiftPill key={m.user_id} kind="vacation" label={`${nickOf(m)} 휴가`} />)}
               {items.slice(0, 2).map((it, i) => <div key={i} className={`cal-bar ${it.k}`}>{it.t}</div>)}
               {items.length > 2 && <div className="cal-more">+{items.length - 2}</div>}
             </button>
@@ -304,6 +310,7 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
 
       {openDay && (
         <DaySheet key={`day-${openDay}`} day={openDay} coupleId={coupleId} userId={userId} members={members}
+          shiftWorkerIds={shiftWorkers.map((m) => m.user_id)}
           shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} dayBookings={bookingsOf(openDay)}
           isNextDate={nextDate === openDay} onClose={() => setOpenDay(null)} onChanged={load}
           onOpenPlace={onOpenPlace} toast={toast} />

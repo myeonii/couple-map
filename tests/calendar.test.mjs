@@ -54,3 +54,12 @@ test('패턴으로 채우기', () => {
   assert.deepEqual(rows.map((r) => r.kind), ['off', 'off', 'night', 'night', 'night']);
   assert.equal(fillPattern('weekday', '2026-12-25', 4, null).map((r) => r.kind).join(), 'off,off,off,work');
 });
+
+test('휴가도 쉬는 날로 침', async () => {
+  const { isOffKind, SHIFT_KINDS } = await import('../lib/calendar.js');
+  assert.equal(SHIFT_KINDS.vacation.label, '휴가');
+  assert.equal(isOffKind('vacation'), true);
+  assert.equal(isOffKind('off'), true);
+  assert.equal(isOffKind('morning'), false);
+  assert.equal(isOffKind(undefined), false);
+});
