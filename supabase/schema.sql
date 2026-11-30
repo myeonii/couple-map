@@ -312,3 +312,10 @@ alter table public.bookings add constraint bookings_mode_check check (
 alter table public.bookings drop constraint if exists bookings_kind_check;
 alter table public.bookings add constraint bookings_kind_check
   check (kind in ('voucher','show','transport','stay','food','travel','etc'));
+
+-- =========================================================
+-- 다녀온 기록: 다녀온 날짜, 별점, 한줄평 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.places add column if not exists visited_on date;
+alter table public.places add column if not exists rating smallint check (rating between 1 and 5);
+alter table public.places add column if not exists review text check (char_length(review) <= 100);

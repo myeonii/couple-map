@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { THEMES } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { ThemeChips } from './Filters';
+import { VisitLine } from './VisitSheet';
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -26,7 +27,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged }) {
+export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -141,8 +142,9 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   }
 
   async function toggleVisited(p) {
-    setPeekBusy(true);
     const visited = p.status === 'visited';
+    if (!visited) { onVisit(p); return; } // 다녀옴은 별점·한줄평 시트로
+    setPeekBusy(true);
     const { error } = await supabase.from('places').update({ status: visited ? 'want' : 'visited' }).eq('id', p.id);
     setPeekBusy(false);
     if (error) alert(error.message);
@@ -189,7 +191,11 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
                 <span className="em" style={{ background: t.color + '22' }}>{t.emoji}</span>
                 <div className="body">
                   <div className="name">{peek.name}</div>
-                  <div className="meta">{region}{peek.memo ? ` · ${peek.memo}` : ''}</div>
+                  <div className="meta">
+                    {visited && (peek.rating || peek.review || peek.visited_on)
+                      ? <VisitLine place={peek} size={12} />
+                      : <>{region}{peek.memo ? ` · ${peek.memo}` : ''}</>}
+                  </div>
                 </div>
                 <span className={`badge ${visited ? 'visited' : ''}`}>{visited ? '다녀옴' : '가고싶음'}</span>
                 <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>

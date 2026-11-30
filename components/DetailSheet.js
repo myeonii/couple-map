@@ -5,8 +5,9 @@ import { supabase } from '@/lib/supabase';
 import { THEMES, THEME_KEYS } from '@/lib/places';
 import InstaLinks from './InstaLinks';
 import AutoTextarea from './AutoTextarea';
+import { VisitLine } from './VisitSheet';
 
-export default function DetailSheet({ place, members, onClose, onChanged }) {
+export default function DetailSheet({ place, members, onClose, onChanged, onVisit }) {
   const [memo, setMemo] = useState(place.memo || '');
   const [theme, setTheme] = useState(place.theme);
   const [busy, setBusy] = useState(false);
@@ -57,10 +58,23 @@ export default function DetailSheet({ place, members, onClose, onChanged }) {
       </div>
 
       <button className={`btn block ${place.status === 'visited' ? '' : 'primary'}`} disabled={busy}
-        onClick={() => update({ status: place.status === 'visited' ? 'want' : 'visited' },
-          place.status === 'visited' ? '가고싶음으로 바꿨어요' : '다녀옴으로 표시했어요 🎉')}>
+        onClick={() => (place.status === 'visited'
+          ? update({ status: 'want' }, '가고싶음으로 바꿨어요')
+          : onVisit(place))}>
         {place.status === 'visited' ? '↩︎ 다시 가고싶음으로' : '✅ 다녀왔어요'}
       </button>
+
+      {place.status === 'visited' && (
+        <div className="visit-box">
+          <div className="visit-box-head">
+            <span>다녀온 기록</span>
+            <button className="btn sm" onClick={() => onVisit(place)}>{place.rating || place.review ? '수정' : '＋ 기록 남기기'}</button>
+          </div>
+          {place.rating || place.review || place.visited_on
+            ? <VisitLine place={place} size={15} />
+            : <span className="hint" style={{ margin: 0 }}>별점과 한줄평을 남겨 보세요</span>}
+        </div>
+      )}
 
       <div className="field" style={{ marginTop: 18 }}>
         <label>테마</label>

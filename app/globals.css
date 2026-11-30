@@ -135,6 +135,17 @@ a { color: inherit; text-decoration: none; }
 .pin.on .bubble { transform: rotate(-45deg) scale(1.22); box-shadow: 0 0 0 4px rgba(29,29,31,.85), 0 4px 10px rgba(0,0,0,.3); }
 .pin.on .label { background: var(--text); color: #fff; }
 .pin.on { z-index: 3; position: relative; }
+.stars { color: #ffb400; letter-spacing: 1px; }
+.stars .off { color: #e2e2de; }
+.visit-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.visit-line .review { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.visit-box { background: #f4fbf6; border: 1px solid #cfeedd; border-radius: 14px; padding: 12px; margin-top: 12px; }
+.visit-box .visit-line { flex-wrap: wrap; }
+.visit-box .visit-line .review { white-space: normal; }
+.visit-box-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: #2f9e5b; margin-bottom: 6px; }
+.star-pick { display: flex; align-items: center; gap: 2px; }
+.star-pick button { font-size: 30px; line-height: 1; color: #e2e2de; padding: 2px; }
+.star-pick button.on { color: #ffb400; }
 .peek-card {
   position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 7; padding: 10px 10px 10px 12px;
   background: #fff; border-radius: 18px; box-shadow: 0 6px 22px rgba(0,0,0,.18); animation: strip-up .2s ease-out;

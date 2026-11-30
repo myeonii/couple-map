@@ -10,6 +10,7 @@ import Settings from '@/components/Settings';
 import WishView from '@/components/WishView';
 import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
 import BookingView from '@/components/BookingView';
+import VisitSheet from '@/components/VisitSheet';
 
 export default function Home() {
   const [session, setSession] = useState(undefined); // undefined = 확인 중
@@ -24,6 +25,7 @@ export default function Home() {
   const [bookingsLoaded, setBookingsLoaded] = useState(false);
   const [planMode, setPlanMode] = useState('wish'); // 위시 탭 안: wish | booking
   const [selectedId, setSelectedId] = useState(null);
+  const [visitingId, setVisitingId] = useState(null); // 다녀온 기록 시트
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
 
@@ -112,7 +114,7 @@ export default function Home() {
         <MapView places={filtered} allPlaces={places} theme={filters.theme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={(theme) => setFilters({ ...filters, theme })} onSelect={(p) => setSelectedId(p.id)}
-          onChanged={(m) => { loadPlaces(); toast(m); }}
+          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)}
           header={<HomeHeader couple={couple} members={members}
             bookings={bookings} onBooking={() => { setPlanMode('booking'); setTab('wish'); }} />} />
       )}
@@ -175,7 +177,12 @@ export default function Home() {
       )}
       {selected && (
         <DetailSheet key={selected.id} place={selected} members={members}
-          onClose={() => setSelectedId(null)} onChanged={(m) => { loadPlaces(); toast(m); }} />
+          onClose={() => setSelectedId(null)} onChanged={(m) => { loadPlaces(); toast(m); }}  onVisit={(p) => setVisitingId(p.id)} />
+      )}
+      {visitingId && places.find((p) => p.id === visitingId) && (
+        <VisitSheet key={visitingId} place={places.find((p) => p.id === visitingId)}
+          onClose={() => setVisitingId(null)}
+          onSaved={(m) => { setVisitingId(null); loadPlaces(); toast(m); }} />
       )}
       {editCouple && (
         <CoupleEditSheet couple={couple} onClose={() => setEditCouple(false)}

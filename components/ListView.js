@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { THEMES, THEME_KEYS } from '@/lib/places';
 import { ThemeChips, RegionChips, StatusChips } from './Filters';
+import { VisitLine } from './VisitSheet';
 
 function Card({ p, onSelect }) {
   const t = THEMES[p.theme] || THEMES.etc;
@@ -12,6 +13,7 @@ function Card({ p, onSelect }) {
       <div className="body">
         <div className="name">{p.name}</div>
         <div className="meta">{region || p.address || '위치 없음'}{p.memo ? ` · ${p.memo}` : ''}</div>
+        {p.status === 'visited' && <div className="meta"><VisitLine place={p} size={12} /></div>}
       </div>
       <span className={`badge ${p.status === 'visited' ? 'visited' : ''}`}>{p.status === 'visited' ? '다녀옴' : '가고싶음'}</span>
     </button>
