@@ -90,10 +90,92 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
   }
 
   const hol = holidayName(day);
-  return (
-    <Sheet title={<span>{md(day)}{hol && <span className="cal-hol-title"> · {hol}</span>}</span>} onClose={onClose}>
+  const [mode, setMode] = useState('read'); // 먼저 읽기, '편집'을 눌러야 고치기
+  const together = plans.filter((p) => !p.for_user);
+  const personal = plans.filter((p) => p.for_user);
+
+  // 같이 할 일 한 줄. 제목이 붙인 장소·위시 이름과 같으면 칩을 따로 달지 않고 제목에 아이콘만
+  const planRow = (p, editable) => {
+    const place = p.place_id && placeOf(p.place_id);
+    const wish = p.wish_id && wishOf(p.wish_id);
+    const same = (t) => t && t.replace(/\s+/g, ' ').slice(0, 60).trim() === p.title.trim();
+    const placeSame = place && same(place.name);
+    const wishSame = wish && same(wish.content);
+    return (
+      <div key={p.id} className="cal-plan-item">
+        {placeSame ? (
+          <button className="t cal-plan-link" onClick={() => onOpenPlace(place)}>📍 {p.title} ›</button>
+        ) : (
+          <span className="t">{wishSame ? '✍️ ' : ''}{p.title}</span>
+        )}
+        {place && !placeSame && <button className="place-chip" onClick={() => onOpenPlace(place)}>📍 {place.name}</button>}
+        {wish && !wishSame && <span className="place-chip wish-link">✍️ {short(wish.content, 14)}</span>}
+        {editable && <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>}
+      </div>
+    );
+  };
+  const personalRow = (p, editable) => {
+    const m = members.find((x) => x.user_id === p.for_user);
+    return (
+      <div key={p.id} className={`cal-plan-item personal ${p.for_user === userId ? 'mine' : ''}`}>
+        <b className="who">{m ? nick(m) : '?'}</b>
+        <span className="t">{p.title}</span>
+        {editable && <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>}
+      </div>
+    );
+  };
+  const bookingRows = dayBookings.map((b) => (
+    <div key={b.id} className="cal-plan-item booking">
+      <span className="t">{(BOOKING_KINDS[b.kind] || BOOKING_KINDS.etc).emoji} {b.title}</span>
+    </div>
+  ));
+
+  const head = <span>{md(day)}{hol && <span className="cal-hol-title"> · {hol}</span>}</span>;
+  const notes = (
+    <>
       {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
       {isNextDate && <div className="cal-both-note date">💕 다음 데이트 날이에요</div>}
+    </>
+  );
+
+  if (mode === 'read') {
+    const shiftSummary = [
+      ...shifters.filter((m) => shiftsOf[m.user_id]).map((m) => (
+        <span key={m.user_id} className="cal-read-shift">
+          <b>{nick(m)}</b><ShiftPill kind={shiftsOf[m.user_id]} small />
+        </span>
+      )),
+      ...weekdayers.filter((m) => shiftsOf[m.user_id] === 'vacation').map((m) => (
+        <span key={m.user_id} className="cal-read-shift"><b>{nick(m)}</b><ShiftPill kind="vacation" small /></span>
+      )),
+    ];
+    const empty = together.length === 0 && personal.length === 0 && dayBookings.length === 0;
+    return (
+      <Sheet title={head} onClose={onClose}>
+        {notes}
+        {shiftSummary.length > 0 && <div className="cal-read-shifts">{shiftSummary}</div>}
+        {(together.length > 0 || dayBookings.length > 0) && (
+          <div className="field">
+            <label>이날 하자 💕</label>
+            {together.map((p) => planRow(p, false))}
+            {bookingRows}
+          </div>
+        )}
+        {personal.length > 0 && (
+          <div className="field">
+            <label>개인 일정</label>
+            {personal.map((p) => personalRow(p, false))}
+          </div>
+        )}
+        {empty && <p className="hint cal-read-empty">아직 이날 일정이 없어요</p>}
+        <button className="btn dark block" style={{ marginTop: 6 }} onClick={() => setMode('edit')}>✏️ 편집</button>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Sheet title={<span>{head} 편집</span>} onClose={onClose}>
+      {notes}
 
       <div className="field">
         {/* 한 줄: 교대 근무하는 사람은 모닝·야간·비·휴가 고르기, 평일 근무하는 사람은 '휴가' 켜고 끄기만 */}
@@ -126,35 +208,8 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
 
       <div className="field">
         <label>이날 하자 💕</label>
-        {plans.filter((p) => !p.for_user).map((p) => (
-          // 제목이 붙인 장소·위시 이름과 같으면(제목을 비우고 골랐을 때) 칩을 따로 달지 않고 제목에 아이콘만
-          (() => {
-            const place = p.place_id && placeOf(p.place_id);
-            const wish = p.wish_id && wishOf(p.wish_id);
-            const same = (t) => t && t.replace(/\s+/g, ' ').slice(0, 60).trim() === p.title.trim();
-            const placeSame = place && same(place.name);
-            const wishSame = wish && same(wish.content);
-            return (
-              <div key={p.id} className="cal-plan-item">
-                {placeSame ? (
-                  <button className="t cal-plan-link" onClick={() => onOpenPlace(place)}>📍 {p.title} ›</button>
-                ) : (
-                  <span className="t">{wishSame ? '✍️ ' : ''}{p.title}</span>
-                )}
-                {place && !placeSame && (
-                  <button className="place-chip" onClick={() => onOpenPlace(place)}>📍 {place.name}</button>
-                )}
-                {wish && !wishSame && <span className="place-chip wish-link">✍️ {short(wish.content, 14)}</span>}
-                <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>
-              </div>
-            );
-          })()
-        ))}
-        {dayBookings.map((b) => (
-          <div key={b.id} className="cal-plan-item booking">
-            <span className="t">{(BOOKING_KINDS[b.kind] || BOOKING_KINDS.etc).emoji} {b.title}</span>
-          </div>
-        ))}
+        {together.map((p) => planRow(p, true))}
+        {bookingRows}
         <input className="input" maxLength={60} placeholder="예: 성수 팝업 가기, 영화 보기" value={title}
           onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); } }} />
@@ -175,16 +230,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
 
       <div className="field">
         <label>개인 일정</label>
-        {plans.filter((p) => p.for_user).map((p) => {
-          const m = members.find((x) => x.user_id === p.for_user);
-          return (
-            <div key={p.id} className={`cal-plan-item personal ${p.for_user === userId ? 'mine' : ''}`}>
-              <b className="who">{m ? nick(m) : '?'}</b>
-              <span className="t">{p.title}</span>
-              <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>
-            </div>
-          );
-        })}
+        {personal.map((p) => personalRow(p, true))}
         <div className="row">
           <div className="seg cal-who">
             {members.map((m) => (
@@ -197,6 +243,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
           <button className="btn dark sm" style={{ height: 48 }} disabled={busy || !myTitle.trim()} onClick={addPersonal}>추가</button>
         </div>
       </div>
+      <button className="btn block" onClick={() => setMode('read')}>완료</button>
     </Sheet>
   );
 }
