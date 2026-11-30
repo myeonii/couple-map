@@ -449,6 +449,13 @@ a { color: inherit; text-decoration: none; }
 .shift-pill.off { color: #e5484d; }
 .shift-pill.work { color: var(--sub); font-weight: 600; }
 .shift-pill.vacation { background: #d3f9d8; color: #2b8a3e; }
+/* 대근: 모닝·야간 색 그대로 + 점선 테두리로 '원래와 다름' 표시 */
+.shift-pill.sub_morning { background: #ffd43b; color: #3a2f00; box-shadow: inset 0 0 0 2px #e8590c; }
+.shift-pill.sub_night { background: #2b2b2b; color: #fff; box-shadow: inset 0 0 0 2px #ffa94d; }
+.cal-base { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sub); margin-right: 4px; }
+.cal-sub-toggle { height: 30px; padding: 0 10px; border-radius: 15px; background: var(--bg2); font-size: 13px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+.cal-sub-toggle.on { background: #fff4e6; color: #d9480f; outline: 2px solid #ffa94d; }
+.cal-free-link { font-size: 12px; color: var(--sub); text-decoration: underline; padding: 0; }
 .shift-pill.sm { min-width: 0; height: 26px; padding: 0 10px; }
 /* 달력 칸 막대: 이날 하자(주황), 티켓(보라), 데이트(분홍). 작은 칸에서도 잘 보이게 꽉 찬 색 + 흰 글씨 */
 .cal-bar { width: 100%; font-size: 11px; font-weight: 700; line-height: 17px; padding: 0 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

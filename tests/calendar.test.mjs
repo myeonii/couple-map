@@ -63,3 +63,17 @@ test('휴가도 쉬는 날로 침', async () => {
   assert.equal(isOffKind('morning'), false);
   assert.equal(isOffKind(undefined), false);
 });
+
+test('근무표에서 원래 패턴(기준일) 찾기: 대근·휴가가 섞여 있어도', async () => {
+  const { inferCycleAnchor, fillPattern, cycleKind } = await import('../lib/calendar.js');
+  const rows = fillPattern('cycle', '2026-11-29', 35, '2026-12-09');
+  rows[1].kind = 'sub_morning';  // 11/30 원래 비인데 대근
+  rows[6].kind = 'vacation';     // 12/5 야간인데 휴가
+  const a = inferCycleAnchor(rows);
+  assert.equal(cycleKind(a, '2026-11-30'), 'off');
+  assert.equal(cycleKind(a, '2026-12-05'), 'night');
+  assert.equal(cycleKind(a, '2026-12-09'), 'morning');
+  assert.equal(inferCycleAnchor(rows.slice(0, 3)), null); // 너무 적으면 모름
+  // 평일 근무 패턴은 주기가 아니라서 못 찾음
+  assert.equal(inferCycleAnchor(fillPattern('weekday', '2026-12-01', 31).map((r) => ({ ...r, kind: r.kind === 'work' ? 'morning' : r.kind }))), null);
+});
