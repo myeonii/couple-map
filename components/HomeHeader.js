@@ -118,7 +118,7 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
             <span className="postit-by">{[writer, ago(couple.note_at)].filter(Boolean).join(' · ')}</span>
           </>
         ) : (
-          <span className="postit-text">＋ 오늘의<br />한마디</span>
+          <span className="postit-text">📝 한마디</span>
         )}
       </button>
 

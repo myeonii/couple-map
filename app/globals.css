@@ -120,9 +120,14 @@ a { color: inherit; text-decoration: none; }
 .postit-text { font-size: 13px; font-weight: 600; line-height: 1.4; white-space: pre-wrap; word-break: break-word;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .postit-by { font-size: 10px; color: rgba(74,66,32,.6); text-align: right; }
-.postit.empty { background: rgba(255,246,168,.55); color: rgba(74,66,32,.6); box-shadow: none; border: 1.5px dashed #e8d65a; justify-content: center; }
+/* 비어 있을 땐 작은 메모 버튼만 (자리 거의 안 차지) */
+.postit.empty {
+  width: auto; min-height: 0; height: 28px; margin-top: 2px; padding: 0 10px; flex-direction: row; align-items: center;
+  border-radius: 14px; transform: none; background: rgba(255,246,168,.7); color: rgba(74,66,32,.7);
+  box-shadow: none; border: 1px dashed #e8d65a;
+}
 .postit.empty::before { display: none; }
-.postit.empty .postit-text { font-weight: 600; text-align: center; }
+.postit.empty .postit-text { font-size: 12px; font-weight: 600; white-space: nowrap; display: block; }
 .postit-input { min-height: 110px; background: #fffbd6; border-color: #f1e27a; font-weight: 600; line-height: 1.6; }
 .home-top { display: flex; align-items: center; justify-content: space-between; }
 .home-names { font-size: 13px; font-weight: 600; color: #c2492b; letter-spacing: -0.1px; }
