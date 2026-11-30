@@ -369,3 +369,55 @@ create policy note_replies_all on public.note_replies
 do $$ begin
   alter publication supabase_realtime add table public.note_replies;
 exception when others then null; end $$;
+
+-- =========================================================
+-- 캘린더 · 근무표와 그날 할 일 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   shifts: 사람별 하루 근무 (kind 예: morning 모닝 / night 야간 / off 비). 하루에 한 칸
+--   plans : 그날 하기로 한 것 ("이때 이거 하자"), 장소·위시를 붙일 수 있음
+-- =========================================================
+create table if not exists public.shifts (
+  couple_id  uuid not null references public.couples(id) on delete cascade,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  day        date not null,
+  kind       text not null check (char_length(kind) between 1 and 12),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, day)
+);
+create index if not exists shifts_couple_day_idx on public.shifts(couple_id, day);
+
+create table if not exists public.plans (
+  id         uuid primary key default gen_random_uuid(),
+  couple_id  uuid not null references public.couples(id) on delete cascade,
+  day        date not null,
+  title      text not null check (char_length(title) between 1 and 60),
+  place_id   uuid references public.places(id) on delete set null,
+  wish_id    uuid references public.wishes(id) on delete set null,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists plans_couple_day_idx on public.plans(couple_id, day);
+
+alter table public.shifts enable row level security;
+alter table public.plans  enable row level security;
+
+-- 근무표: 우리 커플 것만, 그리고 우리 커플 멤버의 근무만
+drop policy if exists shifts_all on public.shifts;
+create policy shifts_all on public.shifts
+  for all using (couple_id = public.my_couple_id())
+  with check (
+    couple_id = public.my_couple_id()
+    and exists (select 1 from public.members m where m.user_id = shifts.user_id and m.couple_id = shifts.couple_id)
+  );
+
+drop policy if exists plans_all on public.plans;
+create policy plans_all on public.plans
+  for all using (couple_id = public.my_couple_id())
+  with check (couple_id = public.my_couple_id());
+
+-- 상대가 바꾸면 바로 보이게
+do $$ begin
+  alter publication supabase_realtime add table public.shifts;
+exception when others then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.plans;
+exception when others then null; end $$;
