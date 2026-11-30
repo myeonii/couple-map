@@ -331,13 +331,14 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     setPeekId(p.id);
   }
 
-  // 누른 묶음의 장소들: 가고싶음 먼저, 그다음 이름순
+  // 누른 묶음의 가고싶은 곳들 (다녀온 곳은 빼고, 이름순). 다 다녀온 곳이면 목록 없이 확대만
   const clusterPlaces = (clusterIds || [])
-    .map((id) => allPlaces.find((p) => p.id === id)).filter(Boolean)
-    .sort((a, b) => (a.status === 'visited') - (b.status === 'visited') || a.name.localeCompare(b.name));
+    .map((id) => allPlaces.find((p) => p.id === id))
+    .filter((p) => p && p.status !== 'visited')
+    .sort((a, b) => a.name.localeCompare(b.name));
 
-  // 내 근처 가고싶은 곳 (지금 고른 테마 안에서). 위치를 모르면 줄을 안 보여줌
-  const nearWant = nearestWant(me, places, 10);
+  // 내 근처 가고싶은 곳 (지금 고른 테마 안에서, 3km 안 가까운 3곳). 위치를 모르거나 없으면 줄을 안 보여줌
+  const nearWant = nearestWant(me, places, 3, 3);
 
   return (
     <div className="screen home-screen">
@@ -362,7 +363,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
           <div className="peek-card cluster-card">
             <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
             <div className="cluster-head">
-              <b>여기 {clusterPlaces.length}곳</b>
+              <b>여기 가고싶은 곳 {clusterPlaces.length}</b>
               <button className="peek-x" onClick={() => setClusterIds(null)} aria-label="닫기">✕</button>
             </div>
             <div className="cluster-list">
@@ -372,9 +373,6 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
                     <ThemeIcon theme={p.theme} size={16} />
                   </span>
                   <span className="cluster-name">{p.name}</span>
-                  <span className={`cluster-st ${p.status === 'visited' ? 'visited' : ''}`}>
-                    {p.status === 'visited' ? '다녀옴' : '가고싶음'}
-                  </span>
                 </button>
               ))}
             </div>

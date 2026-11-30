@@ -52,7 +52,8 @@ test('내 근처 가고싶은 곳: 다녀온 곳·좌표 없는 곳 빼고 가�
     { id: 'visited', status: 'visited', lat: 37.5501, lng: 126.92 },
     { id: 'nocoord', status: 'want', lat: null, lng: null },
   ];
-  assert.deepEqual(nearestWant(me, list).map((x) => x.p.id), ['near', 'far']);
-  assert.equal(nearestWant(me, list, 1).length, 1);
+  assert.deepEqual(nearestWant(me, list).map((x) => x.p.id), ['near']); // far는 약 5.6km라 3km 밖
+  assert.deepEqual(nearestWant(me, list, 10, 10).map((x) => x.p.id), ['near', 'far']);
+  assert.equal(nearestWant(me, list, 1, 10).length, 1);
   assert.deepEqual(nearestWant(null, list), []);
 });
