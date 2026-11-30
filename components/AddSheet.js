@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Sheet from './Sheet';
 import { supabase } from '@/lib/supabase';
 import { THEMES, THEME_KEYS } from '@/lib/places';
+import AutoTextarea from './AutoTextarea';
 
 // onSaved(name, id) · onExisting(name, id): 이미 저장된 곳을 고르면 (있을 때만 호출, 없으면 에러 표시)
 export default function AddSheet({ coupleId, userId, initialText = '', onClose, onSaved, onExisting }) {
@@ -145,7 +146,7 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
           </div>
           <div className="field">
             <label>메모 (선택)</label>
-            <input className="input" placeholder="예: 웨이팅 김, 크림파스타 추천" value={memo} onChange={(e) => setMemo(e.target.value)} />
+            <AutoTextarea minRows={3} placeholder="예: 웨이팅 김, 크림파스타 추천" value={memo} onChange={(e) => setMemo(e.target.value)} />
           </div>
           <button className="btn primary block" onClick={save} disabled={busy}>저장하기</button>
         </>

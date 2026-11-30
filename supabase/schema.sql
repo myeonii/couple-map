@@ -274,3 +274,21 @@ end $$;
 do $$ begin
   alter publication supabase_realtime add table public.bookings;
 exception when others then null; end $$;
+
+-- =========================================================
+-- 예약 ↔ 위시 연결 (위시 하나에 예약 여러 개) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.bookings add column if not exists wish_id uuid references public.wishes(id) on delete set null;
+create index if not exists bookings_wish_idx on public.bookings(wish_id) where wish_id is not null;
+
+drop policy if exists bookings_all on public.bookings;
+create policy bookings_all on public.bookings
+  for all using (couple_id = public.my_couple_id())
+  with check (
+    couple_id = public.my_couple_id()
+    and (wish_id is null or exists (
+      select 1 from public.wishes w where w.id = wish_id and w.couple_id = public.my_couple_id()))
+    and not exists (
+      select 1 from unnest(place_ids) as pid
+      where not exists (select 1 from public.places p where p.id = pid and p.couple_id = public.my_couple_id()))
+  );

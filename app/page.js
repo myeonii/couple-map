@@ -128,7 +128,8 @@ export default function Home() {
         );
         return planMode === 'wish' ? (
           <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
-            onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} />
+            onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher}
+            bookings={bookings} onReloadBookings={loadBookings} />
         ) : (
           <BookingView coupleId={couple.id} bookings={bookings} loaded={bookingsLoaded} places={places} toast={toast}
             onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} />

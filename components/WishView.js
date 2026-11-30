@@ -5,58 +5,18 @@ import { THEMES } from '@/lib/places';
 import Sheet from './Sheet';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
+import PlacePicker from './PlacePicker';
+import { BookingSheet } from './BookingView';
+import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
+import { todayYmd } from '@/lib/dday';
+import AutoTextarea from './AutoTextarea';
 
 function fmtDate(iso) {
   const d = new Date(iso);
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
 }
 
-export function PlacePicker({ places, value, onChange, disabled, onAddNew }) {
-  const [q, setQ] = useState('');
-  const selected = value.map((id) => places.find((p) => p.id === id)).filter(Boolean);
-  const query = q.trim().toLowerCase();
-  const matches = query
-    ? places.filter((p) => !value.includes(p.id) &&
-        `${p.name} ${p.address || ''} ${p.region_sigungu || ''}`.toLowerCase().includes(query)).slice(0, 6)
-    : [];
-  const emoji = (p) => (THEMES[p.theme] || THEMES.etc).emoji;
-
-  return (
-    <div className="field">
-      <label>연결된 장소 {selected.length > 0 && <span style={{ fontWeight: 400 }}>· {selected.length}곳</span>}</label>
-      {selected.length > 0 && (
-        <div className="wish-tags" style={{ margin: '0 0 8px' }}>
-          {selected.map((p) => (
-            <span key={p.id} className="place-chip">
-              {emoji(p)} {p.name}
-              <button className="chip-x" disabled={disabled} aria-label={`${p.name} 연결 해제`}
-                onClick={() => onChange(value.filter((id) => id !== p.id))}>✕</button>
-            </span>
-          ))}
-        </div>
-      )}
-      {onAddNew && <button className="btn sm block add-new-place" disabled={disabled} onClick={onAddNew}>＋ 새 장소 검색해서 바로 추가</button>}
-      {places.length > 0 && (
-        <>
-          <input className="input" placeholder={selected.length ? '장소 더 추가하기' : '저장한 장소 이름으로 찾기'}
-            value={q} onChange={(e) => setQ(e.target.value)} />
-          {matches.map((p) => (
-            <button key={p.id} className="cand" style={{ marginTop: 8 }} disabled={disabled}
-              onClick={() => { onChange([...value, p.id]); setQ(''); }}>
-              <div>
-                <div className="name">{emoji(p)} {p.name}</div>
-                <div className="meta">{p.address}</div>
-              </div>
-            </button>
-          ))}
-          {query && matches.length === 0 && <p className="hint">저장한 곳 중엔 없어요. 위 버튼으로 새로 추가해 보세요</p>}
-        </>
-      )}
-    </div>
-  );
-}
-
-function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast }) {
+function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings, onBooking }) {
   const [text, setText] = useState(wish.content);
   const [placeIds, setPlaceIds] = useState(wish.place_ids || []);
   const [insta, setInsta] = useState(wish.insta_urls || []);
@@ -104,7 +64,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
 
   return (
     <Sheet title="위시 수정" onClose={() => onChanged(null)}>
-      <textarea className="textarea wish-input" value={text} onChange={(e) => setText(e.target.value)} />
+      <AutoTextarea minRows={5} className="wish-input" value={text} onChange={(e) => setText(e.target.value)} />
       {text.trim() !== wish.content && (
         <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !text.trim()} onClick={save}>
           {busy ? <span className="spinner" /> : '글 저장'}
@@ -113,6 +73,15 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
       <div style={{ height: 14 }} />
       <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={() => setAdding(true)} />
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
+      <div className="field">
+        <label>연결된 예약 {bookings.length > 0 && <span style={{ fontWeight: 400 }}>· {bookings.length}개</span>}</label>
+        {bookings.length > 0 && (
+          <div className="wish-tags" style={{ margin: '0 0 8px' }}>
+            {bookings.map((b) => <BookingChip key={b.id} b={b} onClick={() => onBooking(b)} />)}
+          </div>
+        )}
+        <button className="btn sm block add-new-place" disabled={busy} onClick={() => onBooking({ wish_id: wish.id })}>＋ 이 위시로 예약 등록</button>
+      </div>
       {err && <div className="error">{err}</div>}
       <button className="btn block danger" disabled={busy} onClick={remove}>삭제</button>
       {adding && (
@@ -124,7 +93,19 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   );
 }
 
-export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher }) {
+function BookingChip({ b, onClick }) {
+  const st = bookingStatus(b, todayYmd());
+  return (
+    <button className="place-chip booking-link" onClick={onClick}>
+      {(KINDS[b.kind] || KINDS.etc).emoji} {b.title} <b>{badgeText(st)}</b>
+    </button>
+  );
+}
+
+export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher,
+  bookings = [], onReloadBookings }) {
+  const [bookingSheet, setBookingSheet] = useState(null);
+  const bookingsOf = (wid) => bookings.filter((b) => b.wish_id === wid);
   const [wishes, setWishes] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState('todo');
@@ -186,7 +167,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
 
       <div className="list">
         <div className="wish-compose">
-          <textarea className="textarea wish-input" value={draft} onChange={(e) => setDraft(e.target.value)}
+          <AutoTextarea minRows={4} className="wish-input" value={draft} onChange={(e) => setDraft(e.target.value)}
             placeholder={'하고 싶은 걸 자유롭게 적어요\n예: 가을에 단풍 보면서 기차 타고 강릉 가기, 바다 앞 카페에서 책 읽기'} />
           <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !draft.trim()} onClick={add}>
             {busy ? <span className="spinner" /> : '위시 추가'}
@@ -204,6 +185,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
         {shown.map((w) => {
           const linked = (w.place_ids || []).map(placeOf).filter(Boolean);
           const instaN = (w.insta_urls || []).length;
+          const bks = bookingsOf(w.id);
           return (
             <div key={w.id} className={`wish ${w.done ? 'done' : ''}`}>
               <button className="check" onClick={() => toggle(w)} aria-label={w.done ? '하고 싶은 것으로 되돌리기' : '해봤어요'}>
@@ -211,8 +193,9 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
               </button>
               <div className="body">
                 <button className="text" onClick={() => setEditingId(w.id)}>{w.content}</button>
-                {(linked.length > 0 || instaN > 0) && (
+                {(linked.length > 0 || instaN > 0 || bks.length > 0) && (
                   <div className="wish-tags">
+                    {bks.map((b) => <BookingChip key={b.id} b={b} onClick={() => setBookingSheet(b)} />)}
                     {linked.map((place) => (
                       <button key={place.id} className="place-chip" onClick={() => onOpenPlace(place)}>
                         {(THEMES[place.theme] || THEMES.etc).emoji} {place.name}
@@ -231,7 +214,13 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       {editing && (
         <EditSheet key={editing.id} wish={editing} places={places} toast={toast}
           coupleId={coupleId} userId={userId} onPlaceAdded={onPlaceAdded}
+          bookings={bookingsOf(editing.id)} onBooking={setBookingSheet}
           onChanged={(m) => { setEditingId(null); load(); if (m) toast(m); }} />
+      )}
+      {bookingSheet && (
+        <BookingSheet key={bookingSheet.id || 'new'} coupleId={coupleId} booking={bookingSheet} places={places}
+          onClose={() => setBookingSheet(null)}
+          onSaved={(m) => { setBookingSheet(null); onReloadBookings(); toast(m); }} />
       )}
     </div>
   );

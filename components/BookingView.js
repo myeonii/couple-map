@@ -1,22 +1,78 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
 import { KINDS, KIND_KEYS, bookingStatus, badgeText, formatRange, groupBookings } from '@/lib/booking';
 import Sheet from './Sheet';
-import { PlacePicker } from './WishView';
+import PlacePicker from './PlacePicker';
+import AutoTextarea from './AutoTextarea';
 
-const EMPTY = { kind: 'etc', title: '', starts_on: '', ends_on: '', start_time: '', code: '', url: '', memo: '', place_ids: [] };
+const EMPTY = { kind: 'etc', title: '', starts_on: '', ends_on: '', start_time: '', code: '', url: '', memo: '', place_ids: [], wish_id: null };
 
 function safeUrl(u) {
   try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; }
 }
 
-function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
+// 위시 목록 (id, content, done) — 예약 시트·카드에서 씀
+export function useWishTitles(deps = []) {
+  const [wishes, setWishes] = useState([]);
+  useEffect(() => {
+    supabase.from('wishes').select('id, content, done').order('created_at', { ascending: false })
+      .then(({ data }) => setWishes(data || []));
+    /* eslint-disable-next-line */
+  }, deps);
+  return wishes;
+}
+
+export const wishTitle = (w) => {
+  const line = (w?.content || '').split(/\r?\n/)[0].trim();
+  return line.length > 24 ? `${line.slice(0, 24)}…` : line;
+};
+
+function WishPicker({ wishes, value, onChange, disabled }) {
+  const [q, setQ] = useState('');
+  const current = wishes.find((w) => w.id === value);
+  const query = q.trim().toLowerCase();
+  const matches = query
+    ? wishes.filter((w) => w.content.toLowerCase().includes(query)).sort((a, z) => a.done - z.done).slice(0, 6)
+    : [];
+  return (
+    <div className="field">
+      <label>연결된 위시 (선택)</label>
+      {current ? (
+        <div className="wish-tags" style={{ margin: 0 }}>
+          <span className="place-chip wish-link">
+            ✍️ {wishTitle(current)}
+            <button className="chip-x" disabled={disabled} aria-label="위시 연결 해제" onClick={() => onChange(null)}>✕</button>
+          </span>
+        </div>
+      ) : wishes.length === 0 ? (
+        <p className="hint" style={{ margin: 0 }}>적어 둔 위시가 아직 없어요</p>
+      ) : (
+        <>
+          <input className="input" placeholder="위시 내용으로 찾기 (예: 제주)" value={q} onChange={(e) => setQ(e.target.value)} />
+          {matches.map((w) => (
+            <button key={w.id} className="cand" style={{ marginTop: 8 }} disabled={disabled} onClick={() => { onChange(w.id); setQ(''); }}>
+              <div><div className="name">{w.done ? '✓ ' : '✍️ '}{wishTitle(w)}</div></div>
+            </button>
+          ))}
+          {query && matches.length === 0 && <p className="hint">맞는 위시가 없어요</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+// booking: 수정할 예약(id 있음) 또는 미리 채울 값(id 없음, 예: { wish_id })
+export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
+  const wishes = useWishTitles();
   const editing = !!booking?.id;
+  // DB의 null은 입력칸에 맞게 '' 로 (null.trim() 방지)
   const [f, setF] = useState(() => ({ ...EMPTY, ...(booking || {}),
-    ends_on: booking?.ends_on || '', start_time: booking?.start_time ? String(booking.start_time).slice(0, 5) : '' }));
+    ends_on: booking?.ends_on || '', start_time: booking?.start_time ? String(booking.start_time).slice(0, 5) : '',
+    code: booking?.code || '', url: booking?.url || '', memo: booking?.memo || '',
+    place_ids: booking?.place_ids || [], wish_id: booking?.wish_id || null }));
   const [multi, setMulti] = useState(!!booking?.ends_on && booking.ends_on !== booking.starts_on);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -33,6 +89,7 @@ function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
       start_time: f.start_time || null,
       code: f.code.trim() || null, url: f.url.trim() || null, memo: f.memo.trim() || null,
       place_ids: f.place_ids || [],
+      wish_id: f.wish_id || null,
     };
     const { error } = editing
       ? await supabase.from('bookings').update(row).eq('id', booking.id)
@@ -92,11 +149,12 @@ function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
         <label>예약 확인 링크 (선택)</label>
         <input className="input" inputMode="url" placeholder="https://" value={f.url} onChange={set('url')} />
       </div>
+      <WishPicker wishes={wishes} value={f.wish_id} disabled={busy} onChange={(id) => setF({ ...f, wish_id: id })} />
       <PlacePicker places={places} value={f.place_ids || []} disabled={busy}
         onChange={(ids) => setF({ ...f, place_ids: ids })} />
       <div className="field">
         <label>메모 (선택)</label>
-        <textarea className="textarea" style={{ minHeight: 72 }} placeholder="좌석, 준비물, 입장 시간 등" value={f.memo} onChange={set('memo')} />
+        <AutoTextarea minRows={4} placeholder="좌석, 준비물, 입장 시간, 환불 규정 등" value={f.memo} onChange={set('memo')} />
       </div>
       {err && <div className="error">{err}</div>}
       <button className="btn primary block" disabled={!ready || busy} onClick={save}>
@@ -107,10 +165,11 @@ function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
   );
 }
 
-function Card({ b, today, places, onOpen, onOpenPlace, toast }) {
+function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
   const k = KINDS[b.kind] || KINDS.etc;
   const st = bookingStatus(b, today);
   const linked = (b.place_ids || []).map((id) => places.find((p) => p.id === id)).filter(Boolean);
+  const wish = b.wish_id && wishes.find((w) => w.id === b.wish_id);
   const url = b.url && safeUrl(b.url);
 
   async function copy(e) {
@@ -124,8 +183,9 @@ function Card({ b, today, places, onOpen, onOpenPlace, toast }) {
       <div className="body">
         <div className="title">{b.title}</div>
         <div className="meta">{formatRange(b)}</div>
-        {(b.code || url || linked.length > 0) && (
+        {(b.code || url || linked.length > 0 || wish) && (
           <div className="wish-tags">
+            {wish && <span className="place-chip wish-link">✍️ {wishTitle(wish)}</span>}
             {b.code && <button className="place-chip mono" onClick={copy}>#{b.code} 복사</button>}
             {url && <a className="place-chip" href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>🔗 예약 확인</a>}
             {linked.map((p) => (
@@ -147,7 +207,8 @@ export default function BookingView({ coupleId, bookings, loaded, places, onRelo
   const [showPast, setShowPast] = useState(false);
   const today = todayYmd();
   const g = groupBookings(bookings, today);
-  const cardProps = { today, places, onOpen: setSheet, onOpenPlace, toast };
+  const wishes = useWishTitles([bookings]);
+  const cardProps = { today, places, wishes, onOpen: setSheet, onOpenPlace, toast };
 
   return (
     <div className="screen">
@@ -177,7 +238,7 @@ export default function BookingView({ coupleId, bookings, loaded, places, onRelo
       </div>
 
       {sheet && (
-        <BookingSheet key={sheet.id || 'new'} coupleId={coupleId} booking={sheet.id ? sheet : null} places={places}
+        <BookingSheet key={sheet.id || 'new'} coupleId={coupleId} booking={sheet} places={places}
           onClose={() => setSheet(null)}
           onSaved={(m) => { setSheet(null); onReload(); toast(m); }} />
       )}

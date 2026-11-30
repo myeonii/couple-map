@@ -155,7 +155,7 @@ a { color: inherit; text-decoration: none; }
 .card .badge.visited { background: #e9f7ee; color: #2f9e5b; }
 /* ---------- 위시리스트 ---------- */
 .wish-compose { margin: 6px 0 18px; }
-.wish-input { min-height: 120px; line-height: 1.6; }
+.wish-input { line-height: 1.6; }
 .wish { display: flex; gap: 12px; align-items: flex-start; padding: 14px 12px; border-radius: var(--radius); background: #fff; border: 1px solid var(--line); margin-bottom: 8px; }
 .wish .check {
   width: 24px; height: 24px; flex: none; margin-top: 1px; border-radius: 50%; border: 2px solid #d0d0cc;
@@ -196,6 +196,10 @@ a { color: inherit; text-decoration: none; }
 .dbadge.upcoming { background: var(--point-soft); color: #c2492b; }
 .dbadge.upcoming.soon { background: var(--point); color: #fff; }
 .dbadge.ongoing { background: #2f9e5b; color: #fff; }
+.place-chip.wish-link { background: #eef4ff; color: #3b5bdb; }
+.place-chip.wish-link .chip-x { background: rgba(59,91,219,.14); color: #3b5bdb; }
+.place-chip.booking-link { background: #f3f0ff; color: #6741d9; }
+.place-chip.booking-link b { margin-left: 2px; }
 .past-toggle { width: 100%; text-align: left; }
 .booking-chip {
   display: inline-flex; align-items: center; gap: 4px; max-width: 70%; height: 30px; padding: 0 11px; border-radius: 15px;
@@ -241,6 +245,7 @@ a { color: inherit; text-decoration: none; }
 }
 .input:focus, .textarea:focus { border-color: var(--point); background: #fff; }
 .textarea { min-height: 96px; resize: none; }
+.textarea.auto { min-height: 0; line-height: 1.6; overflow-y: hidden; }
 .row { display: flex; gap: 8px; }
 .btn {
   height: 50px; border-radius: 14px; padding: 0 18px; font-weight: 600; font-size: 16px;

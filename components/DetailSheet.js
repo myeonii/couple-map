@@ -4,6 +4,7 @@ import Sheet from './Sheet';
 import { supabase } from '@/lib/supabase';
 import { THEMES, THEME_KEYS } from '@/lib/places';
 import InstaLinks from './InstaLinks';
+import AutoTextarea from './AutoTextarea';
 
 export default function DetailSheet({ place, members, onClose, onChanged }) {
   const [memo, setMemo] = useState(place.memo || '');
@@ -75,7 +76,7 @@ export default function DetailSheet({ place, members, onClose, onChanged }) {
 
       <div className="field">
         <label>메모</label>
-        <textarea className="textarea" style={{ minHeight: 72 }} value={memo} onChange={(e) => setMemo(e.target.value)}
+        <AutoTextarea minRows={4} value={memo} onChange={(e) => setMemo(e.target.value)}
           placeholder="웨이팅, 추천 메뉴, 휴무일 등" />
         {memo !== (place.memo || '') && (
           <button className="btn dark sm" style={{ marginTop: 8 }} disabled={busy}
