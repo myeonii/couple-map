@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { THEMES, distanceKm, formatDistance } from '@/lib/places';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
+import ThemeIcon from './ThemeIcon';
 
 function Card({ p, onSelect, dist }) {
   const t = THEMES[p.theme] || THEMES.etc;
   return (
     <button className="card" onClick={() => onSelect(p)}>
-      <div className="em" style={{ background: t.color + '22' }}>{t.emoji}</div>
+      <div className="em" style={{ background: t.color + '22' }}><ThemeIcon theme={p.theme} size={22} /></div>
       <div className="body">
         <div className="name">{p.name}</div>
         <div className="meta">

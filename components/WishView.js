@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { THEMES } from '@/lib/places';
 import Sheet from './Sheet';
+import ThemeIcon from './ThemeIcon';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
 import PlacePicker from './PlacePicker';
@@ -198,7 +198,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                     {bks.map((b) => <BookingChip key={b.id} b={b} onClick={() => setBookingSheet(b)} />)}
                     {linked.map((place) => (
                       <button key={place.id} className="place-chip" onClick={() => onOpenPlace(place)}>
-                        {(THEMES[place.theme] || THEMES.etc).emoji} {place.name}
+                        <ThemeIcon theme={place.theme} size={14} /> {place.name}
                       </button>
                     ))}
                     {instaN > 0 && <button className="place-chip" onClick={() => setEditingId(w.id)}>📷 {instaN}</button>}

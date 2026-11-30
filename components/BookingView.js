@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
 import { KINDS, KIND_KEYS, bookingStatus, badgeText, formatRange, groupBookings, modeOf } from '@/lib/booking';
 import Sheet from './Sheet';
+import ThemeIcon from './ThemeIcon';
 import PlacePicker from './PlacePicker';
 import AutoTextarea from './AutoTextarea';
 
@@ -247,7 +247,7 @@ function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
             {url && <a className="place-chip" href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>🔗 열기</a>}
             {linked.map((p) => (
               <button key={p.id} className="place-chip" onClick={(e) => { e.stopPropagation(); onOpenPlace(p); }}>
-                {(THEMES[p.theme] || THEMES.etc).emoji} {p.name}
+                <ThemeIcon theme={p.theme} size={14} /> {p.name}
               </button>
             ))}
           </div>

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Sheet from './Sheet';
+import ThemeIcon from './ThemeIcon';
 import { supabase } from '@/lib/supabase';
 import { THEMES, THEME_KEYS } from '@/lib/places';
 import InstaLinks from './InstaLinks';
@@ -42,7 +43,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
   const kakaoView = place.external_id ? `https://place.map.kakao.com/${place.external_id}` : null;
 
   return (
-    <Sheet title={`${t.emoji} ${t.label}`} onClose={onClose}>
+    <Sheet title={<span className="title-ti"><ThemeIcon theme={theme} size={20} />{t.label}</span>} onClose={onClose}>
       <div className="detail-title">{place.name}</div>
       <div className="detail-sub">
         {place.address}
@@ -82,7 +83,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
           {THEME_KEYS.map((k) => (
             <button key={k} className={theme === k ? 'on' : ''}
               onClick={() => { setTheme(k); update({ theme: k }, '테마를 바꿨어요'); }}>
-              <span className="e">{THEMES[k].emoji}</span>{THEMES[k].label}
+              <span className="e"><ThemeIcon theme={k} size={22} /></span>{THEMES[k].label}
             </button>
           ))}
         </div>

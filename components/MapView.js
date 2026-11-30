@@ -4,6 +4,7 @@ import { THEMES, nearbyPlaces } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
+import ThemeIcon, { themeIconSvg } from './ThemeIcon';
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -124,7 +125,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       node.className = `pin ${p.status === 'visited' ? 'visited' : ''}`;
       node.innerHTML =
         `<div class="label">${esc(p.name)}</div>` +
-        `<div class="bubble" style="background:${t.color}"><span>${t.emoji}</span></div>`;
+        `<div class="bubble" style="background:${t.color}"><span>${themeIconSvg(p.theme, { size: 20, color: '#fff', width: 2.2 })}</span></div>`;
       node.addEventListener('click', (e) => { e.stopPropagation(); centerOn(p); setPeekId(p.id); });
 
       const pos = new kakao.maps.LatLng(p.lat, p.lng);
@@ -238,7 +239,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
           return (
             <div className="peek-card">
               <div className="peek-top">
-                <span className="em" style={{ background: t.color + '22' }}>{t.emoji}</span>
+                <span className="em" style={{ background: t.color + '22' }}><ThemeIcon theme={peek.theme} size={20} /></span>
                 <div className="body">
                   <div className="name">{peek.name}</div>
                   <div className="meta">

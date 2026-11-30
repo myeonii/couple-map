@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { THEMES } from '@/lib/places';
+import ThemeIcon from './ThemeIcon';
 
 export default function PlacePicker({ places, value, onChange, disabled, onAddNew }) {
   const [q, setQ] = useState('');
@@ -10,7 +10,7 @@ export default function PlacePicker({ places, value, onChange, disabled, onAddNe
     ? places.filter((p) => !value.includes(p.id) &&
         `${p.name} ${p.address || ''} ${p.region_sigungu || ''}`.toLowerCase().includes(query)).slice(0, 6)
     : [];
-  const emoji = (p) => (THEMES[p.theme] || THEMES.etc).emoji;
+  const emoji = (p) => <ThemeIcon theme={p.theme} size={14} />;
 
   return (
     <div className="field">

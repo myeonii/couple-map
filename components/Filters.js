@@ -1,5 +1,6 @@
 'use client';
 import { THEMES, THEME_KEYS } from '@/lib/places';
+import ThemeIcon from './ThemeIcon';
 
 export function ThemeChips({ places, value, onChange, className = '' }) {
   const count = (k) => places.filter((p) => p.theme === k).length;
@@ -10,7 +11,7 @@ export function ThemeChips({ places, value, onChange, className = '' }) {
       </button>
       {THEME_KEYS.filter((k) => count(k) > 0 || k !== 'etc').map((k) => (
         <button key={k} className={`chip ${value === k ? 'on' : ''}`} onClick={() => onChange(k)}>
-          {THEMES[k].emoji} {THEMES[k].label} <span className="n">{count(k)}</span>
+          <ThemeIcon theme={k} size={15} width={2.2} /> {THEMES[k].label} <span className="n">{count(k)}</span>
         </button>
       ))}
     </div>

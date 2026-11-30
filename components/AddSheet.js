@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Sheet from './Sheet';
+import ThemeIcon from './ThemeIcon';
 import { supabase } from '@/lib/supabase';
 import { THEMES, THEME_KEYS } from '@/lib/places';
 import AutoTextarea from './AutoTextarea';
@@ -139,7 +140,7 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
             <div className="theme-pick">
               {THEME_KEYS.map((k) => (
                 <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}>
-                  <span className="e">{THEMES[k].emoji}</span>{THEMES[k].label}
+                  <span className="e"><ThemeIcon theme={k} size={22} /></span>{THEMES[k].label}
                 </button>
               ))}
             </div>
