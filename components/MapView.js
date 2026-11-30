@@ -27,6 +27,7 @@ function loadKakao() {
 
 // 핀 묶음(클러스터): 이 축척보다 넓게 볼 때만 가까운 핀을 숫자 동그라미로 묶음
 const CLUSTER_MIN_LEVEL = 6;
+const CLUSTER_ZOOM_MIN = 4; // 묶음을 눌렀을 때 이보다 더 확대하지는 않음 (축척 4 ≈ 100m)
 const clusterStyle = (size, font) => ({
   width: `${size}px`, height: `${size}px`, lineHeight: `${size - 6}px`, borderRadius: '50%',
   background: '#ff7a59', color: '#fff', border: '3px solid #fff', textAlign: 'center',
@@ -116,9 +117,12 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         ms.forEach((m) => { const p = m.getPosition(); b.extend(p); lat += p.getLat(); lng += p.getLng(); });
         const center = new kakao.maps.LatLng(lat / ms.length, lng / ms.length);
         map.setBounds(b, 60, 40, 40, 40);
-        if (map.getLevel() >= CLUSTER_MIN_LEVEL) {
-          // 핀들이 넓게 퍼져 있어도 묶음은 풀리게: 핀들 가운데로 축척 5
-          map.setLevel(CLUSTER_MIN_LEVEL - 1);
+        const lv = map.getLevel();
+        // 너무 확대되지 않게(핀이 가까이 붙어 있으면 setBounds가 골목 수준까지 들어감) 축척 4~5 사이로
+        // 핀들이 넓게 퍼져 있어도 묶음은 풀리게 최대 5
+        const target = Math.min(Math.max(lv, CLUSTER_ZOOM_MIN), CLUSTER_MIN_LEVEL - 1);
+        if (target !== lv) {
+          map.setLevel(target);
           map.setCenter(center);
         }
       });
