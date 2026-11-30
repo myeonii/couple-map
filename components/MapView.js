@@ -108,16 +108,18 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       // 묶음을 누르면 묶인 핀들이 다 보이게 맞추되, 묶음이 풀리는 축척까지는 꼭 확대
       kakao.maps.event.addListener(clusterRef.current, 'clusterclick', (c) => {
         const map = mapRef.current;
-        const ms = c.getMarkers();
+        // 주의: setBounds 하면 묶음을 다시 계산하면서 c의 핀 목록이 비워짐 → 가운데 좌표를 먼저 계산
+        const ms = [...c.getMarkers()];
         if (!ms.length) return;
         const b = new kakao.maps.LatLngBounds();
         let lat = 0, lng = 0;
         ms.forEach((m) => { const p = m.getPosition(); b.extend(p); lat += p.getLat(); lng += p.getLng(); });
+        const center = new kakao.maps.LatLng(lat / ms.length, lng / ms.length);
         map.setBounds(b, 60, 40, 40, 40);
         if (map.getLevel() >= CLUSTER_MIN_LEVEL) {
           // 핀들이 넓게 퍼져 있어도 묶음은 풀리게: 핀들 가운데로 축척 5
           map.setLevel(CLUSTER_MIN_LEVEL - 1);
-          map.setCenter(new kakao.maps.LatLng(lat / ms.length, lng / ms.length));
+          map.setCenter(center);
         }
       });
       draw(false);
