@@ -9,6 +9,7 @@ import DetailSheet from '@/components/DetailSheet';
 import Settings from '@/components/Settings';
 import WishView from '@/components/WishView';
 import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
+import BookingView from '@/components/BookingView';
 
 export default function Home() {
   const [session, setSession] = useState(undefined); // undefined = 확인 중
@@ -19,6 +20,9 @@ export default function Home() {
   const [filters, setFilters] = useState({ theme: 'all', sido: 'all', status: 'all' });
   const [adding, setAdding] = useState(null);   // null | { text }
   const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소
+  const [bookings, setBookings] = useState([]);
+  const [bookingsLoaded, setBookingsLoaded] = useState(false);
+  const [planMode, setPlanMode] = useState('wish'); // 위시 탭 안: wish | booking
   const [selectedId, setSelectedId] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
@@ -60,6 +64,12 @@ export default function Home() {
     return data || [];
   }, []);
 
+  const loadBookings = useCallback(async () => {
+    const { data } = await supabase.from('bookings').select('*').order('starts_on');
+    setBookings(data || []); // 테이블이 아직 없으면 빈 목록
+    setBookingsLoaded(true);
+  }, []);
+
   useEffect(() => {
     if (session) loadCouple();
     else if (session === null) { setCouple(undefined); setPlaces([]); }
@@ -69,16 +79,18 @@ export default function Home() {
   useEffect(() => {
     if (!couple) return;
     loadPlaces();
+    loadBookings();
     const pending = sessionStorage.getItem('pendingShare');
     if (pending) { sessionStorage.removeItem('pendingShare'); setAdding({ text: pending }); }
     const ch = supabase
       .channel(`places-${couple.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'places', filter: `couple_id=eq.${couple.id}` }, loadPlaces)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: `couple_id=eq.${couple.id}` }, loadBookings)
       .subscribe();
-    const onVis = () => document.visibilityState === 'visible' && loadPlaces();
+    const onVis = () => { if (document.visibilityState === 'visible') { loadPlaces(); loadBookings(); } };
     document.addEventListener('visibilitychange', onVis);
     return () => { supabase.removeChannel(ch); document.removeEventListener('visibilitychange', onVis); };
-  }, [couple, loadPlaces]);
+  }, [couple, loadPlaces, loadBookings]);
 
   const filtered = useMemo(() => places.filter((p) =>
     (filters.theme === 'all' || p.theme === filters.theme) &&
@@ -100,17 +112,28 @@ export default function Home() {
         <MapView places={filtered} allPlaces={places} theme={filters.theme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={(theme) => setFilters({ ...filters, theme })} onSelect={(p) => setSelectedId(p.id)}
-          header={<HomeHeader couple={couple} members={members} onEdit={() => setEditCouple(true)} />} />
+          header={<HomeHeader couple={couple} members={members} onEdit={() => setEditCouple(true)}
+            bookings={bookings} onBooking={() => { setPlanMode('booking'); setTab('wish'); }} />} />
       )}
       {tab === 'list' && (
         <ListView places={filtered} allPlaces={places} filters={filters} setFilters={setFilters}
           onSelect={(p) => setSelectedId(p.id)} />
       )}
-      {tab === 'wish' && (
-        <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
-          onPlaceAdded={loadPlaces}
-          onOpenPlace={(p) => setSelectedId(p.id)} />
-      )}
+      {tab === 'wish' && (() => {
+        const switcher = (
+          <div className="seg plan-seg">
+            <button className={planMode === 'wish' ? 'on' : ''} onClick={() => setPlanMode('wish')}>✍️ 위시</button>
+            <button className={planMode === 'booking' ? 'on' : ''} onClick={() => setPlanMode('booking')}>🎫 예약</button>
+          </div>
+        );
+        return planMode === 'wish' ? (
+          <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
+            onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} />
+        ) : (
+          <BookingView coupleId={couple.id} bookings={bookings} loaded={bookingsLoaded} places={places} toast={toast}
+            onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} />
+        );
+      })()}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
         onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
 

@@ -228,3 +228,49 @@ end $$;
 
 revoke all on function public.leave_couple(boolean) from public, anon;
 grant execute on function public.leave_couple(boolean) to authenticated;
+
+-- =========================================================
+-- 예약 (티켓·숙소·공연 등, 기간 지정) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+create table if not exists public.bookings (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  kind        text not null default 'etc' check (kind in ('show','travel','stay','transport','food','etc')),
+  title       text not null check (length(btrim(title)) > 0),
+  starts_on   date not null,
+  ends_on     date check (ends_on is null or ends_on >= starts_on),
+  start_time  time,
+  code        text,              -- 예약번호
+  url         text,              -- 예약 확인 링크
+  memo        text,
+  place_ids   uuid[] not null default '{}',
+  created_by  uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists bookings_couple_idx on public.bookings(couple_id, starts_on);
+
+alter table public.bookings enable row level security;
+
+drop policy if exists bookings_all on public.bookings;
+create policy bookings_all on public.bookings
+  for all using (couple_id = public.my_couple_id())
+  with check (
+    couple_id = public.my_couple_id()
+    and not exists (
+      select 1 from unnest(place_ids) as pid
+      where not exists (select 1 from public.places p where p.id = pid and p.couple_id = public.my_couple_id()))
+  );
+
+-- 장소를 지우면 예약에서도 빼기 (위시와 같은 트리거 함수에 추가)
+create or replace function public.unlink_deleted_place()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update wishes   set place_ids = array_remove(place_ids, old.id) where old.id = any(place_ids);
+  update bookings set place_ids = array_remove(place_ids, old.id) where old.id = any(place_ids);
+  return old;
+end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.bookings;
+exception when others then null; end $$;

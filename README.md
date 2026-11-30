@@ -94,12 +94,13 @@ app/
   page.js              앱 셸 (탭, 상태, 실시간 구독)
   api/parse/route.js   링크 → 장소 후보 (서버)
   manifest.js          PWA, 공유 대상
-components/            Auth, MapView, ListView, WishView, HomeHeader, InstaLinks, AddSheet, DetailSheet, Settings, Filters, Sheet
+components/            Auth, MapView, ListView, WishView, BookingView, HomeHeader, InstaLinks, AddSheet, DetailSheet, Settings, Filters, Sheet
 lib/
   share.js             공유 문구·URL 해석 (순수 함수)
   places.js            테마·지역 분류
   insta.js             인스타 링크 해석 (순수 함수)
   dday.js              디데이·기념일 계산 (순수 함수)
+  booking.js           예약 날짜·상태 계산 (순수 함수)
 supabase/schema.sql    테이블(장소·위시), RLS, 초대 함수
 tests/                 파싱 단위 테스트
 ```
@@ -109,5 +110,6 @@ tests/                 파싱 단위 테스트
 - 장소와 위시에 인스타 게시물·릴스 링크 첨부, 접었다 펴는 임베드 미리보기 (공개 게시물만)
 
 - 홈 헤더: 타이틀, 우리 시작한 날 기준 디데이(○일째)와 다음 기념일(100일 단위·주년), 가고싶음/다녀옴 개수
+- 예약: 공연·숙소·기차표 등 날짜(하루 또는 기간)와 시간, 예약번호, 확인 링크, 장소를 적어 두면 D-day와 진행 중 표시. 다가오는 예약은 홈 위쪽에도 떠요 (위시 탭 → 🎫 예약)
 
-> 1단계를 이미 설치했다면 `supabase/schema.sql`의 '위시리스트', '2단계', '홈 헤더' 블록만 SQL Editor에서 실행하면 돼요.
+> 1단계를 이미 설치했다면 `supabase/schema.sql`의 schema.sql에서 아직 실행하지 않은 아래쪽 블록만 SQL Editor에서 실행하면 돼요.

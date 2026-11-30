@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dayCount, nextAnniversary, todayYmd, formatYmd } from '@/lib/dday';
+import { KINDS, nextBooking, bookingStatus, badgeText } from '@/lib/booking';
 import Sheet from './Sheet';
 
 export function CoupleEditSheet({ couple, onClose, onSaved }) {
@@ -42,11 +43,13 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
   );
 }
 
-export default function HomeHeader({ couple, members, onEdit }) {
+export default function HomeHeader({ couple, members, onEdit, bookings = [], onBooking }) {
   const today = todayYmd();
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
   const next = couple.started_on ? nextAnniversary(couple.started_on, today) : null;
   const names = members.map((m) => m.nickname).filter(Boolean);
+  const nb = nextBooking(bookings, today);
+  const nbSt = nb && bookingStatus(nb, today);
 
   return (
     <header className="home-head">
@@ -61,9 +64,14 @@ export default function HomeHeader({ couple, members, onEdit }) {
           : <button className="dday-pill ghost" onClick={onEdit}>＋ 시작한 날</button>}
       </div>
 
-      {next && (
+      {(next || nb) && (
         <div className="home-stats">
-          <span className="next-anniv">🎉 {next.label} {next.dLeft === 0 ? 'D-DAY' : `D-${next.dLeft}`}</span>
+          {nb && (
+            <button className={`booking-chip ${nbSt.phase === 'ongoing' || nbSt.dLeft <= 3 ? 'soon' : ''}`} onClick={onBooking}>
+              {(KINDS[nb.kind] || KINDS.etc).emoji} <span className="t">{nb.title}</span> <b>{badgeText(nbSt)}</b>
+            </button>
+          )}
+          {next && <span className="next-anniv">🎉 {next.label} {next.dLeft === 0 ? 'D-DAY' : `D-${next.dLeft}`}</span>}
         </div>
       )}
     </header>

@@ -11,7 +11,7 @@ function fmtDate(iso) {
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
 }
 
-function PlacePicker({ places, value, onChange, disabled, onAddNew }) {
+export function PlacePicker({ places, value, onChange, disabled, onAddNew }) {
   const [q, setQ] = useState('');
   const selected = value.map((id) => places.find((p) => p.id === id)).filter(Boolean);
   const query = q.trim().toLowerCase();
@@ -35,7 +35,7 @@ function PlacePicker({ places, value, onChange, disabled, onAddNew }) {
           ))}
         </div>
       )}
-      <button className="btn sm block add-new-place" disabled={disabled} onClick={onAddNew}>＋ 새 장소 검색해서 바로 추가</button>
+      {onAddNew && <button className="btn sm block add-new-place" disabled={disabled} onClick={onAddNew}>＋ 새 장소 검색해서 바로 추가</button>}
       {places.length > 0 && (
         <>
           <input className="input" placeholder={selected.length ? '장소 더 추가하기' : '저장한 장소 이름으로 찾기'}
@@ -124,7 +124,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   );
 }
 
-export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast }) {
+export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher }) {
   const [wishes, setWishes] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState('todo');
@@ -177,7 +177,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   return (
     <div className="screen">
       <div className="topbar">
-        <h1>위시리스트</h1>
+        {switcher || <h1>위시리스트</h1>}
         <div className="seg">
           <button className={view === 'todo' ? 'on' : ''} onClick={() => setView('todo')}>하고 싶은 것 {todo.length}</button>
           <button className={view === 'done' ? 'on' : ''} onClick={() => setView('done')}>해본 것 {done.length}</button>
