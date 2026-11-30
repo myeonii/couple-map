@@ -136,17 +136,20 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         const lats = ms.map((m) => m.getPosition().getLat()), lngs = ms.map((m) => m.getPosition().getLng());
         const center = new kakao.maps.LatLng(
           (Math.max(...lats) + Math.min(...lats)) / 2, (Math.max(...lngs) + Math.min(...lngs)) / 2);
-        // 부드럽게: 먼저 그쪽으로 미끄러지듯 옮기고, 멈추면 확대
+        // 한 번에: 묶음 자리를 기준으로 그 자리에서 짧게 확대 (옮기고 확대하는 두 단계보다 덜 출렁임)
+        // 확대 뒤 화면 밖으로 나간 핀이 있을 때만 살짝 밀어서 맞춤
+        const positions = ms.map((m) => m.getPosition());
         let done = false;
-        const zoom = () => {
+        const fix = () => {
           if (done) return;
           done = true;
-          kakao.maps.event.removeListener(map, 'idle', zoom);
-          map.setLevel(target, { animate: { duration: 350 } });
+          kakao.maps.event.removeListener(map, 'idle', fix);
+          const vb = map.getBounds();
+          if (!positions.every((p) => vb.contain(p))) map.panTo(center);
         };
-        kakao.maps.event.addListener(map, 'idle', zoom);
-        map.panTo(center);
-        setTimeout(zoom, 450); // 이미 가운데라 움직임이 없으면 idle이 안 올 수 있음
+        kakao.maps.event.addListener(map, 'idle', fix);
+        map.setLevel(target, { anchor: center, animate: { duration: 250 } });
+        setTimeout(fix, 600);
       });
       draw(false);
       setReady(true);
