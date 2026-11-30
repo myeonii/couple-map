@@ -290,11 +290,11 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
                       : <>{region}{peek.memo ? ` · ${peek.memo}` : ''}</>}
                   </div>
                 </div>
-                {/* 지금 상태를 보여주면서 바로 바꾸는 토글 (다녀옴을 누르면 별점 창) */}
-                <div className="peek-status" role="group" aria-label="상태">
-                  <button className={visited ? '' : 'on'} disabled={peekBusy} onClick={() => visited && toggleVisited(peek)}>가고싶음</button>
-                  <button className={visited ? 'on visited' : ''} disabled={peekBusy} onClick={() => !visited && toggleVisited(peek)}>다녀옴</button>
-                </div>
+                {/* 지금 상태 배지를 누르면 켜고 끄기 (가고싶음 → 다녀옴은 별점 창으로) */}
+                <button className={`peek-status ${visited ? 'visited' : ''}`} disabled={peekBusy}
+                  onClick={() => toggleVisited(peek)} aria-pressed={visited} aria-label="다녀옴 켜고 끄기">
+                  {visited ? '✓ 다녀옴' : '가고싶음'}
+                </button>
                 <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
               </div>
               <div className="peek-actions">
