@@ -167,11 +167,19 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     </div>
   ));
 
-  const head = <span>{md(day)}{hol && <span className="cal-hol-title"> · {hol}</span>}</span>;
+  // 제목 옆 하트: 누르면 데이트 날 켜고 끄기 (읽기·편집 둘 다)
+  const head = (
+    <span className="cal-sheet-title">
+      {md(day)}{hol && <span className="cal-hol-title"> · {hol}</span>}
+      <button className={`cal-heart-btn ${isDateDay ? 'on' : ''}`} aria-pressed={isDateDay} aria-label="데이트 날"
+        disabled={busy} onClick={toggleDate}>
+        {isDateDay ? '♥ 데이트' : '♡'}
+      </button>
+    </span>
+  );
   const notes = (
     <>
       {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
-      {isDateDay && <div className="cal-both-note date">💕 데이트 날이에요</div>}
     </>
   );
 
@@ -213,9 +221,6 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   return (
     <Sheet title={<span>{head} 편집</span>} onClose={onClose}>
       {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
-      <button className={`cal-date-toggle ${isDateDay ? 'on' : ''}`} aria-pressed={isDateDay} disabled={busy} onClick={toggleDate}>
-        💕 데이트 날 {isDateDay ? '✓' : ''}
-      </button>
 
       <div className="field">
         {/* 한 줄: 교대 근무하는 사람은 모닝·야간·비·휴가 고르기, 평일 근무하는 사람은 '휴가' 켜고 끄기만 */}

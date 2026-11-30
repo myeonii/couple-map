@@ -495,7 +495,8 @@ a { color: inherit; text-decoration: none; }
 .cal-read-shift { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .cal-read-empty { text-align: center; margin: 10px 0 16px; }
 
-/* 날짜 편집: 데이트 날 켜고 끄기 */
-.cal-date-toggle { width: 100%; height: 44px; border-radius: 14px; margin-bottom: 14px; background: var(--bg2); color: var(--sub); font-size: 15px; font-weight: 700; }
-.cal-date-toggle.on { background: #ffe3ec; color: #c2255c; outline: 2px solid #f783ac; }
+/* 날짜 창 제목 옆 하트 (데이트 날) */
+.cal-sheet-title { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.cal-heart-btn { margin-left: 8px; height: 28px; padding: 0 8px; border-radius: 14px; font-size: 18px; line-height: 1; color: #f06595; }
+.cal-heart-btn.on { background: #ffe3ec; color: #c2255c; font-size: 13px; font-weight: 700; }
 .cal-plan-icons { margin-right: 4px; font-size: 13px; }
