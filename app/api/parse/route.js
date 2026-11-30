@@ -27,7 +27,11 @@ async function requireUser(req) {
 async function resolveUrl(url, maxHops = 6) {
   let current = url;
   for (let i = 0; i < maxHops; i++) {
-    if (!isAllowedHost(current)) throw new Error('지원하지 않는 링크예요 (네이버/카카오 지도만 가능)');
+    if (!isAllowedHost(current)) {
+      if (i === 0) throw new Error('지원하지 않는 링크예요 (네이버/카카오 지도만 가능)');
+      // 지도 회사가 중간 주소를 바꿔도 멈추지 않게: 모르는 곳은 열지 않고 주소(장소 ID)만 씀
+      return { finalUrl: current, html: '' };
+    }
     const res = await fetch(current, {
       redirect: 'manual',
       headers: { 'user-agent': UA, accept: 'text/html' },

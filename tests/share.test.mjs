@@ -58,3 +58,11 @@ test('지역 분리', () => {
   assert.deepEqual(splitRegion('경기도 성남시 분당구'), { sido: '경기', sigungu: '성남시' });
   assert.deepEqual(splitRegion('세종특별자치시 한누리대로 1'), { sido: '세종', sigungu: '세종시' });
 });
+
+test('카카오 kko.to → applink.map.kakao.com (2026년 바뀐 주소)', () => {
+  assert.equal(isAllowedHost('https://applink.map.kakao.com/place?id=1273086763&t_src=share'), true);
+  assert.equal(extractPlaceId('https://applink.map.kakao.com/place?id=1273086763&t_src=share&t_ch=copy_url&t_obj=place'), '1273086763');
+  const h = parseShareText('[카카오맵] 상수김치삼겹살 강서직영점 https://kko.to/hb0ZbxBxqH');
+  assert.equal(h.name, '상수김치삼겹살 강서직영점');
+  assert.equal(h.url, 'https://kko.to/hb0ZbxBxqH');
+});
