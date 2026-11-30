@@ -463,8 +463,9 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
         {grid.map(({ ymd, day, inMonth }) => {
           const wd = weekday(ymd), hol = holidayName(ymd);
           const ps = plansOf(ymd);
+          // 데이트 날은 막대 대신 날짜 옆 꽉 찬 하트, 둘 다 쉬는 날은 칸 바탕색만
+          const isDate = nextDate === ymd || ps.some((p) => p.is_date);
           const items = [
-            ...(nextDate === ymd || ps.some((p) => p.is_date) ? [{ k: 'date', t: '💕 데이트' }] : []),
             ...ps.filter((p) => !p.for_user && !p.is_date).map((p) => ({ k: 'plan', t: p.title })),
             ...ps.filter((p) => p.for_user).map((p) => {
               const m = members.find((x) => x.user_id === p.for_user);
@@ -476,8 +477,8 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
               onClick={() => setOpenDay(ymd)}>
               <div className="cal-date">
                 <span className={wd === 0 || hol ? 'sun' : wd === 6 ? 'sat' : ''}>{day}</span>
+                {isDate && <span className="cal-date-heart" aria-label="데이트">♥</span>}
                 {hol && <span className="cal-hol">{hol}</span>}
-                {bothOff(ymd) && <span className="cal-heart">♥</span>}
               </div>
               {shiftWorkers.map((m) => <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
               {/* 평일 근무하는 사람은 휴가일 때만 칸에 표시 */}
