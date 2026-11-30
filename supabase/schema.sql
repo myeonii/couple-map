@@ -327,3 +327,15 @@ alter table public.places drop constraint if exists places_rating_check;
 alter table public.places alter column rating type numeric(2,1) using rating::numeric;
 alter table public.places add constraint places_rating_check
   check (rating between 0.5 and 5 and rating * 2 = floor(rating * 2));
+
+-- =========================================================
+-- 오늘의 한마디 (헤더 포스트잇) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.couples add column if not exists note text check (char_length(note) <= 60);
+alter table public.couples add column if not exists note_by uuid references auth.users(id) on delete set null;
+alter table public.couples add column if not exists note_at timestamptz;
+
+-- 상대가 바꾸면 바로 보이게
+do $$ begin
+  alter publication supabase_realtime add table public.couples;
+exception when others then null; end $$;

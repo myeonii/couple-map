@@ -274,7 +274,6 @@ export default function BookingView({ coupleId, bookings, loaded, places, onRelo
       </div>
       <div className="list">
         <button className="btn primary block" style={{ margin: '6px 0 6px' }} onClick={() => setSheet({})}>＋ 티켓 등록</button>
-        <p className="hint" style={{ marginBottom: 6 }}>만료가 30일 안으로 다가온 티켓은 지도 화면 위쪽에도 떠요</p>
 
         {loaded && bookings.length === 0 && (
           <div className="empty"><div className="big">🎫</div>이용권·기프티콘의 유효기간이나<br />공연·기차 예약 날짜를 적어 두세요</div>

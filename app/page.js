@@ -90,11 +90,14 @@ export default function Home() {
       .channel(`places-${couple.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'places', filter: `couple_id=eq.${couple.id}` }, loadPlaces)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: `couple_id=eq.${couple.id}` }, loadBookings)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'couples', filter: `id=eq.${couple.id}` }, loadCouple)
       .subscribe();
-    const onVis = () => { if (document.visibilityState === 'visible') { loadPlaces(); loadBookings(); } };
+    const onVis = () => { if (document.visibilityState === 'visible') { loadPlaces(); loadBookings(); loadCouple(); } };
     document.addEventListener('visibilitychange', onVis);
     return () => { supabase.removeChannel(ch); document.removeEventListener('visibilitychange', onVis); };
-  }, [couple, loadPlaces, loadBookings]);
+    // 공간 정보(이름·포스트잇)가 바뀔 때마다 다시 구독하지 않도록 id에만 반응
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [couple?.id, loadPlaces, loadBookings, loadCouple]);
 
   const filtered = useMemo(() => places.filter((p) =>
     (filters.theme === 'all' || p.theme === filters.theme) &&
@@ -118,8 +121,8 @@ export default function Home() {
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)} closeSignal={closeSignal}
-          header={<HomeHeader couple={couple} members={members}
-            bookings={bookings} onBooking={() => { setPlanMode('booking'); setTab('wish'); }} />} />
+          header={<HomeHeader couple={couple} members={members} userId={session.user.id}
+            onNoteSaved={(m) => { loadCouple(); toast(m); }} />} />
       )}
       {tab === 'list' && (
         <ListView places={filtered} allPlaces={places} filters={filters} setFilters={setFilters}

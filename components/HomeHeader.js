@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dayCount, todayYmd, formatYmd } from '@/lib/dday';
-import { KINDS, nextBooking, bookingStatus, badgeText } from '@/lib/booking';
 import Sheet from './Sheet';
 
 export function CoupleEditSheet({ couple, onClose, onSaved }) {
@@ -43,33 +42,89 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
   );
 }
 
-export default function HomeHeader({ couple, members, bookings = [], onBooking }) {
+// 오늘의 한마디 쓰기 (60자)
+function NoteSheet({ couple, userId, onClose, onSaved }) {
+  const [text, setText] = useState(couple.note || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function save(value) {
+    setBusy(true); setErr('');
+    const v = value.trim();
+    const { error } = await supabase.from('couples')
+      .update({ note: v || null, note_by: v ? userId : null, note_at: v ? new Date().toISOString() : null })
+      .eq('id', couple.id);
+    setBusy(false);
+    if (error) {
+      setErr(/note/.test(error.message) ? "DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '오늘의 한마디' 블록을 실행해 주세요" : error.message);
+      return;
+    }
+    onSaved(v ? '포스트잇을 붙였어요 📝' : '포스트잇을 뗐어요');
+  }
+
+  return (
+    <Sheet title="오늘의 한마디 📝" onClose={onClose}>
+      <textarea className="textarea postit-input" maxLength={60} autoFocus value={text}
+        placeholder={'둘이 같이 보는 메모예요\n예: 오늘 저녁 7시 홍대입구 2번 출구!'} onChange={(e) => setText(e.target.value)} />
+      <p className="hint" style={{ textAlign: 'right' }}>{text.length}/60</p>
+      {err && <div className="error">{err}</div>}
+      <button className="btn primary block" disabled={busy || text.trim() === (couple.note || '')} onClick={() => save(text)}>
+        {busy ? <span className="spinner" /> : '붙이기'}
+      </button>
+      {couple.note && (
+        <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => save('')}>떼기</button>
+      )}
+    </Sheet>
+  );
+}
+
+function ago(iso) {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return '방금';
+  if (m < 60) return `${m}분 전`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}시간 전`;
+  return `${Math.round(h / 24)}일 전`;
+}
+
+export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
+  const [editing, setEditing] = useState(false);
   const today = todayYmd();
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
   const names = members.map((m) => m.nickname).filter(Boolean);
-  const nb = nextBooking(bookings, today);
-  const nbSt = nb && bookingStatus(nb, today);
+  const writer = couple.note_by && members.find((m) => m.user_id === couple.note_by)?.nickname;
 
   return (
     <header className="home-head">
-      <div className="home-top">
-        <span className="home-names">
-          {names.length ? names.join(' 💕 ') : '우리 갈 곳'}
-          {days != null && days > 0 && (
-            <span className="home-days" title={`${formatYmd(couple.started_on)}부터`}> · {days.toLocaleString()}일</span>
-          )}
-        </span>
-      </div>
-      <div className="home-title-row">
-        <h1 className="home-title">{couple.name || '우리'}</h1>
+      <div className="home-head-text">
+        <div className="home-top">
+          <span className="home-names">
+            {names.length ? names.join(' 💕 ') : '우리 갈 곳'}
+            {days != null && days > 0 && (
+              <span className="home-days" title={`${formatYmd(couple.started_on)}부터`}> · {days.toLocaleString()}일</span>
+            )}
+          </span>
+        </div>
+        <div className="home-title-row">
+          <h1 className="home-title">{couple.name || '우리'}</h1>
+        </div>
       </div>
 
-      {nb && (
-        <div className="home-stats">
-          <button className={`booking-chip ${nbSt.urgent ? 'soon' : ''}`} onClick={onBooking}>
-            {(KINDS[nb.kind] || KINDS.etc).emoji} <span className="t">{nb.title}</span> <b>{badgeText(nbSt)}</b>
-          </button>
-        </div>
+      <button className={`postit ${couple.note ? '' : 'empty'}`} onClick={() => setEditing(true)} aria-label="오늘의 한마디">
+        {couple.note ? (
+          <>
+            <span className="postit-text">{couple.note}</span>
+            <span className="postit-by">{[writer, ago(couple.note_at)].filter(Boolean).join(' · ')}</span>
+          </>
+        ) : (
+          <span className="postit-text">＋ 오늘의<br />한마디</span>
+        )}
+      </button>
+
+      {editing && (
+        <NoteSheet couple={couple} userId={userId} onClose={() => setEditing(false)}
+          onSaved={(m) => { setEditing(false); onNoteSaved(m); }} />
       )}
     </header>
   );
