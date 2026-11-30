@@ -28,7 +28,7 @@ function loadKakao() {
 // 핀 묶음(클러스터): 이 축척보다 넓게 볼 때만 가까운 핀을 숫자 동그라미로 묶음
 const CLUSTER_MIN_LEVEL = 7; // 축척 7(약 1km 눈금)부터 묶음. 6 이하로 가까이 보면 다 핀으로
 const PEEK_LIFT = 55;  // 핀을 누르면 지도 가운데보다 이만큼(px) 위에 오게 (아래 미니 카드 자리)
-const LIST_H = 236;    // 묶음 목록 카드 높이(대략, px). 확대할 때 이 위쪽 화면에 핀들을 맞춤
+const LIST_H = 130;    // 묶음 목록 카드 높이(대략, px). 확대할 때 이 위쪽 화면에 핀들을 맞춤
 const CLUSTER_ZOOM_MIN = 4; // 묶음을 눌렀을 때 이보다 더 확대하지는 않음 (축척 4 ≈ 100m)
 // 묶인 개수가 많을수록 크고 진하게: 2~3 / 4~6 / 7~11 / 12~19 / 20+
 const CLUSTER_STEPS = [4, 7, 12, 20];
@@ -362,10 +362,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         {!peek && clusterPlaces.length > 0 && (
           <div className="peek-card cluster-card">
             <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
-            <div className="cluster-head">
-              <b>여기 가고싶은 곳 {clusterPlaces.length}</b>
-              <button className="peek-x" onClick={() => setClusterIds(null)} aria-label="닫기">✕</button>
-            </div>
+            <button className="peek-x cluster-x" onClick={() => setClusterIds(null)} aria-label="닫기">✕</button>
             <div className="cluster-list">
               {clusterPlaces.map((p) => (
                 <button key={p.id} className="cluster-row" onClick={() => goTo(p)}>
