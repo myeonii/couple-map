@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { parseInstaUrl, extractInstaUrls } from '@/lib/insta';
+import { parseInstaUrl, extractInstaUrls, extractInstaShareUrls } from '@/lib/insta';
+import { supabase } from '@/lib/supabase';
 
 function Embed({ url }) {
   const [open, setOpen] = useState(false);
@@ -27,12 +28,41 @@ export default function InstaLinks({ urls = [], onSave, busy }) {
   const [input, setInput] = useState('');
   const [err, setErr] = useState('');
 
+  const [resolving, setResolving] = useState(false);
+
+  // 인스타 앱 공유 단축 링크(/share/…)는 서버에서 실제 게시물 주소로 바꿈
+  async function resolveShare(shareUrl) {
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch('/api/insta', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token || ''}` },
+      body: JSON.stringify({ url: shareUrl }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data.url) throw new Error(data.error || '인스타 링크를 읽지 못했어요');
+    return data.url;
+  }
+
   async function add() {
+    if (resolving) return; // 엔터 연타 방지
+    setErr('');
     const found = extractInstaUrls(input);
+    const shares = extractInstaShareUrls(input);
+    if (shares.length) {
+      setResolving(true);
+      try {
+        for (const s of shares) {
+          const u = await resolveShare(s);
+          if (!found.includes(u)) found.push(u);
+        }
+      } catch (e) {
+        setResolving(false); setErr(e.message); return;
+      }
+      setResolving(false);
+    }
     if (found.length === 0) { setErr('인스타 게시물이나 릴스 링크가 아니에요 (instagram.com/p/… 또는 /reel/…)'); return; }
     const next = [...urls, ...found.filter((u) => !urls.includes(u))];
     if (next.length === urls.length) { setErr('이미 붙어 있는 링크예요'); return; }
-    setErr('');
     await onSave(next);
     setInput('');
   }
@@ -50,7 +80,9 @@ export default function InstaLinks({ urls = [], onSave, busy }) {
       <div className="row">
         <input className="input" style={{ flex: 1 }} placeholder="인스타 공유 링크 붙여넣기" value={input}
           onChange={(e) => { setInput(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && add()} />
-        <button className="btn sm dark" style={{ height: 'auto' }} disabled={busy || !input.trim()} onClick={add}>추가</button>
+        <button className="btn sm dark" style={{ height: 'auto' }} disabled={busy || resolving || !input.trim()} onClick={add}>
+          {resolving ? <span className="spinner" /> : '추가'}
+        </button>
       </div>
       {err && <div className="error">{err}</div>}
       <p className="hint">공개 계정 게시물만 미리보기가 떠요</p>

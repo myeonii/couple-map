@@ -29,3 +29,16 @@ test('공유 문구에서 여러 링크 추출 + 중복 제거', () => {
   const t = '여기 가자!! https://www.instagram.com/p/ABCDE12/?igsh=x 그리고 https://instagram.com/p/ABCDE12/ https://naver.me/xyz https://www.instagram.com/reel/ZZZZZ99/';
   assert.deepEqual(extractInstaUrls(t), ['https://www.instagram.com/p/ABCDE12/', 'https://www.instagram.com/reel/ZZZZZ99/']);
 });
+
+test('공유 단축 링크 (/share/…)는 따로 알아봄', async () => {
+  const { parseInstaShareUrl, extractInstaShareUrls } = await import('../lib/insta.js');
+  assert.equal(parseInstaShareUrl('https://www.instagram.com/share/BAWOLpaNr3'), 'https://www.instagram.com/share/BAWOLpaNr3');
+  assert.equal(parseInstaShareUrl('https://instagram.com/share/reel/BAWOLpaNr3/?igsh=x'), 'https://www.instagram.com/share/reel/BAWOLpaNr3');
+  assert.equal(parseInstaShareUrl('https://evil.com/share/BAWOLpaNr3'), null);
+  assert.equal(parseInstaShareUrl('https://www.instagram.com/share/'), null);
+  assert.equal(parseInstaShareUrl('https://www.instagram.com/p/ABCDE12/'), null);
+  // 일반 게시물 링크 추출기는 단축 링크를 거르지 않고 무시
+  assert.deepEqual(extractInstaUrls('https://www.instagram.com/share/BAWOLpaNr3'), []);
+  assert.deepEqual(extractInstaShareUrls('보자 https://www.instagram.com/share/BAWOLpaNr3 https://www.instagram.com/share/BAWOLpaNr3'),
+    ['https://www.instagram.com/share/BAWOLpaNr3']);
+});
