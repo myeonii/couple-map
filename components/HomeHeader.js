@@ -46,6 +46,8 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
 // PC Chrome에서 가장 넓은 한글로 27자까지 들어가서, 폰 글꼴 여유를 두고 24자.
 const NOTE_MAX = 24;
 
+// 포스트잇 답글: schema.sql '포스트잇 답글' 블록을 실행한 뒤 true로 켜기 (그 전엔 화면에도 안 보이고 DB도 안 부름)
+const REPLIES_ON = false;
 const REPLY_MAX = 60;
 const REPLY_SETUP = "답글 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '포스트잇 답글' 블록을 실행해 주세요";
 
@@ -125,7 +127,7 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
     <Sheet title="오늘의 한마디 📝" onClose={onClose} compact>
       {/* 입력칸 오른쪽에 붙이기 버튼, 아래 한 줄에 쓴 사람·떼기·글자 수 → 키보드 위에 작게 */}
       <div className="note-row">
-        <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus={!couple.note} value={text} rows={2}
+        <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus={!REPLIES_ON || !couple.note} value={text} rows={2}
           placeholder="예: 오늘 저녁 7시 홍대입구 2번 출구!"
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy && text.trim() !== (couple.note || '')) save(text); } }}
           onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))} />
@@ -141,7 +143,7 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
         <span style={{ color: text.length >= NOTE_MAX ? '#c2492b' : undefined }}>{text.length}/{NOTE_MAX}</span>
       </div>
       {err && <div className="error">{err}</div>}
-      {couple.note && couple.note_at && (
+      {REPLIES_ON && couple.note && couple.note_at && (
         <NoteReplies couple={couple} userId={userId} members={members} replies={replies} repliesOk={repliesOk}
           onChanged={onRepliesChanged} />
       )}
@@ -203,7 +205,7 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
   const [replies, setReplies] = useState([]);
   const [repliesOk, setRepliesOk] = useState(true);
   const loadReplies = useCallback(async () => {
-    if (!couple.note || !couple.note_at) { setReplies([]); return; }
+    if (!REPLIES_ON || !couple.note || !couple.note_at) { setReplies([]); return; }
     const { data, error } = await supabase.from('note_replies').select('*')
       .eq('couple_id', couple.id).eq('note_at', couple.note_at).order('created_at');
     setRepliesOk(!error);
@@ -213,6 +215,7 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
   loadRef.current = loadReplies;
   useEffect(() => { loadReplies(); }, [loadReplies]);
   useEffect(() => {
+    if (!REPLIES_ON) return;
     const ch = supabase.channel(`note-replies-${couple.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'note_replies', filter: `couple_id=eq.${couple.id}` },
         () => loadRef.current())
