@@ -67,7 +67,7 @@ export default function HomeHeader({ couple, members, onEdit, bookings = [], onB
       {(next || nb) && (
         <div className="home-stats">
           {nb && (
-            <button className={`booking-chip ${nbSt.phase === 'ongoing' || nbSt.dLeft <= 3 ? 'soon' : ''}`} onClick={onBooking}>
+            <button className={`booking-chip ${nbSt.urgent ? 'soon' : ''}`} onClick={onBooking}>
               {(KINDS[nb.kind] || KINDS.etc).emoji} <span className="t">{nb.title}</span> <b>{badgeText(nbSt)}</b>
             </button>
           )}

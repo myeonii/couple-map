@@ -3,44 +3,58 @@ import assert from 'node:assert/strict';
 import { bookingStatus, badgeText, formatRange, groupBookings, nextBooking } from '../lib/booking.js';
 
 const T = '2026-12-01'; // 화요일
+const badge = (b) => badgeText(bookingStatus(b, T));
 
-test('다가오는 / 내일 / 당일 / 진행 중 / 지남', () => {
-  assert.equal(badgeText(bookingStatus({ starts_on: '2026-12-04' }, T)), 'D-3');
-  assert.equal(badgeText(bookingStatus({ starts_on: '2026-12-02' }, T)), '내일');
-  assert.equal(badgeText(bookingStatus({ starts_on: '2026-12-01' }, T)), '오늘');
-  assert.equal(badgeText(bookingStatus({ starts_on: '2026-11-30', ends_on: '2026-12-02' }, T)), '진행 중 2/3일');
-  assert.equal(badgeText(bookingStatus({ starts_on: '2026-11-28', ends_on: '2026-11-30' }, T)), '지남');
+test('유효기간 티켓: 만료까지 남은 날', () => {
+  assert.equal(badge({ mode: 'until', ends_on: '2026-12-31' }), '만료 D-30');
+  assert.equal(badge({ mode: 'until', ends_on: '2026-12-01' }), '오늘 만료');
+  assert.equal(badge({ mode: 'until', ends_on: '2026-11-30' }), '만료됨');
+  assert.equal(badge({ mode: 'until', starts_on: '2026-12-05', ends_on: '2026-12-31' }), 'D-4 부터');
+  assert.equal(badge({ mode: 'until', ends_on: '2026-12-31', used: true }), '사용함');
+  assert.equal(bookingStatus({ mode: 'until', ends_on: '2026-12-03' }, T).urgent, true);
+  assert.equal(bookingStatus({ mode: 'until', ends_on: '2026-12-10' }, T).urgent, false);
 });
 
-test('종료일이 시작일보다 앞이면 하루짜리로', () => {
-  const st = bookingStatus({ starts_on: '2026-12-05', ends_on: '2026-12-03' }, T);
-  assert.equal(st.totalDays, 1);
-  assert.equal(st.dLeft, 4);
+test('mode 없는 예전 데이터는 유효기간으로, 만료일 없으면 무시', () => {
+  assert.equal(bookingStatus({ starts_on: '2026-12-04' }, T), null);
 });
 
-test('날짜 표시', () => {
-  assert.equal(formatRange({ starts_on: '2026-12-24', start_time: '19:30:00' }), '12.24(목) 19:30');
-  assert.equal(formatRange({ starts_on: '2026-12-24', ends_on: '2026-12-26' }), '12.24(목) ~ 12.26(토) · 2박');
-  assert.equal(formatRange({ starts_on: '2026-12-24', ends_on: '2026-12-24' }), '12.24(목)');
+test('날짜 지정 티켓', () => {
+  assert.equal(badge({ mode: 'date', starts_on: '2026-12-04' }), 'D-3');
+  assert.equal(badge({ mode: 'date', starts_on: '2026-12-02' }), '내일');
+  assert.equal(badge({ mode: 'date', starts_on: '2026-12-01' }), '오늘');
+  assert.equal(badge({ mode: 'date', starts_on: '2026-11-30', ends_on: '2026-12-02' }), '진행 중 2/3일');
+  assert.equal(badge({ mode: 'date', starts_on: '2026-11-28' }), '지남');
 });
 
-test('묶기와 정렬', () => {
+test('날짜 표시 (몇 박 표시 없음)', () => {
+  assert.equal(formatRange({ mode: 'until', ends_on: '2026-12-31' }), '12.31(목)까지');
+  assert.equal(formatRange({ mode: 'until', starts_on: '2026-12-01', ends_on: '2026-12-31' }), '12.1(화) ~ 12.31(목)까지');
+  assert.equal(formatRange({ mode: 'date', starts_on: '2026-12-24', start_time: '19:30:00' }), '12.24(목) 19:30');
+  assert.equal(formatRange({ mode: 'date', starts_on: '2026-12-24', ends_on: '2026-12-26' }), '12.24(목) ~ 12.26(토)');
+});
+
+test('묶기: 쓸 수 있는 건 만료 급한 순, 지난 건 뒤로', () => {
   const list = [
-    { id: 'far', starts_on: '2026-12-20' },
-    { id: 'old', starts_on: '2026-10-01' },
-    { id: 'now', starts_on: '2026-11-30', ends_on: '2026-12-02' },
-    { id: 'soon', starts_on: '2026-12-03' },
-    { id: 'recent', starts_on: '2026-11-25' },
+    { id: 'far', mode: 'until', ends_on: '2027-03-01' },
+    { id: 'urgent', mode: 'until', ends_on: '2026-12-02' },
+    { id: 'show', mode: 'date', starts_on: '2026-12-01' },
+    { id: 'later', mode: 'date', starts_on: '2026-12-20' },
+    { id: 'used', mode: 'until', ends_on: '2026-12-31', used: true },
+    { id: 'expired', mode: 'until', ends_on: '2026-11-01' },
   ];
   const g = groupBookings(list, T);
-  assert.deepEqual(g.ongoing.map((b) => b.id), ['now']);
-  assert.deepEqual(g.upcoming.map((b) => b.id), ['soon', 'far']);
-  assert.deepEqual(g.past.map((b) => b.id), ['recent', 'old']);
+  assert.deepEqual(g.ongoing.map((b) => b.id), ['show', 'urgent', 'far']);
+  assert.deepEqual(g.upcoming.map((b) => b.id), ['later']);
+  assert.deepEqual(g.past.map((b) => b.id).sort(), ['expired', 'used']);
 });
 
-test('홈에 띄울 예약: 진행 중 우선, 없으면 30일 안의 가장 가까운 것', () => {
-  assert.equal(nextBooking([{ id: 'a', starts_on: '2026-12-03' }, { id: 'b', starts_on: '2026-12-01' }], T).id, 'b');
-  assert.equal(nextBooking([{ id: 'a', starts_on: '2026-12-10' }], T).id, 'a');
-  assert.equal(nextBooking([{ id: 'a', starts_on: '2027-02-01' }], T), null);
+test('홈에 띄울 하나: 30일 안에서 가장 급한 것, 사용함·만료는 제외', () => {
+  assert.equal(nextBooking([
+    { id: 'a', mode: 'until', ends_on: '2026-12-20' },
+    { id: 'b', mode: 'date', starts_on: '2026-12-05' },
+  ], T).id, 'b');
+  assert.equal(nextBooking([{ id: 'a', mode: 'until', ends_on: '2027-06-01' }], T), null);
+  assert.equal(nextBooking([{ id: 'a', mode: 'until', ends_on: '2026-12-05', used: true }], T), null);
   assert.equal(nextBooking([], T), null);
 });

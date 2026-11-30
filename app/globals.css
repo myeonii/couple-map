@@ -178,7 +178,12 @@ a { color: inherit; text-decoration: none; }
 /* ---------- 예약 ---------- */
 .plan-seg { margin-bottom: 4px; }
 .plan-seg button { height: 38px; font-size: 15px; }
-.kind-pick { grid-template-columns: repeat(3, 1fr); }
+.kind-pick { grid-template-columns: repeat(4, 1fr); }
+.date-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.date-pair label, .date-single { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; font-weight: 400; }
+.date-single { margin-top: 8px; }
+.date-pair span, .date-single span { font-size: 12px; color: var(--sub); }
+.date-pair .input, .date-single .input { min-width: 0; padding: 10px; }
 .booking {
   display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--radius);
   background: #fff; border: 1px solid var(--line); margin-bottom: 8px; cursor: pointer;

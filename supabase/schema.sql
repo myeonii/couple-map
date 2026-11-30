@@ -292,3 +292,23 @@ create policy bookings_all on public.bookings
       select 1 from unnest(place_ids) as pid
       where not exists (select 1 from public.places p where p.id = pid and p.couple_id = public.my_couple_id()))
   );
+
+-- =========================================================
+-- 티켓: 유효기간 / 날짜 지정, 사용 완료 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   mode 'until' = 유효기간 (ends_on 만료일 필수, starts_on 사용 시작일 선택)
+--   mode 'date'  = 날짜 지정 (starts_on 필수, ends_on 선택)
+-- =========================================================
+alter table public.bookings add column if not exists mode text;
+update public.bookings set mode = 'date' where mode is null;          -- 이미 등록한 건 날짜 지정으로
+alter table public.bookings alter column mode set default 'until';
+alter table public.bookings alter column mode set not null;
+alter table public.bookings alter column starts_on drop not null;
+alter table public.bookings add column if not exists used boolean not null default false;
+
+alter table public.bookings drop constraint if exists bookings_mode_check;
+alter table public.bookings add constraint bookings_mode_check check (
+  (mode = 'until' and ends_on is not null) or (mode = 'date' and starts_on is not null));
+
+alter table public.bookings drop constraint if exists bookings_kind_check;
+alter table public.bookings add constraint bookings_kind_check
+  check (kind in ('voucher','show','transport','stay','food','travel','etc'));

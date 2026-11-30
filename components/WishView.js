@@ -74,13 +74,13 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
       <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={() => setAdding(true)} />
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
       <div className="field">
-        <label>연결된 예약 {bookings.length > 0 && <span style={{ fontWeight: 400 }}>· {bookings.length}개</span>}</label>
+        <label>연결된 티켓 {bookings.length > 0 && <span style={{ fontWeight: 400 }}>· {bookings.length}개</span>}</label>
         {bookings.length > 0 && (
           <div className="wish-tags" style={{ margin: '0 0 8px' }}>
             {bookings.map((b) => <BookingChip key={b.id} b={b} onClick={() => onBooking(b)} />)}
           </div>
         )}
-        <button className="btn sm block add-new-place" disabled={busy} onClick={() => onBooking({ wish_id: wish.id })}>＋ 이 위시로 예약 등록</button>
+        <button className="btn sm block add-new-place" disabled={busy} onClick={() => onBooking({ wish_id: wish.id })}>＋ 이 위시로 티켓 등록</button>
       </div>
       {err && <div className="error">{err}</div>}
       <button className="btn block danger" disabled={busy} onClick={remove}>삭제</button>

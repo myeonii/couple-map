@@ -123,7 +123,7 @@ export default function Home() {
         const switcher = (
           <div className="seg plan-seg">
             <button className={planMode === 'wish' ? 'on' : ''} onClick={() => setPlanMode('wish')}>✍️ 위시</button>
-            <button className={planMode === 'booking' ? 'on' : ''} onClick={() => setPlanMode('booking')}>🎫 예약</button>
+            <button className={planMode === 'booking' ? 'on' : ''} onClick={() => setPlanMode('booking')}>🎫 티켓</button>
           </div>
         );
         return planMode === 'wish' ? (
