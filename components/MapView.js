@@ -36,7 +36,6 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const [ready, setReady] = useState(false);
   const focusRef = useRef(focusId); // 저장 직후 이동할 곳이 있으면 내 위치로 덮어쓰지 않기
   focusRef.current = focusId;
-  const [panel, setPanel] = useState(false);
   const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드
   const [peekBusy, setPeekBusy] = useState(false);
   const pinNodes = useRef(new Map());          // 장소 id → 핀 DOM (선택 표시용)
@@ -50,10 +49,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   }, [peekId]);
 
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
-  function pickTheme(k) {
-    if (k === theme) setPanel((v) => !v);
-    else { setTheme(k); setPanel(true); }
-  }
+  // 칩을 누르면 그 테마만, 이미 고른 칩을 다시 누르면 전체로
+  function pickTheme(k) { setTheme(k === theme ? 'all' : k); }
 
   // 지도 생성
   useEffect(() => {
@@ -116,7 +113,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       node.innerHTML =
         `<div class="label">${esc(p.name)}</div>` +
         `<div class="bubble" style="background:${t.color}"><span>${t.emoji}</span></div>`;
-      node.addEventListener('click', (e) => { e.stopPropagation(); setPeekId(p.id); });
+      node.addEventListener('click', (e) => { e.stopPropagation(); centerOn(p); setPeekId(p.id); });
       if (p.id === peekIdRef.current) node.classList.add('on');
       pinNodes.current.set(p.id, node);
       const pos = new kakao.maps.LatLng(p.lat, p.lng);
@@ -132,13 +129,10 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     }
   }
 
-  function focus(p) {
-    const kakao = window.kakao;
-    if (kakao && mapRef.current && p.lat != null) {
-      mapRef.current.setLevel(4);
-      mapRef.current.panTo(new kakao.maps.LatLng(p.lat, p.lng));
-    }
-    setPeekId(p.id);
+  // 축척은 그대로 두고 그 장소가 지도 가운데 오게
+  function centerOn(p) {
+    if (!window.kakao || !mapRef.current || p.lat == null) return;
+    mapRef.current.panTo(new window.kakao.maps.LatLng(p.lat, p.lng));
   }
 
   async function toggleVisited(p) {
@@ -176,7 +170,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     <div className="screen home-screen">
       {header}
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
-      <div className={`map-card ${panel ? 'with-strip' : ''}`}>
+      <div className="map-card">
         <div ref={el} className="map" />
         <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
         {peek && (() => {
@@ -186,7 +180,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
             ? `https://map.kakao.com/link/to/${encodeURIComponent(peek.name)},${peek.lat},${peek.lng}` : null;
           const visited = peek.status === 'visited';
           return (
-            <div className={`peek-card ${panel ? 'above-strip' : ''}`}>
+            <div className="peek-card">
               <div className="peek-top">
                 <span className="em" style={{ background: t.color + '22' }}>{t.emoji}</span>
                 <div className="body">
@@ -210,22 +204,6 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
             </div>
           );
         })()}
-        {panel && (
-          <div className="place-strip" role="list">
-            <button className="strip-x" onClick={() => setPanel(false)} aria-label="목록 닫기">✕</button>
-            {places.length === 0 && <span className="strip-empty">아직 없어요</span>}
-            {places.map((p) => {
-              const t = THEMES[p.theme] || THEMES.etc;
-              return (
-                <button key={p.id} role="listitem" className="strip-item" onClick={() => focus(p)}
-                  style={{ borderColor: t.color + '55' }}>
-                  <span className="em">{t.emoji}</span>
-                  <span className="name">{p.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
         {err && <div className="map-empty">{err}<br />카카오 개발자 콘솔에 이 사이트 도메인이 등록됐는지 확인해 주세요.</div>}
         {!err && allPlaces.length === 0 && (
           <div className="map-empty" style={{ pointerEvents: 'none' }}>
