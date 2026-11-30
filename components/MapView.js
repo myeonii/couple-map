@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { THEMES } from '@/lib/places';
 import { ThemeChips } from './Filters';
 
+const START_LEVEL = 10; // 처음 지도 축척 (숫자가 클수록 넓게 보임. 예전 8)
+
 let sdkPromise = null;
 function loadKakao() {
   if (typeof window === 'undefined') return Promise.reject();
@@ -30,6 +32,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const myLoc = useRef(null);
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
+  const focusRef = useRef(focusId); // 저장 직후 이동할 곳이 있으면 내 위치로 덮어쓰지 않기
+  focusRef.current = focusId;
   const [panel, setPanel] = useState(false);
 
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
@@ -44,11 +48,13 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     loadKakao().then((kakao) => {
       if (!alive || !el.current) return;
       mapRef.current = new kakao.maps.Map(el.current, {
-        center: new kakao.maps.LatLng(37.5665, 126.978),
-        level: 8,
+        center: new kakao.maps.LatLng(37.5665, 126.978), // 위치를 못 받으면 서울
+        level: START_LEVEL,
       });
-      draw(false); // 처음엔 서울 중심 그대로
+      draw(false);
       setReady(true);
+      // 처음엔 내 위치 기준으로 (권한 거절·실패하면 조용히 서울 그대로)
+      if (!focusRef.current) showMyLocation({ level: START_LEVEL, silent: true });
     }).catch((e) => setErr(e?.message || '지도 로딩 실패'));
     // 카드 크기가 바뀌면(화면 회전, 주소창 등) 지도 다시 맞추기
     const onResize = () => mapRef.current?.relayout();
@@ -117,20 +123,26 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     }
   }
 
-  function locate() {
+  // 내 위치 파란 점 + 그 위치로 이동. silent면 실패해도 알림 없음
+  function showMyLocation({ level, silent }) {
     const kakao = window.kakao;
     if (!navigator.geolocation || !mapRef.current) return;
     navigator.geolocation.getCurrentPosition((pos) => {
+      if (!mapRef.current || (silent && focusRef.current)) return;
       const ll = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
       if (myLoc.current) myLoc.current.setMap(null);
       const dot = document.createElement('div');
       dot.style.cssText = 'width:16px;height:16px;border-radius:50%;background:#2f80ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,255,.25)';
       myLoc.current = new kakao.maps.CustomOverlay({ position: ll, content: dot, xAnchor: 0.5, yAnchor: 0.5 });
       myLoc.current.setMap(mapRef.current);
+      mapRef.current.setLevel(level);
       mapRef.current.setCenter(ll);
-      mapRef.current.setLevel(5);
-    }, () => alert('위치 권한을 허용해 주세요'), { enableHighAccuracy: true, timeout: 8000 });
+    }, () => { if (!silent) alert('위치 권한을 허용해 주세요'); },
+    // 처음 열 때는 최근 위치(10분 안)를 재사용해서 빠르게
+    silent ? { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 } : { enableHighAccuracy: true, timeout: 8000 });
   }
+
+  function locate() { showMyLocation({ level: 5, silent: false }); }
 
   return (
     <div className="screen home-screen">
