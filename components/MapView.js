@@ -1,0 +1,155 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { THEMES } from '@/lib/places';
+import { ThemeChips } from './Filters';
+
+let sdkPromise = null;
+function loadKakao() {
+  if (typeof window === 'undefined') return Promise.reject();
+  if (window.kakao?.maps?.LatLng) return Promise.resolve(window.kakao);
+  if (sdkPromise) return sdkPromise;
+  sdkPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_JS_KEY}&autoload=false`;
+    s.async = true;
+    s.onload = () => window.kakao.maps.load(() => resolve(window.kakao));
+    s.onerror = () => { sdkPromise = null; reject(new Error('카카오맵을 불러오지 못했어요')); };
+    document.head.appendChild(s);
+  });
+  return sdkPromise;
+}
+
+function esc(s = '') {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, panel, onPanel }) {
+  const el = useRef(null);
+  const mapRef = useRef(null);
+  const overlays = useRef([]);
+  const myLoc = useRef(null);
+  const [err, setErr] = useState('');
+
+  // 지도 생성
+  useEffect(() => {
+    let alive = true;
+    loadKakao().then((kakao) => {
+      if (!alive || !el.current) return;
+      mapRef.current = new kakao.maps.Map(el.current, {
+        center: new kakao.maps.LatLng(37.5665, 126.978),
+        level: 8,
+      });
+      draw(false); // 처음엔 서울 중심 그대로
+    }).catch((e) => setErr(e?.message || '지도 로딩 실패'));
+    // 카드 크기가 바뀌면(화면 회전, 주소창 등) 지도 다시 맞추기
+    const onResize = () => mapRef.current?.relayout();
+    window.addEventListener('resize', onResize);
+    return () => { alive = false; window.removeEventListener('resize', onResize); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 장소가 바뀌면 마커만 다시 그림. 테마 필터를 직접 바꿨을 때만 핀이 다 보이게 화면 맞춤
+  const lastTheme = useRef(theme);
+  useEffect(() => {
+    const themeChanged = lastTheme.current !== theme;
+    lastTheme.current = theme;
+    draw(themeChanged);
+    /* eslint-disable-next-line */
+  }, [places, theme]);
+
+  function draw(fit) {
+    const kakao = window.kakao;
+    const map = mapRef.current;
+    if (!kakao || !map) return;
+    overlays.current.forEach((o) => o.setMap(null));
+    overlays.current = [];
+    const bounds = new kakao.maps.LatLngBounds();
+    let n = 0;
+    places.forEach((p) => {
+      if (p.lat == null || p.lng == null) return;
+      const t = THEMES[p.theme] || THEMES.etc;
+      const node = document.createElement('div');
+      node.className = `pin ${p.status === 'visited' ? 'visited' : ''}`;
+      node.innerHTML =
+        `<div class="label">${esc(p.name)}</div>` +
+        `<div class="bubble" style="background:${t.color}"><span>${t.emoji}</span></div>`;
+      node.addEventListener('click', () => onSelect(p));
+      const pos = new kakao.maps.LatLng(p.lat, p.lng);
+      const ov = new kakao.maps.CustomOverlay({ position: pos, content: node, xAnchor: 0.5, yAnchor: 1, clickable: true });
+      ov.setMap(map);
+      overlays.current.push(ov);
+      bounds.extend(pos);
+      n++;
+    });
+    if (fit && n > 0) {
+      if (n === 1) { map.setCenter(bounds.getSouthWest()); map.setLevel(4); }
+      else map.setBounds(bounds, 50, 30, 30, 30);
+    }
+  }
+
+  function focus(p) {
+    const kakao = window.kakao;
+    if (kakao && mapRef.current && p.lat != null) {
+      mapRef.current.setLevel(4);
+      mapRef.current.panTo(new kakao.maps.LatLng(p.lat, p.lng));
+    }
+  }
+
+  function locate() {
+    const kakao = window.kakao;
+    if (!navigator.geolocation || !mapRef.current) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const ll = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+      if (myLoc.current) myLoc.current.setMap(null);
+      const dot = document.createElement('div');
+      dot.style.cssText = 'width:16px;height:16px;border-radius:50%;background:#2f80ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,255,.25)';
+      myLoc.current = new kakao.maps.CustomOverlay({ position: ll, content: dot, xAnchor: 0.5, yAnchor: 0.5 });
+      myLoc.current.setMap(mapRef.current);
+      mapRef.current.setCenter(ll);
+      mapRef.current.setLevel(5);
+    }, () => alert('위치 권한을 허용해 주세요'), { enableHighAccuracy: true, timeout: 8000 });
+  }
+
+  return (
+    <div className="screen home-screen">
+      {header}
+      <ThemeChips places={allPlaces} value={theme} onChange={setTheme} className="home-chips" />
+      <div className="map-card">
+        <div ref={el} className="map" />
+        <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+        {panel && (() => {
+          const list = allPlaces.filter((p) => (panel === 'visited' ? p.status === 'visited' : p.status !== 'visited'));
+          return (
+            <aside className="side-panel">
+              <div className="side-head">
+                <span>{panel === 'visited' ? '✅ Visited' : '💭 Wish'} <b>{list.length}</b></span>
+                <button className="x" onClick={() => onPanel(null)} aria-label="닫기">✕</button>
+              </div>
+              <div className="side-list">
+                {list.length === 0 && <div className="side-empty">{panel === 'visited' ? '아직 없어요' : '＋로 추가해요'}</div>}
+                {list.map((p) => {
+                  const t = THEMES[p.theme] || THEMES.etc;
+                  return (
+                    <button key={p.id} className="side-item" onClick={() => focus(p)}>
+                      <span className="em" style={{ background: t.color + '22' }}>{t.emoji}</span>
+                      <span className="body">
+                        <span className="name">{p.name}</span>
+                        <span className="meta">{p.region_sigungu || p.region_sido || p.address || ''}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+          );
+        })()}
+        {err && <div className="map-empty">{err}<br />카카오 개발자 콘솔에 이 사이트 도메인이 등록됐는지 확인해 주세요.</div>}
+        {!err && allPlaces.length === 0 && (
+          <div className="map-empty" style={{ pointerEvents: 'none' }}>
+            <div className="map-empty-card"><div style={{ fontSize: 34 }}>🗺️</div>아래 ＋ 버튼으로<br />첫 장소를 추가해 보세요</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

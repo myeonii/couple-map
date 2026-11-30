@@ -1,0 +1,148 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { Login, CoupleSetup } from '@/components/Auth';
+import MapView from '@/components/MapView';
+import ListView from '@/components/ListView';
+import AddSheet from '@/components/AddSheet';
+import DetailSheet from '@/components/DetailSheet';
+import Settings from '@/components/Settings';
+import WishView from '@/components/WishView';
+import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
+
+export default function Home() {
+  const [session, setSession] = useState(undefined); // undefined = 확인 중
+  const [couple, setCouple] = useState(undefined);
+  const [members, setMembers] = useState([]);
+  const [places, setPlaces] = useState([]);
+  const [tab, setTab] = useState('map');
+  const [filters, setFilters] = useState({ theme: 'all', sido: 'all', status: 'all' });
+  const [adding, setAdding] = useState(null);   // null | { text }
+  const [selectedId, setSelectedId] = useState(null);
+  const [toastMsg, setToastMsg] = useState('');
+  const [editCouple, setEditCouple] = useState(false);
+  const [panel, setPanel] = useState(null); // null | 'want' | 'visited'
+
+  const toast = useCallback((m) => {
+    setToastMsg(m);
+    clearTimeout(window.__toastT);
+    window.__toastT = setTimeout(() => setToastMsg(''), 2200);
+  }, []);
+
+  // 로그인 상태
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // 안드로이드 공유(share_target)로 들어온 경우
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const shared = [sp.get('title'), sp.get('text'), sp.get('url')].filter(Boolean).join('\n');
+    if (shared) {
+      sessionStorage.setItem('pendingShare', shared);
+      window.history.replaceState({}, '', '/');
+    }
+  }, []);
+
+  const loadCouple = useCallback(async () => {
+    const { data: ms } = await supabase.from('members').select('user_id, couple_id, nickname');
+    if (!ms || ms.length === 0) { setCouple(null); return; }
+    const { data: c } = await supabase.from('couples').select('*').eq('id', ms[0].couple_id).single();
+    setMembers(ms);
+    setCouple(c);
+  }, []);
+
+  const loadPlaces = useCallback(async () => {
+    const { data } = await supabase.from('places').select('*').order('created_at', { ascending: false });
+    setPlaces(data || []);
+  }, []);
+
+  useEffect(() => {
+    if (session) loadCouple();
+    else if (session === null) { setCouple(undefined); setPlaces([]); }
+  }, [session, loadCouple]);
+
+  // 커플 연결되면 장소 로드 + 실시간 구독 + 공유 대기건 처리
+  useEffect(() => {
+    if (!couple) return;
+    loadPlaces();
+    const pending = sessionStorage.getItem('pendingShare');
+    if (pending) { sessionStorage.removeItem('pendingShare'); setAdding({ text: pending }); }
+    const ch = supabase
+      .channel(`places-${couple.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'places', filter: `couple_id=eq.${couple.id}` }, loadPlaces)
+      .subscribe();
+    const onVis = () => document.visibilityState === 'visible' && loadPlaces();
+    document.addEventListener('visibilitychange', onVis);
+    return () => { supabase.removeChannel(ch); document.removeEventListener('visibilitychange', onVis); };
+  }, [couple, loadPlaces]);
+
+  const filtered = useMemo(() => places.filter((p) =>
+    (filters.theme === 'all' || p.theme === filters.theme) &&
+    (filters.sido === 'all' || p.region_sido === filters.sido) &&
+    (filters.status === 'all' || p.status === filters.status)
+  ), [places, filters]);
+
+  const selected = places.find((p) => p.id === selectedId);
+
+  if (session === undefined || (session && couple === undefined)) {
+    return <div className="center"><span className="spinner dark" /></div>;
+  }
+  if (!session) return <Login />;
+  if (!couple) return <CoupleSetup onDone={loadCouple} />;
+
+  return (
+    <div className="app">
+      {tab === 'map' && (
+        <MapView places={filtered} allPlaces={places} theme={filters.theme}
+          setTheme={(theme) => setFilters({ ...filters, theme })} onSelect={(p) => setSelectedId(p.id)}
+          panel={panel} onPanel={setPanel}
+          header={<HomeHeader couple={couple} members={members} places={places} onEdit={() => setEditCouple(true)}
+            panel={panel} onPanel={setPanel} />} />
+      )}
+      {tab === 'list' && (
+        <ListView places={filtered} allPlaces={places} filters={filters} setFilters={setFilters}
+          onSelect={(p) => setSelectedId(p.id)} />
+      )}
+      {tab === 'wish' && (
+        <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
+          onPlaceAdded={loadPlaces}
+          onOpenPlace={(p) => setSelectedId(p.id)} />
+      )}
+      {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)} />}
+
+      <nav className="tabbar">
+        <button className={`tab ${tab === 'map' ? 'on' : ''}`} onClick={() => setTab('map')}>
+          <span className="ico">🗺️</span>지도
+        </button>
+        <button className={`tab ${tab === 'list' ? 'on' : ''}`} onClick={() => setTab('list')}>
+          <span className="ico">📋</span>목록
+        </button>
+        <button className="tab-add" onClick={() => setAdding({ text: '' })} aria-label="장소 추가"><span>＋</span></button>
+        <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => setTab('wish')}>
+          <span className="ico">✍️</span>위시
+        </button>
+        <button className={`tab ${tab === 'settings' ? 'on' : ''}`} onClick={() => setTab('settings')}>
+          <span className="ico">⚙️</span>설정
+        </button>
+      </nav>
+
+      {adding && (
+        <AddSheet coupleId={couple.id} userId={session.user.id} initialText={adding.text}
+          onClose={() => setAdding(null)}
+          onSaved={(name) => { setAdding(null); loadPlaces(); toast(`'${name}' 저장했어요 💕`); }} />
+      )}
+      {selected && (
+        <DetailSheet key={selected.id} place={selected} members={members}
+          onClose={() => setSelectedId(null)} onChanged={(m) => { loadPlaces(); toast(m); }} />
+      )}
+      {editCouple && (
+        <CoupleEditSheet couple={couple} onClose={() => setEditCouple(false)}
+          onSaved={() => { setEditCouple(false); loadCouple(); toast('저장했어요 💕'); }} />
+      )}
+      {toastMsg && <div className="toast">{toastMsg}</div>}
+    </div>
+  );
+}

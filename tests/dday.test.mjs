@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dayCount, nextAnniversary, todayYmd, formatYmd } from '../lib/dday.js';
+
+test('시작한 날이 1일', () => {
+  assert.equal(dayCount('2026-01-01', '2026-01-01'), 1);
+  assert.equal(dayCount('2026-01-01', '2026-04-10'), 100);
+  assert.equal(dayCount('2026-03-01', '2026-03-31'), 31); // 월 경계
+  assert.equal(dayCount('2026-12-01', '2026-11-30'), 0);   // 미래 시작
+  assert.equal(dayCount('', '2026-11-30'), null);
+});
+
+test('다음 100일 단위', () => {
+  const r = nextAnniversary('2026-01-01', '2026-03-01'); // 60일째
+  assert.deepEqual(r, { label: '100일', date: '2026.4.10', dLeft: 40 });
+});
+
+test('기념일 당일은 D-0', () => {
+  assert.equal(nextAnniversary('2026-01-01', '2026-04-10').dLeft, 0);
+});
+
+test('주년이 100일 단위보다 가까우면 주년', () => {
+  // 2025-01-01 시작, 2025-12-20 = 354일째 → 400일(2026.2.4)보다 1주년(2026.1.1)이 가까움
+  assert.deepEqual(nextAnniversary('2025-01-01', '2025-12-20'), { label: '1주년', date: '2026.1.1', dLeft: 12 });
+});
+
+test('시작 전이면 기념일 없음, 날짜 포맷', () => {
+  assert.equal(nextAnniversary('2027-01-01', '2026-11-30'), null);
+  assert.equal(formatYmd('2026-03-05'), '2026.3.5');
+  assert.equal(todayYmd(new Date(2026, 10, 30)), '2026-11-30');
+});

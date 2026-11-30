@@ -1,0 +1,207 @@
+-- =========================================================
+-- 우리 갈 곳 · 1단계 스키마
+-- Supabase 대시보드 > SQL Editor 에 통째로 붙여넣고 Run
+-- =========================================================
+
+create extension if not exists pgcrypto;
+
+-- 커플 공간 ------------------------------------------------
+create table if not exists public.couples (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null default '우리',
+  invite_code text not null unique default upper(substr(md5(gen_random_uuid()::text), 1, 6)),
+  created_at  timestamptz not null default now()
+);
+
+-- 회원 ↔ 커플 (한 사람은 한 커플에만) -------------------------
+create table if not exists public.members (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  couple_id  uuid not null references public.couples(id) on delete cascade,
+  nickname   text,
+  created_at timestamptz not null default now()
+);
+
+-- 장소 ------------------------------------------------------
+create table if not exists public.places (
+  id             uuid primary key default gen_random_uuid(),
+  couple_id      uuid not null references public.couples(id) on delete cascade,
+  source         text not null check (source in ('naver','kakao','manual')),
+  source_url     text,
+  external_id    text,               -- 카카오 장소 ID (중복 감지용)
+  name           text not null,
+  address        text,
+  lat            double precision,
+  lng            double precision,
+  category       text,               -- 카카오 원본 카테고리 문자열
+  theme          text not null default 'etc'
+                 check (theme in ('food','cafe','stay','fun','etc')),
+  region_sido    text,
+  region_sigungu text,
+  status         text not null default 'want' check (status in ('want','visited')),
+  memo           text,
+  created_by     uuid references auth.users(id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+
+create index if not exists places_couple_idx on public.places(couple_id, created_at desc);
+create unique index if not exists places_dedupe_idx
+  on public.places(couple_id, external_id) where external_id is not null;
+
+-- 내 커플 ID (RLS에서 사용) ----------------------------------
+create or replace function public.my_couple_id()
+returns uuid language sql stable security definer set search_path = public as $$
+  select couple_id from public.members where user_id = auth.uid()
+$$;
+
+-- 커플 만들기 -----------------------------------------------
+create or replace function public.create_couple(p_name text default '우리', p_nickname text default null)
+returns public.couples language plpgsql security definer set search_path = public as $$
+declare c public.couples;
+begin
+  if auth.uid() is null then raise exception '로그인이 필요해요'; end if;
+  if exists (select 1 from members where user_id = auth.uid()) then
+    raise exception '이미 커플 공간에 들어가 있어요';
+  end if;
+  insert into couples(name) values (coalesce(nullif(p_name,''),'우리')) returning * into c;
+  insert into members(user_id, couple_id, nickname) values (auth.uid(), c.id, p_nickname);
+  return c;
+end $$;
+
+-- 초대코드로 들어가기 (최대 2명) ------------------------------
+create or replace function public.join_couple(p_code text, p_nickname text default null)
+returns public.couples language plpgsql security definer set search_path = public as $$
+declare c public.couples;
+begin
+  if auth.uid() is null then raise exception '로그인이 필요해요'; end if;
+  if exists (select 1 from members where user_id = auth.uid()) then
+    raise exception '이미 커플 공간에 들어가 있어요';
+  end if;
+  select * into c from couples where invite_code = upper(trim(p_code));
+  if c.id is null then raise exception '초대코드가 올바르지 않아요'; end if;
+  if (select count(*) from members where couple_id = c.id) >= 2 then
+    raise exception '이미 두 명이 연결된 공간이에요';
+  end if;
+  insert into members(user_id, couple_id, nickname) values (auth.uid(), c.id, p_nickname);
+  return c;
+end $$;
+
+-- RLS: 내 커플 데이터만 보이게 ---------------------------------
+alter table public.couples enable row level security;
+alter table public.members enable row level security;
+alter table public.places  enable row level security;
+
+drop policy if exists couples_select on public.couples;
+create policy couples_select on public.couples
+  for select using (id = public.my_couple_id());
+
+drop policy if exists couples_update on public.couples;
+create policy couples_update on public.couples
+  for update using (id = public.my_couple_id());
+
+drop policy if exists members_select on public.members;
+create policy members_select on public.members
+  for select using (couple_id = public.my_couple_id());
+
+drop policy if exists members_update_self on public.members;
+create policy members_update_self on public.members
+  for update using (user_id = auth.uid());
+
+drop policy if exists places_all on public.places;
+create policy places_all on public.places
+  for all using (couple_id = public.my_couple_id())
+  with check (couple_id = public.my_couple_id());
+
+-- 실시간 동기화 (상대가 추가하면 바로 보이게) ---------------------
+do $$ begin
+  alter publication supabase_realtime add table public.places;
+exception when others then null; end $$;
+
+-- =========================================================
+-- 위시리스트 (줄글 메모) · 이미 위 스키마를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+create table if not exists public.wishes (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  content     text not null check (length(btrim(content)) > 0),
+  done        boolean not null default false,
+  created_by  uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists wishes_couple_idx on public.wishes(couple_id, created_at desc);
+
+alter table public.wishes enable row level security;
+
+drop policy if exists wishes_all on public.wishes;
+create policy wishes_all on public.wishes
+  for all using (couple_id = public.my_couple_id())
+  with check (couple_id = public.my_couple_id());
+
+do $$ begin
+  alter publication supabase_realtime add table public.wishes;
+exception when others then null; end $$;
+
+-- =========================================================
+-- 2단계 · 위시 ↔ 장소 연결, 인스타 링크 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.places add column if not exists insta_urls text[] not null default '{}';
+alter table public.wishes add column if not exists insta_urls text[] not null default '{}';
+alter table public.wishes add column if not exists place_id uuid references public.places(id) on delete set null;
+
+create index if not exists wishes_place_idx on public.wishes(place_id) where place_id is not null;
+
+-- 다른 커플의 장소에는 연결 못 하게
+drop policy if exists wishes_all on public.wishes;
+create policy wishes_all on public.wishes
+  for all using (couple_id = public.my_couple_id())
+  with check (
+    couple_id = public.my_couple_id()
+    and (place_id is null or exists (
+      select 1 from public.places p where p.id = place_id and p.couple_id = public.my_couple_id()))
+  );
+
+-- =========================================================
+-- 홈 헤더 · 우리 시작한 날 (디데이) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.couples add column if not exists started_on date;
+
+-- =========================================================
+-- 위시 하나에 장소 여러 개 (place_id → place_ids) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.wishes add column if not exists place_ids uuid[] not null default '{}';
+
+-- 기존 연결 옮기기 (place_id 칼럼이 남아 있을 때만)
+do $$ begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'wishes' and column_name = 'place_id') then
+    update public.wishes set place_ids = array[place_id]
+      where place_id is not null and not (place_id = any(place_ids));
+  end if;
+end $$;
+
+-- 내 커플 장소만 연결 가능
+drop policy if exists wishes_all on public.wishes;
+create policy wishes_all on public.wishes
+  for all using (couple_id = public.my_couple_id())
+  with check (
+    couple_id = public.my_couple_id()
+    and not exists (
+      select 1 from unnest(place_ids) as pid
+      where not exists (select 1 from public.places p where p.id = pid and p.couple_id = public.my_couple_id()))
+  );
+
+alter table public.wishes drop column if exists place_id;
+create index if not exists wishes_place_ids_idx on public.wishes using gin (place_ids);
+
+-- 장소를 지우면 위시에서도 빼기
+create or replace function public.unlink_deleted_place()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update wishes set place_ids = array_remove(place_ids, old.id) where old.id = any(place_ids);
+  return old;
+end $$;
+
+drop trigger if exists places_unlink_wishes on public.places;
+create trigger places_unlink_wishes after delete on public.places
+  for each row execute function public.unlink_deleted_place();
