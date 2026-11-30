@@ -37,3 +37,10 @@ test('다음 데이트 표시', () => {
   assert.equal(nextDateLabel('2026-11-29', '2026-11-30'), null); // 지나면 안 보임
   assert.equal(nextDateLabel(null, '2026-11-30'), null);
 });
+
+test('짧은 날짜 (위시 해본 날)', async () => {
+  const { shortYmd } = await import('../lib/dday.js');
+  assert.equal(shortYmd('2026-12-01', '2026-12-05'), '12.1');
+  assert.equal(shortYmd('2025-03-09', '2026-12-05'), '25.3.9');
+  assert.equal(shortYmd(null, '2026-12-05'), '');
+});

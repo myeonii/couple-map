@@ -7,7 +7,10 @@ import AddSheet from './AddSheet';
 import PlacePicker from './PlacePicker';
 import { BookingSheet } from './BookingView';
 import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
-import { todayYmd } from '@/lib/dday';
+import { todayYmd, shortYmd } from '@/lib/dday';
+
+const DONE_ON_HINT = "해본 날을 남기려면 schema.sql 맨 아래 '위시 해본 날' 블록을 실행해 주세요";
+const noDoneOnCol = (error) => /done_on/.test(error?.message || '');
 import AutoTextarea from './AutoTextarea';
 import { extractTags, stripTags, countTags } from '@/lib/tags';
 
@@ -22,6 +25,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   const [text, setText] = useState(wish.content);
   const [placeIds, setPlaceIds] = useState(wish.place_ids || []);
   const [insta, setInsta] = useState(wish.insta_urls || []);
+  const [doneOn, setDoneOn] = useState(wish.done_on || '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [adding, setAdding] = useState(false);
@@ -31,8 +35,14 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     const { error } = await supabase.from('wishes')
       .update({ ...fields, updated_at: new Date().toISOString() }).eq('id', wish.id);
     setBusy(false);
-    if (error) setErr(error.message);
+    if (error) setErr(noDoneOnCol(error) ? DONE_ON_HINT : error.message);
     return !error;
+  }
+  async function changeDoneOn(v) {
+    const prev = doneOn;
+    setDoneOn(v);
+    if (await patch({ done_on: v || null })) toast('해본 날을 바꿨어요');
+    else setDoneOn(prev);
   }
 
   async function save() {
@@ -75,6 +85,14 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
         )}
         <div className="wish-read">{stripTags(wish.content)}</div>
         <div className="hint" style={{ margin: '6px 2px 14px' }}>{[writer, fmtDate(wish.created_at)].filter(Boolean).join(' · ')}</div>
+        {wish.done && (
+          <div className="field wish-done-on">
+            <label htmlFor="wish-done-on">✓ 해본 날</label>
+            <input id="wish-done-on" className="input" type="date" value={doneOn} max={todayYmd()} disabled={busy}
+              onChange={(e) => changeDoneOn(e.target.value)} />
+          </div>
+        )}
+        {err && <div className="error">{err}</div>}
         {linked.length > 0 && (
           <div className="field">
             <label>장소</label>
@@ -177,17 +195,26 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     load();
   }
 
+  // 해봤어요를 누르면 오늘 날짜를 '해본 날'로 (위시를 눌러 바꿀 수 있음), 되돌리면 비움
   async function toggle(w) {
-    setWishes((ws) => ws.map((x) => (x.id === w.id ? { ...x, done: !x.done } : x)));
-    const { error } = await supabase.from('wishes').update({ done: !w.done }).eq('id', w.id);
-    if (error) { toast(error.message); load(); }
-    else toast(w.done ? '다시 하고 싶은 것으로 옮겼어요' : '해봤어요 🎉');
+    const fields = { done: !w.done, done_on: w.done ? null : todayYmd() };
+    setWishes((ws) => ws.map((x) => (x.id === w.id ? { ...x, ...fields } : x)));
+    const upd = (f) => supabase.from('wishes').update(f).eq('id', w.id);
+    let { error } = await upd(fields);
+    let noCol = false;
+    if (error && noDoneOnCol(error)) { noCol = true; ({ error } = await upd({ done: fields.done })); } // DB 칸이 아직 없으면 날짜 없이
+    if (error) { toast(error.message); load(); return; }
+    if (w.done) toast('다시 하고 싶은 것으로 옮겼어요');
+    else toast(noCol ? `해봤어요 🎉 (${DONE_ON_HINT})` : '해봤어요 🎉 날짜는 위시를 눌러 바꿀 수 있어요');
   }
 
   const nick = (uid) => members.find((m) => m.user_id === uid)?.nickname || '';
   const placeOf = (id) => places.find((p) => p.id === id);
   const todo = wishes.filter((w) => !w.done);
-  const done = wishes.filter((w) => w.done);
+  // 해본 것은 최근에 해본 순 (날짜 없는 예전 것은 뒤로)
+  const done = wishes.filter((w) => w.done)
+    .sort((a, b) => (b.done_on || '').localeCompare(a.done_on || ''));
+  const today = todayYmd();
   const inView = view === 'todo' ? todo : done;
   // 태그(#여행 등)로 거르기: 지금 보는 목록(하고 싶은 것/해본 것)에서 쓴 태그만 칩으로
   const tagCounts = countTags(inView, (w) => w.content);
@@ -258,6 +285,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                     {instaN > 0 && <span>📷{instaN}</span>}
                   </span>
                 )}
+                {w.done && w.done_on && <span className="wish-done-date">{shortYmd(w.done_on, today)}</span>}
               </button>
             </div>
           );

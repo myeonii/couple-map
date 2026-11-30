@@ -433,3 +433,10 @@ alter table public.plans add column if not exists for_user uuid references auth.
 --   plans.is_date: 그날을 데이트 날로 표시 (달력에 분홍 💕). 홈 '다음 데이트'는 이 중 가장 가까운 날로 맞춤
 -- =========================================================
 alter table public.plans add column if not exists is_date boolean not null default false;
+
+-- =========================================================
+-- 위시 해본 날 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   wishes.done_on: '해봤어요'를 누른 날(바꿀 수 있음). 되돌리면 비움
+-- =========================================================
+alter table public.wishes add column if not exists done_on date;
+update public.wishes set done_on = (updated_at at time zone 'Asia/Seoul')::date where done and done_on is null;
