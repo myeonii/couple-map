@@ -457,19 +457,11 @@ a { color: inherit; text-decoration: none; }
 .cal-sub-toggle.on { background: #fff4e6; color: #d9480f; outline: 2px solid #ffa94d; }
 .cal-free-link { font-size: 12px; color: var(--sub); text-decoration: underline; padding: 0; }
 .shift-pill.sm { min-width: 0; height: 26px; padding: 0 10px; }
-/* 달력 칸 막대: 이날 하자(주황), 티켓(보라), 데이트(분홍). 작은 칸에서도 잘 보이게 꽉 찬 색 + 흰 글씨 */
+/* 달력 칸 막대: 은은한 바탕 + 같은 계열 진한 글씨 (꽉 찬 색은 부담스러워서). 이날 하자 주황, 티켓 보라, 데이트 분홍 */
 .cal-bar { width: 100%; font-size: 11px; font-weight: 700; line-height: 17px; padding: 0 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  background: var(--point); color: #fff; }
-.cal-bar.booking { background: #845ef7; }
-.cal-bar.date { background: #f06595; }
-/* 개인 일정: 같이 할 일보다 차분하게 (나 = 하늘, 상대 = 회색) */
-.cal-bar.personal { background: #e9ecef; color: #495057; font-weight: 600; }
-.cal-bar.personal.mine { background: #d0ebff; color: #1864ab; }
-.cal-plan-item.personal { background: #f1f3f5; }
-.cal-plan-item.personal.mine { background: #e7f5ff; }
-.cal-plan-item .who { flex: none; font-size: 12px; }
-.cal-who { flex: none; margin: 0; }
-.cal-who button { padding: 0 10px; height: 42px; }
+  background: #ffe8df; color: #d9480f; }
+.cal-bar.booking { background: #efe8ff; color: #6741d9; }
+.cal-bar.date { background: #ffe3ec; color: #c2255c; }
 .cal-more { font-size: 10px; color: var(--sub); }
 /* 날짜 창 */
 .cal-hol-title { color: #e5484d; font-size: 15px; }
