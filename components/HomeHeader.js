@@ -43,7 +43,7 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
   );
 }
 
-export default function HomeHeader({ couple, members, onEdit, bookings = [], onBooking }) {
+export default function HomeHeader({ couple, members, bookings = [], onBooking }) {
   const today = todayYmd();
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
   const names = members.map((m) => m.nickname).filter(Boolean);
@@ -59,10 +59,9 @@ export default function HomeHeader({ couple, members, onEdit, bookings = [], onB
             <span className="home-days" title={`${formatYmd(couple.started_on)}부터`}> · {days.toLocaleString()}일</span>
           )}
         </span>
-        <button className="home-edit" onClick={onEdit} aria-label="타이틀과 시작한 날 수정">✎</button>
       </div>
       <div className="home-title-row">
-        <h1 className="home-title" onClick={onEdit}>{couple.name || '우리'}</h1>
+        <h1 className="home-title">{couple.name || '우리'}</h1>
       </div>
 
       {nb && (

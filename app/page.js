@@ -112,7 +112,7 @@ export default function Home() {
         <MapView places={filtered} allPlaces={places} theme={filters.theme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={(theme) => setFilters({ ...filters, theme })} onSelect={(p) => setSelectedId(p.id)}
-          header={<HomeHeader couple={couple} members={members} onEdit={() => setEditCouple(true)}
+          header={<HomeHeader couple={couple} members={members}
             bookings={bookings} onBooking={() => { setPlanMode('booking'); setTab('wish'); }} />} />
       )}
       {tab === 'list' && (

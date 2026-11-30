@@ -206,6 +206,22 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
   );
 }
 
+// 긴 메모는 2줄까지만 보이고 '더보기'로 펼치기
+function Memo({ text }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 60 || text.split(/\r?\n/).length > 2;
+  return (
+    <div className="memo-wrap">
+      <div className={`memo ${long && !open ? 'clamp' : ''}`}>{text}</div>
+      {long && (
+        <button className="memo-more" onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
+          {open ? '접기 ▲' : '메모 더보기 ▼'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
   const k = KINDS[b.kind] || KINDS.etc;
   const st = bookingStatus(b, today);
@@ -236,7 +252,7 @@ function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
             ))}
           </div>
         )}
-        {b.memo && <div className="memo">{b.memo}</div>}
+        {b.memo && <Memo text={b.memo} />}
       </div>
       <span className={`dbadge ${st?.phase || ''} ${st?.urgent ? 'soon' : ''}`}>{badgeText(st)}</span>
     </div>
