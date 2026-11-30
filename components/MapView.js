@@ -27,6 +27,8 @@ function loadKakao() {
 
 // 핀 묶음(클러스터): 이 축척보다 넓게 볼 때만 가까운 핀을 숫자 동그라미로 묶음
 const CLUSTER_MIN_LEVEL = 7; // 축척 7(약 1km 눈금)부터 묶음. 6 이하로 가까이 보면 다 핀으로
+const PEEK_LIFT = 55;  // 핀을 누르면 지도 가운데보다 이만큼(px) 위에 오게 (아래 미니 카드 자리)
+const LIST_H = 236;    // 묶음 목록 카드 높이(대략, px). 확대할 때 이 위쪽 화면에 핀들을 맞춤
 const CLUSTER_ZOOM_MIN = 4; // 묶음을 눌렀을 때 이보다 더 확대하지는 않음 (축척 4 ≈ 100m)
 // 묶인 개수가 많을수록 크고 진하게: 2~3 / 4~6 / 7~11 / 12~19 / 20+
 const CLUSTER_STEPS = [4, 7, 12, 20];
@@ -62,6 +64,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const [courseId, setCourseId] = useState(null); // '🧭 코스' 창의 출발 장소
   const courseStart = courseId ? allPlaces.find((p) => p.id === courseId) : null;
   const pinNodes = useRef(new Map());          // 장소 id → { node, ov } (선택 표시·맨 위로)
+  const ovIds = useRef(new Map());             // 핀 오버레이 → 장소 id (묶음 목록용)
+  const [clusterIds, setClusterIds] = useState(null); // 누른 묶음의 장소 id들 → 아래 목록 카드
   const peek = peekId ? allPlaces.find((p) => p.id === peekId) : null;
   const peekIdRef = useRef(null);
   useEffect(() => {
@@ -74,7 +78,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   }, [peekId]);
 
   // 바깥(다녀온 기록 저장 등)에서 '다 닫기' 신호가 오면 미니 카드도 닫기
-  useEffect(() => { if (closeSignal) setPeekId(null); }, [closeSignal]);
+  useEffect(() => { if (closeSignal) { setPeekId(null); setClusterIds(null); } }, [closeSignal]);
 
   // 지도 탭을 다시 누르면: 미니 카드 닫고 내 위치를 새로 받아서 그리로 (처음 열릴 때는 아래 지도 생성에서 처리)
   const firstReset = useRef(resetSignal);
@@ -82,6 +86,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     if (!ready || resetSignal === firstReset.current) return;
     firstReset.current = resetSignal;
     setPeekId(null);
+    setClusterIds(null);
     nearSeq.current++; // 위치 기다리던 테마 칩 맞춤은 취소
     showMyLocation({ level: START_LEVEL, silent: true, fresh: true, force: true }); // 같이 바뀐 테마 '전체' 맞춤보다 우선
     /* eslint-disable-next-line */
@@ -121,40 +126,36 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         // 주의: setBounds 하면 묶음을 다시 계산하면서 c의 핀 목록이 비워짐 → 가운데 좌표를 먼저 계산
         const ms = [...c.getMarkers()];
         if (!ms.length || !el.current) return;
-        // 묶인 핀들이 지금 화면에서 차지하는 픽셀 크기로, 다 들어오는 축척을 계산
+        // 아래에 이 묶음의 장소 목록 띄우기
+        setPeekId(null);
+        setClusterIds(ms.map((m) => ovIds.current.get(m)).filter(Boolean));
+        // 묶인 핀들이 '목록 위쪽 남은 화면'에 다 들어오는 축척을 계산
         // (한 단계 확대할 때마다 2배). 핀들이 넓게 퍼져 있으면 작은 묶음들로 나뉘어 보임
         const proj = map.getProjection();
         const pts = ms.map((m) => proj.containerPointFromCoords(m.getPosition()));
         const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
         const dx = Math.max(Math.max(...xs) - Math.min(...xs), 1);
         const dy = Math.max(Math.max(...ys) - Math.min(...ys), 1);
-        const availW = Math.max(el.current.clientWidth - 90, 100);
-        const availH = Math.max(el.current.clientHeight - 140, 100); // 핀 이름표 높이만큼 여유
+        const W = el.current.clientWidth, H = el.current.clientHeight;
+        const availW = Math.max(W - 90, 100);
+        const availH = Math.max(H - LIST_H - 90, 80); // 목록 카드 + 핀 이름표 높이만큼 빼고
         const lv = map.getLevel();
         const steps = Math.floor(Math.log2(Math.min(availW / dx, availH / dy)));
         // 최소 한 단계는 확대, 핀이 붙어 있어도 축척 4보다 더 들어가지는 않음
         const target = Math.max(CLUSTER_ZOOM_MIN, Math.min(lv - steps, lv - 1));
-        const lats = ms.map((m) => m.getPosition().getLat()), lngs = ms.map((m) => m.getPosition().getLng());
-        const center = new kakao.maps.LatLng(
-          (Math.max(...lats) + Math.min(...lats)) / 2, (Math.max(...lngs) + Math.min(...lngs)) / 2);
-        // 한 번에: 묶음 자리를 기준으로 그 자리에서 짧게 확대 (옮기고 확대하는 두 단계보다 덜 출렁임)
-        // 확대 뒤 화면 밖으로 나간 핀이 있을 때만 살짝 밀어서 맞춤
-        const positions = ms.map((m) => m.getPosition());
-        let done = false;
-        const fix = () => {
-          if (done) return;
-          done = true;
-          kakao.maps.event.removeListener(map, 'idle', fix);
-          const vb = map.getBounds();
-          if (!positions.every((p) => vb.contain(p))) map.panTo(center);
-        };
-        kakao.maps.event.addListener(map, 'idle', fix);
-        map.setLevel(target, { anchor: center, animate: { duration: 250 } });
-        setTimeout(fix, 600);
+        // 한 번에 부드럽게: 확대 기준점(anchor)을 잘 골라서, 확대가 끝나면 핀들 가운데가
+        // 목록 위쪽 화면 가운데(s)에 오게 함. 기준점은 화면에서 제자리에 있고 나머지는 k배로 멀어지니
+        //   a + k(c - a) = s  →  a = (k·c - s) / (k - 1)
+        const k = 2 ** (lv - target);
+        const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+        const sx = W / 2, sy = (H - LIST_H) / 2 + 25; // 핀은 좌표보다 위로 그려지니 살짝 아래
+        const anchor = proj.coordsFromContainerPoint(
+          new kakao.maps.Point((k * cx - sx) / (k - 1), (k * cy - sy) / (k - 1)));
+        map.setLevel(target, { anchor, animate: { duration: 250 } });
       });
       draw(false);
       setReady(true);
-      kakao.maps.event.addListener(mapRef.current, 'click', () => setPeekId(null));
+      kakao.maps.event.addListener(mapRef.current, 'click', () => { setPeekId(null); setClusterIds(null); });
       // 처음엔 내 위치 기준으로 (권한 거절·실패하면 조용히 서울 그대로)
       // 고른 장소로 가는 중이면 화면은 그 장소에 두고 내 위치 점만 찍기
       showMyLocation({ level: START_LEVEL, silent: true, move: !focusRef.current });
@@ -185,7 +186,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     nearSeq.current++; // 위치 기다리던 '내 근처 맞춤'이 있으면 취소
     if (p.lat != null) {
       mapRef.current.setLevel(4);
-      mapRef.current.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
+      centerOn(p, { animate: false });
+      setClusterIds(null);
       setPeekId(p.id);
     }
     onFocused();
@@ -201,6 +203,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     overlays.current.forEach((o) => o.setMap(null));
     overlays.current = [];
     pinNodes.current = new Map();
+    ovIds.current = new Map();
     const bounds = new kakao.maps.LatLngBounds();
     let n = 0;
     placesRef.current.forEach((p) => {
@@ -211,13 +214,14 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       node.innerHTML =
         `<div class="label">${esc(p.name)}</div>` +
         `<div class="bubble" style="background:${t.color}"><span>${themeIconSvg(p.theme, { size: 20, color: '#fff', width: 2.2 })}</span></div>`;
-      node.addEventListener('click', (e) => { e.stopPropagation(); centerOn(p); setPeekId(p.id); });
+      node.addEventListener('click', (e) => { e.stopPropagation(); centerOn(p); setClusterIds(null); setPeekId(p.id); });
 
       const pos = new kakao.maps.LatLng(p.lat, p.lng);
       const selected = p.id === peekIdRef.current;
       if (selected) node.classList.add('on');
       const ov = new kakao.maps.CustomOverlay({ position: pos, content: node, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: selected ? 100 : 0 });
       pinNodes.current.set(p.id, { node, ov });
+      ovIds.current.set(ov, p.id);
       if (!cluster) ov.setMap(map);
       overlays.current.push(ov);
       bounds.extend(pos);
@@ -230,10 +234,15 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     }
   }
 
-  // 축척은 그대로 두고 그 장소가 지도 가운데 오게
-  function centerOn(p) {
-    if (!window.kakao || !mapRef.current || p.lat == null) return;
-    mapRef.current.panTo(new window.kakao.maps.LatLng(p.lat, p.lng));
+  // 축척은 그대로 두고 그 장소가 지도 가운데보다 조금 위에 오게 (아래 미니 카드에 안 가리게)
+  function centerOn(p, { animate = true } = {}) {
+    const kakao = window.kakao, map = mapRef.current;
+    if (!kakao || !map || p.lat == null) return;
+    const proj = map.getProjection();
+    const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(p.lat, p.lng));
+    // 지금 핀보다 PEEK_LIFT만큼 아래 지점을 가운데로 → 핀은 가운데에서 PEEK_LIFT만큼 위
+    const c = proj.coordsFromContainerPoint(new kakao.maps.Point(pt.x, pt.y + PEEK_LIFT));
+    if (animate) map.panTo(c); else map.setCenter(c);
   }
 
   async function toggleVisited(p) {
@@ -315,10 +324,17 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   function goTo(p) {
     if (!mapRef.current || p.lat == null) return;
     nearSeq.current++; // 위치 기다리던 '내 근처 맞춤'이 있으면 취소
-    if (mapRef.current.getLevel() > 4) mapRef.current.setLevel(4);
-    centerOn(p);
+    // 묶여 보이는 축척이면 확대해서 바로 옮기고, 이미 핀이 보이는 축척이면 부드럽게 옮김
+    if (mapRef.current.getLevel() >= CLUSTER_MIN_LEVEL) { mapRef.current.setLevel(4); centerOn(p, { animate: false }); }
+    else centerOn(p);
+    setClusterIds(null);
     setPeekId(p.id);
   }
+
+  // 누른 묶음의 장소들: 가고싶음 먼저, 그다음 이름순
+  const clusterPlaces = (clusterIds || [])
+    .map((id) => allPlaces.find((p) => p.id === id)).filter(Boolean)
+    .sort((a, b) => (a.status === 'visited') - (b.status === 'visited') || a.name.localeCompare(b.name));
 
   // 내 근처 가고싶은 곳 (지금 고른 테마 안에서). 위치를 모르면 줄을 안 보여줌
   const nearWant = nearestWant(me, places, 10);
@@ -341,7 +357,29 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       )}
       <div className="map-card">
         <div ref={el} className="map" />
-        {!peek && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
+        {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
+        {!peek && clusterPlaces.length > 0 && (
+          <div className="peek-card cluster-card">
+            <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+            <div className="cluster-head">
+              <b>여기 {clusterPlaces.length}곳</b>
+              <button className="peek-x" onClick={() => setClusterIds(null)} aria-label="닫기">✕</button>
+            </div>
+            <div className="cluster-list">
+              {clusterPlaces.map((p) => (
+                <button key={p.id} className="cluster-row" onClick={() => goTo(p)}>
+                  <span className="em" style={{ background: (THEMES[p.theme] || THEMES.etc).color + '22' }}>
+                    <ThemeIcon theme={p.theme} size={16} />
+                  </span>
+                  <span className="cluster-name">{p.name}</span>
+                  <span className={`cluster-st ${p.status === 'visited' ? 'visited' : ''}`}>
+                    {p.status === 'visited' ? '다녀옴' : '가고싶음'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {peek && (() => {
           const t = THEMES[peek.theme] || THEMES.etc;
           const region = [peek.region_sido, peek.region_sigungu].filter(Boolean).join(' ') || peek.address || '';
