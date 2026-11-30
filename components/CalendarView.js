@@ -272,22 +272,33 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       <div className="field">
         <label>To Do</label>
         {together.map((p) => planRow(p, true))}
-        <input className="input" maxLength={60} placeholder="예: 성수 팝업 가기, 영화 보기" value={title}
-          onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); } }} />
-        <div className="row" style={{ marginTop: 8 }}>
-          <select className="input" style={{ flex: 1 }} value={placeId} onChange={(e) => setPlaceId(e.target.value)} aria-label="장소 붙이기">
-            <option value="">📍 저장한 장소 붙이기 (선택)</option>
-            {sortedPlaces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+        {/* 한 줄: 할 일 + 📍 장소 · ✍️ 위시 (아이콘을 누르면 폰 기본 고르기 창) + 추가 */}
+        <div className="todo-add">
+          <input className="input" maxLength={60} placeholder="할 일 적기" value={title}
+            onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); } }} />
+          <label className={`todo-attach ${placeId ? 'on' : ''}`} aria-label="장소 붙이기">
+            📍
+            <select value={placeId} onChange={(e) => setPlaceId(e.target.value)}>
+              <option value="">장소 안 붙임</option>
+              {sortedPlaces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label className={`todo-attach ${wishId ? 'on' : ''}`} aria-label="위시 붙이기">
+            ✍️
+            <select value={wishId} onChange={(e) => setWishId(e.target.value)}>
+              <option value="">위시 안 붙임</option>
+              {wishes.map((w) => <option key={w.id} value={w.id}>{w.done ? '✓ ' : ''}{short(w.content.replace(/\s+/g, ' '))}</option>)}
+            </select>
+          </label>
+          <button className="btn primary sm todo-add-btn" disabled={busy || (!title.trim() && !placeId && !wishId)} onClick={addPlan}>추가</button>
         </div>
-        <div className="row" style={{ marginTop: 8 }}>
-          <select className="input" style={{ flex: 1 }} value={wishId} onChange={(e) => setWishId(e.target.value)} aria-label="위시 붙이기">
-            <option value="">✍️ 위시 붙이기 (선택)</option>
-            {wishes.map((w) => <option key={w.id} value={w.id}>{w.done ? '✓ ' : ''}{short(w.content.replace(/\s+/g, ' '))}</option>)}
-          </select>
-          <button className="btn primary sm" style={{ height: 48 }} disabled={busy || (!title.trim() && !placeId && !wishId)} onClick={addPlan}>추가</button>
-        </div>
+        {(placeId || wishId) && (
+          <div className="todo-picked">
+            {placeId && <span className="place-chip">📍 {placeOf(placeId)?.name}<button className="chip-x" aria-label="장소 빼기" onClick={() => setPlaceId('')}>✕</button></span>}
+            {wishId && <span className="place-chip wish-link">✍️ {short(wishOf(wishId)?.content || '', 14)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishId('')}>✕</button></span>}
+          </div>
+        )}
       </div>
 
       <div className="field">
