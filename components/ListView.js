@@ -42,12 +42,15 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
       <div className="topbar">
         <h1>목록</h1>
         <div className="seg">
-          <button className={groupBy === 'theme' ? 'on' : ''} onClick={() => setGroupBy('theme')}>테마별</button>
-          <button className={groupBy === 'region' ? 'on' : ''} onClick={() => setGroupBy('region')}>지역별</button>
+          {/* 바꿀 때 화면에서 사라지는 쪽 필터는 풀어서, 안 보이는 필터가 남지 않게 */}
+          <button className={groupBy === 'theme' ? 'on' : ''}
+            onClick={() => { setGroupBy('theme'); setFilters({ ...filters, sido: 'all' }); }}>테마별</button>
+          <button className={groupBy === 'region' ? 'on' : ''}
+            onClick={() => { setGroupBy('region'); setFilters({ ...filters, theme: 'all' }); }}>지역별</button>
         </div>
         {groupBy === 'theme'
-          ? <RegionChips places={allPlaces} value={filters.sido} onChange={(sido) => setFilters({ ...filters, sido })} />
-          : <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => setFilters({ ...filters, theme })} />}
+          ? <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => setFilters({ ...filters, theme })} />
+          : <RegionChips places={allPlaces} value={filters.sido} onChange={(sido) => setFilters({ ...filters, sido })} />}
         <StatusChips value={filters.status} onChange={(status) => setFilters({ ...filters, status })} />
       </div>
       <div className="list">
