@@ -101,7 +101,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   return (
     <div className="screen">
       <div className="topbar">
-        <h1>목록</h1>
+        <h1 className="title-with-art">목록 <img className="title-art" src="/friends.png" alt="" width={50} height={49} /></h1>
         <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
         <div className="list-filter-row">
           <SelectChip ariaLabel="지역" on={filters.sido !== 'all'} value={filters.sido}
