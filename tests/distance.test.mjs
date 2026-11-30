@@ -42,3 +42,17 @@ test('거리 표시', () => {
   assert.equal(formatDistance(12.6), '13km');
   assert.equal(formatDistance(null), '');
 });
+
+test('내 근처 가고싶은 곳: 다녀온 곳·좌표 없는 곳 빼고 가까운 순', async () => {
+  const { nearestWant } = await import('../lib/places.js');
+  const me = { lat: 37.55, lng: 126.92 };
+  const list = [
+    { id: 'far', status: 'want', lat: 37.60, lng: 126.92 },
+    { id: 'near', status: 'want', lat: 37.551, lng: 126.92 },
+    { id: 'visited', status: 'visited', lat: 37.5501, lng: 126.92 },
+    { id: 'nocoord', status: 'want', lat: null, lng: null },
+  ];
+  assert.deepEqual(nearestWant(me, list).map((x) => x.p.id), ['near', 'far']);
+  assert.equal(nearestWant(me, list, 1).length, 1);
+  assert.deepEqual(nearestWant(null, list), []);
+});

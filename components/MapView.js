@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { THEMES, nearbyPlaces } from '@/lib/places';
+import { THEMES, nearbyPlaces, nearestWant, formatDistance } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
@@ -47,6 +47,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const clusterRef = useRef(null);
   const myLoc = useRef(null);
   const myPos = useRef(null);   // 마지막으로 받은 내 위치 { lat, lng }
+  const [me, setMe] = useState(null); // 같은 위치 (화면 갱신용: '내 근처 가고싶은 곳' 줄)
   const nearSeq = useRef(0);    // '내 근처 맞춤' 요청 번호 (늦게 온 위치 응답 무시용)
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
@@ -249,6 +250,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   function drawMyDot(lat, lng) {
     const kakao = window.kakao;
     myPos.current = { lat, lng };
+    setMe((prev) => (prev && prev.lat === lat && prev.lng === lng ? prev : { lat, lng }));
     const ll = new kakao.maps.LatLng(lat, lng);
     if (myLoc.current) myLoc.current.setMap(null);
     const dot = document.createElement('div');
@@ -309,10 +311,34 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
 
   function locate() { showMyLocation({ level: START_LEVEL, silent: false }); }
 
+  // 장소로 이동해서 미니 카드 띄우기 (묶음이 풀리는 축척까지 확대)
+  function goTo(p) {
+    if (!mapRef.current || p.lat == null) return;
+    nearSeq.current++; // 위치 기다리던 '내 근처 맞춤'이 있으면 취소
+    if (mapRef.current.getLevel() > 4) mapRef.current.setLevel(4);
+    centerOn(p);
+    setPeekId(p.id);
+  }
+
+  // 내 근처 가고싶은 곳 (지금 고른 테마 안에서). 위치를 모르면 줄을 안 보여줌
+  const nearWant = nearestWant(me, places, 10);
+
   return (
     <div className="screen home-screen">
       {header}
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
+      {nearWant.length > 0 && (
+        <div className="near-strip" aria-label="내 근처 가고싶은 곳">
+          <span className="near-strip-label">📍 내 근처</span>
+          {nearWant.map(({ p, km }) => (
+            <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
+              <ThemeIcon theme={p.theme} size={15} />
+              <span className="near-name">{p.name}</span>
+              <span className="near-km">{formatDistance(km)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="map-card">
         <div ref={el} className="map" />
         {!peek && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
