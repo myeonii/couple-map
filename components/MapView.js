@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { THEMES } from '@/lib/places';
+import { supabase } from '@/lib/supabase';
 import { ThemeChips } from './Filters';
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
@@ -25,7 +26,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused }) {
+export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -35,6 +36,17 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const focusRef = useRef(focusId); // 저장 직후 이동할 곳이 있으면 내 위치로 덮어쓰지 않기
   focusRef.current = focusId;
   const [panel, setPanel] = useState(false);
+  const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드
+  const [peekBusy, setPeekBusy] = useState(false);
+  const pinNodes = useRef(new Map());          // 장소 id → 핀 DOM (선택 표시용)
+  const peek = peekId ? allPlaces.find((p) => p.id === peekId) : null;
+  const peekIdRef = useRef(null);
+  useEffect(() => {
+    const prev = peekIdRef.current;
+    if (prev) pinNodes.current.get(prev)?.classList.remove('on');
+    if (peekId) pinNodes.current.get(peekId)?.classList.add('on');
+    peekIdRef.current = peekId;
+  }, [peekId]);
 
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
   function pickTheme(k) {
@@ -53,6 +65,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       });
       draw(false);
       setReady(true);
+      kakao.maps.event.addListener(mapRef.current, 'click', () => setPeekId(null));
       // 처음엔 내 위치 기준으로 (권한 거절·실패하면 조용히 서울 그대로)
       if (!focusRef.current) showMyLocation({ level: START_LEVEL, silent: true });
     }).catch((e) => setErr(e?.message || '지도 로딩 실패'));
@@ -91,6 +104,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     if (!kakao || !map) return;
     overlays.current.forEach((o) => o.setMap(null));
     overlays.current = [];
+    pinNodes.current = new Map();
     const bounds = new kakao.maps.LatLngBounds();
     let n = 0;
     places.forEach((p) => {
@@ -101,7 +115,9 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       node.innerHTML =
         `<div class="label">${esc(p.name)}</div>` +
         `<div class="bubble" style="background:${t.color}"><span>${t.emoji}</span></div>`;
-      node.addEventListener('click', () => onSelect(p));
+      node.addEventListener('click', (e) => { e.stopPropagation(); setPeekId(p.id); });
+      if (p.id === peekIdRef.current) node.classList.add('on');
+      pinNodes.current.set(p.id, node);
       const pos = new kakao.maps.LatLng(p.lat, p.lng);
       const ov = new kakao.maps.CustomOverlay({ position: pos, content: node, xAnchor: 0.5, yAnchor: 1, clickable: true });
       ov.setMap(map);
@@ -121,6 +137,16 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       mapRef.current.setLevel(4);
       mapRef.current.panTo(new kakao.maps.LatLng(p.lat, p.lng));
     }
+    setPeekId(p.id);
+  }
+
+  async function toggleVisited(p) {
+    setPeekBusy(true);
+    const visited = p.status === 'visited';
+    const { error } = await supabase.from('places').update({ status: visited ? 'want' : 'visited' }).eq('id', p.id);
+    setPeekBusy(false);
+    if (error) alert(error.message);
+    else onChanged(visited ? '가고싶음으로 바꿨어요' : '다녀옴으로 표시했어요 🎉');
   }
 
   // 내 위치 파란 점 + 그 위치로 이동. silent면 실패해도 알림 없음
@@ -151,6 +177,33 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       <div className={`map-card ${panel ? 'with-strip' : ''}`}>
         <div ref={el} className="map" />
         <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+        {peek && (() => {
+          const t = THEMES[peek.theme] || THEMES.etc;
+          const region = [peek.region_sido, peek.region_sigungu].filter(Boolean).join(' ') || peek.address || '';
+          const route = peek.lat != null
+            ? `https://map.kakao.com/link/to/${encodeURIComponent(peek.name)},${peek.lat},${peek.lng}` : null;
+          const visited = peek.status === 'visited';
+          return (
+            <div className={`peek-card ${panel ? 'above-strip' : ''}`}>
+              <div className="peek-top">
+                <span className="em" style={{ background: t.color + '22' }}>{t.emoji}</span>
+                <div className="body">
+                  <div className="name">{peek.name}</div>
+                  <div className="meta">{region}{peek.memo ? ` · ${peek.memo}` : ''}</div>
+                </div>
+                <span className={`badge ${visited ? 'visited' : ''}`}>{visited ? '다녀옴' : '가고싶음'}</span>
+                <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
+              </div>
+              <div className="peek-actions">
+                {route && <a className="btn sm" href={route} target="_blank" rel="noopener noreferrer">🚗 길찾기</a>}
+                <button className="btn sm" disabled={peekBusy} onClick={() => toggleVisited(peek)}>
+                  {visited ? '↩︎ 가고싶음' : '✅ 다녀옴'}
+                </button>
+                <button className="btn sm dark" onClick={() => onSelect(peek)}>상세 ›</button>
+              </div>
+            </div>
+          );
+        })()}
         {panel && (
           <div className="place-strip" role="list">
             <button className="strip-x" onClick={() => setPanel(false)} aria-label="목록 닫기">✕</button>
