@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dayCount, todayYmd, formatYmd, nextDateLabel } from '@/lib/dday';
 import Sheet from './Sheet';
@@ -46,8 +46,63 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
 // PC Chrome에서 가장 넓은 한글로 27자까지 들어가서, 폰 글꼴 여유를 두고 24자.
 const NOTE_MAX = 24;
 
-// 오늘의 한마디 쓰기 (24자, 줄바꿈 없이)
-function NoteSheet({ couple, userId, writer, onClose, onSaved }) {
+const REPLY_MAX = 60;
+const REPLY_SETUP = "답글 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '포스트잇 답글' 블록을 실행해 주세요";
+
+// 지금 붙어 있는 한마디에 달린 답글들 (한마디를 새로 붙이면 답글도 새로 시작)
+function NoteReplies({ couple, userId, members, replies, repliesOk, onChanged }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const nick = (id) => (id === userId ? '나' : members.find((m) => m.user_id === id)?.nickname || '상대');
+
+  async function send() {
+    const v = text.trim();
+    if (!v || busy) return;
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('note_replies')
+      .insert({ couple_id: couple.id, note_at: couple.note_at, body: v.slice(0, REPLY_MAX), created_by: userId });
+    setBusy(false);
+    if (error) { setErr(/note_replies/.test(error.message) ? REPLY_SETUP : error.message); return; }
+    setText('');
+    onChanged();
+  }
+
+  async function remove(r) {
+    if (!confirm('이 답글을 지울까요?')) return;
+    const { error } = await supabase.from('note_replies').delete().eq('id', r.id);
+    if (error) setErr(error.message); else onChanged();
+  }
+
+  return (
+    <div className="note-replies">
+      <div className="note-replies-title">💬 답글 {replies.length > 0 && replies.length}</div>
+      {!repliesOk && <div className="error">{REPLY_SETUP}</div>}
+      {replies.map((r) => (
+        <div key={r.id} className={`note-reply ${r.created_by === userId ? 'mine' : ''}`}>
+          <b>{nick(r.created_by)}</b>
+          <span className="body">{r.body}</span>
+          <span className="when">{ago(r.created_at)}</span>
+          {r.created_by === userId && <button className="note-reply-x" aria-label="답글 지우기" onClick={() => remove(r)}>✕</button>}
+        </div>
+      ))}
+      {repliesOk && (
+        <div className="note-row" style={{ marginTop: 8 }}>
+          <input className="input" maxLength={REPLY_MAX} placeholder="답글 달기" value={text} enterKeyHint="send"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+          <button className="btn dark note-save" disabled={busy || !text.trim()} onClick={send}>
+            {busy ? <span className="spinner" /> : '달기'}
+          </button>
+        </div>
+      )}
+      {err && <div className="error">{err}</div>}
+    </div>
+  );
+}
+
+// 오늘의 한마디 쓰기 (24자, 줄바꿈 없이) + 붙어 있으면 아래에 답글
+function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepliesChanged, onClose, onSaved }) {
   const [text, setText] = useState((couple.note || '').replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -70,7 +125,7 @@ function NoteSheet({ couple, userId, writer, onClose, onSaved }) {
     <Sheet title="오늘의 한마디 📝" onClose={onClose} compact>
       {/* 입력칸 오른쪽에 붙이기 버튼, 아래 한 줄에 쓴 사람·떼기·글자 수 → 키보드 위에 작게 */}
       <div className="note-row">
-        <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus value={text} rows={2}
+        <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus={!couple.note} value={text} rows={2}
           placeholder="예: 오늘 저녁 7시 홍대입구 2번 출구!"
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy && text.trim() !== (couple.note || '')) save(text); } }}
           onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))} />
@@ -86,6 +141,10 @@ function NoteSheet({ couple, userId, writer, onClose, onSaved }) {
         <span style={{ color: text.length >= NOTE_MAX ? '#c2492b' : undefined }}>{text.length}/{NOTE_MAX}</span>
       </div>
       {err && <div className="error">{err}</div>}
+      {couple.note && couple.note_at && (
+        <NoteReplies couple={couple} userId={userId} members={members} replies={replies} repliesOk={repliesOk}
+          onChanged={onRepliesChanged} />
+      )}
     </Sheet>
   );
 }
@@ -140,6 +199,27 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
   const writer = couple.note_by && members.find((m) => m.user_id === couple.note_by)?.nickname;
 
+  // 포스트잇 답글: 지금 한마디(note_at)에 달린 것만. 테이블이 아직 없으면 repliesOk=false
+  const [replies, setReplies] = useState([]);
+  const [repliesOk, setRepliesOk] = useState(true);
+  const loadReplies = useCallback(async () => {
+    if (!couple.note || !couple.note_at) { setReplies([]); return; }
+    const { data, error } = await supabase.from('note_replies').select('*')
+      .eq('couple_id', couple.id).eq('note_at', couple.note_at).order('created_at');
+    setRepliesOk(!error);
+    setReplies(error ? [] : data || []);
+  }, [couple.id, couple.note, couple.note_at]);
+  const loadRef = useRef(loadReplies);
+  loadRef.current = loadReplies;
+  useEffect(() => { loadReplies(); }, [loadReplies]);
+  useEffect(() => {
+    const ch = supabase.channel(`note-replies-${couple.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'note_replies', filter: `couple_id=eq.${couple.id}` },
+        () => loadRef.current())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [couple.id]);
+
   return (
     <header className="home-head">
       <div className="home-head-text">
@@ -166,10 +246,12 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
         ) : (
           <span className="postit-text">📝 한마디</span>
         )}
+        {couple.note && replies.length > 0 && <span className="postit-badge">💬 {replies.length}</span>}
       </button>
 
       {editing && (
-        <NoteSheet couple={couple} userId={userId} writer={writer} onClose={() => setEditing(false)}
+        <NoteSheet couple={couple} userId={userId} writer={writer} members={members}
+          replies={replies} repliesOk={repliesOk} onRepliesChanged={loadReplies} onClose={() => setEditing(false)}
           onSaved={(m) => { setEditing(false); onNoteSaved(m); }} />
       )}
       {pickingDate && (

@@ -344,3 +344,28 @@ exception when others then null; end $$;
 -- 다음 데이트 날짜 (타이틀 밑 한 줄) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
 -- =========================================================
 alter table public.couples add column if not exists next_date date;
+
+-- =========================================================
+-- 포스트잇 답글 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   note_at: 어느 한마디에 단 답글인지 (새 한마디를 붙이면 답글도 새로 시작)
+-- =========================================================
+create table if not exists public.note_replies (
+  id         uuid primary key default gen_random_uuid(),
+  couple_id  uuid not null references public.couples(id) on delete cascade,
+  note_at    timestamptz not null,
+  body       text not null check (char_length(body) between 1 and 60),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists note_replies_note_idx on public.note_replies(couple_id, note_at);
+
+alter table public.note_replies enable row level security;
+drop policy if exists note_replies_all on public.note_replies;
+create policy note_replies_all on public.note_replies
+  for all using (couple_id = public.my_couple_id())
+  with check (couple_id = public.my_couple_id());
+
+-- 상대가 답글 달면 바로 보이게
+do $$ begin
+  alter publication supabase_realtime add table public.note_replies;
+exception when others then null; end $$;
