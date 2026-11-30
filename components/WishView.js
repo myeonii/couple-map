@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import Sheet from './Sheet';
-import ThemeIcon from './ThemeIcon';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
 import PlacePicker from './PlacePicker';
@@ -197,21 +196,17 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
               <button className="check" onClick={() => toggle(w)} aria-label={w.done ? '하고 싶은 것으로 되돌리기' : '해봤어요'}>
                 {w.done ? '✓' : ''}
               </button>
-              <div className="body">
-                <button className="text" onClick={() => setEditingId(w.id)}>{w.content}</button>
-                {(linked.length > 0 || instaN > 0 || bks.length > 0) && (
-                  <div className="wish-tags">
-                    {bks.map((b) => <BookingChip key={b.id} b={b} onClick={() => setBookingSheet(b)} />)}
-                    {linked.map((place) => (
-                      <button key={place.id} className="place-chip" onClick={() => onOpenPlace(place)}>
-                        <ThemeIcon theme={place.theme} size={14} /> {place.name}
-                      </button>
-                    ))}
-                    {instaN > 0 && <button className="place-chip" onClick={() => setEditingId(w.id)}>📷 {instaN}</button>}
-                  </div>
+              {/* 한 줄 카드: 내용은 한 줄로 자르고, 붙은 장소·티켓·인스타는 개수만. 누르면 자세히(수정 창) */}
+              <button className="body wish-line" onClick={() => setEditingId(w.id)}>
+                <span className="text">{w.content.replace(/\s*\n\s*/g, ' ')}</span>
+                {(linked.length > 0 || bks.length > 0 || instaN > 0) && (
+                  <span className="wish-counts">
+                    {linked.length > 0 && <span>📍{linked.length}</span>}
+                    {bks.length > 0 && <span>🎫{bks.length}</span>}
+                    {instaN > 0 && <span>📷{instaN}</span>}
+                  </span>
                 )}
-                <div className="meta">{[nick(w.created_by), fmtDate(w.created_at)].filter(Boolean).join(' · ')}</div>
-              </div>
+              </button>
             </div>
           );
         })}
