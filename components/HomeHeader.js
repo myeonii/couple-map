@@ -42,14 +42,11 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
   );
 }
 
-export default function HomeHeader({ couple, members, places, onEdit, panel, onPanel }) {
+export default function HomeHeader({ couple, members, onEdit }) {
   const today = todayYmd();
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
   const next = couple.started_on ? nextAnniversary(couple.started_on, today) : null;
   const names = members.map((m) => m.nickname).filter(Boolean);
-  const want = places.filter((p) => p.status !== 'visited').length;
-  const visited = places.length - want;
-  const toggle = (k) => onPanel(panel === k ? null : k);
 
   return (
     <header className="home-head">
@@ -64,11 +61,11 @@ export default function HomeHeader({ couple, members, places, onEdit, panel, onP
           : <button className="dday-pill ghost" onClick={onEdit}>＋ 시작한 날</button>}
       </div>
 
-      <div className="home-stats">
-        <button className={`stat ${panel === 'want' ? 'on' : ''}`} onClick={() => toggle('want')}>💭 Wish <b>{want}</b></button>
-        <button className={`stat ${panel === 'visited' ? 'on' : ''}`} onClick={() => toggle('visited')}>✅ Visited <b>{visited}</b></button>
-        {next && <span className="next-anniv">🎉 {next.label} {next.dLeft === 0 ? 'D-DAY' : `D-${next.dLeft}`}</span>}
-      </div>
+      {next && (
+        <div className="home-stats">
+          <span className="next-anniv">🎉 {next.label} {next.dLeft === 0 ? 'D-DAY' : `D-${next.dLeft}`}</span>
+        </div>
+      )}
     </header>
   );
 }

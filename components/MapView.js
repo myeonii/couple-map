@@ -23,12 +23,19 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, panel, onPanel }) {
+export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
   const myLoc = useRef(null);
   const [err, setErr] = useState('');
+  const [panel, setPanel] = useState(false);
+
+  // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
+  function pickTheme(k) {
+    if (k === theme) setPanel((v) => !v);
+    else { setTheme(k); setPanel(true); }
+  }
 
   // 지도 생성
   useEffect(() => {
@@ -113,20 +120,21 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   return (
     <div className="screen home-screen">
       {header}
-      <ThemeChips places={allPlaces} value={theme} onChange={setTheme} className="home-chips" />
+      <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
       <div className="map-card">
         <div ref={el} className="map" />
         <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
         {panel && (() => {
-          const list = allPlaces.filter((p) => (panel === 'visited' ? p.status === 'visited' : p.status !== 'visited'));
+          const list = places;
+          const t0 = THEMES[theme];
           return (
             <aside className="side-panel">
               <div className="side-head">
-                <span>{panel === 'visited' ? '✅ Visited' : '💭 Wish'} <b>{list.length}</b></span>
-                <button className="x" onClick={() => onPanel(null)} aria-label="닫기">✕</button>
+                <span>{t0 ? `${t0.emoji} ${t0.label}` : '전체'} <b>{list.length}</b></span>
+                <button className="x" onClick={() => setPanel(false)} aria-label="닫기">✕</button>
               </div>
               <div className="side-list">
-                {list.length === 0 && <div className="side-empty">{panel === 'visited' ? '아직 없어요' : '＋로 추가해요'}</div>}
+                {list.length === 0 && <div className="side-empty">아직 없어요</div>}
                 {list.map((p) => {
                   const t = THEMES[p.theme] || THEMES.etc;
                   return (

@@ -21,7 +21,6 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
-  const [panel, setPanel] = useState(null); // null | 'want' | 'visited'
 
   const toast = useCallback((m) => {
     setToastMsg(m);
@@ -98,9 +97,7 @@ export default function Home() {
       {tab === 'map' && (
         <MapView places={filtered} allPlaces={places} theme={filters.theme}
           setTheme={(theme) => setFilters({ ...filters, theme })} onSelect={(p) => setSelectedId(p.id)}
-          panel={panel} onPanel={setPanel}
-          header={<HomeHeader couple={couple} members={members} places={places} onEdit={() => setEditCouple(true)}
-            panel={panel} onPanel={setPanel} />} />
+          header={<HomeHeader couple={couple} members={members} onEdit={() => setEditCouple(true)} />} />
       )}
       {tab === 'list' && (
         <ListView places={filtered} allPlaces={places} filters={filters} setFilters={setFilters}
