@@ -216,8 +216,29 @@ a { color: inherit; text-decoration: none; }
 .peek-top .badge { flex: none; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--bg2); color: var(--sub); }
 .peek-top .badge.visited { background: #e9f7ee; color: #2f9e5b; }
 .peek-x { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--bg2); font-size: 11px; color: var(--sub); }
-.peek-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 10px; }
-.peek-actions .btn { height: 36px; font-size: 13px; padding: 0 8px; }
+.peek-actions { display: flex; gap: 6px; margin-top: 10px; }
+.peek-actions .btn { flex: 1; min-width: 0; height: 36px; font-size: 13px; padding: 0 6px; white-space: nowrap; }
+/* 상태 토글: 지금 상태가 흰 칸으로 보이고, 다른 쪽을 누르면 바뀜 */
+.peek-status { flex: none; display: flex; height: 36px; padding: 3px; border-radius: 11px; background: var(--bg2); }
+.peek-status button { padding: 0 9px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+.peek-status button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.peek-status button.on.visited { color: #2f9e5b; }
+.peek-status button:disabled { opacity: .6; }
+
+/* ---------- 데이트 코스 ---------- */
+.course { display: flex; flex-direction: column; }
+.course-stop { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg2); text-align: left; }
+.course-stop.is-start { background: var(--point-soft); }
+.course-em { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; }
+.course-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.course-name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.course-meta { font-size: 12px; color: var(--sub); }
+.course-go { color: var(--sub); font-size: 18px; }
+.course-leg { display: flex; align-items: center; gap: 8px; margin: 2px 0 2px 28px; padding: 8px 0 8px 14px; border-left: 2px dashed #d8d8d4; font-size: 12px; }
+.course-leg-time { color: var(--text); font-weight: 600; margin-right: auto; }
+.course-leg a { color: var(--point); font-weight: 600; padding: 2px 4px; }
+.course-note { font-size: 12px; color: var(--sub); margin: 14px 2px 0; line-height: 1.5; }
+.course-shuffle { width: 100%; margin-top: 12px; }
 .map-card .peek-card .fab-loc { right: 6px; bottom: calc(100% + 10px); }
 @keyframes peek-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 .map-empty-card { background: rgba(255,255,255,.92); padding: 16px 22px; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.08); color: var(--text); }

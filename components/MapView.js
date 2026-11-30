@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
+import CourseSheet from './CourseSheet';
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -54,6 +55,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   focusRef.current = focusId;
   const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드
   const [peekBusy, setPeekBusy] = useState(false);
+  const [courseId, setCourseId] = useState(null); // '🧭 코스' 창의 출발 장소
+  const courseStart = courseId ? allPlaces.find((p) => p.id === courseId) : null;
   const pinNodes = useRef(new Map());          // 장소 id → { node, ov } (선택 표시·맨 위로)
   const peek = peekId ? allPlaces.find((p) => p.id === peekId) : null;
   const peekIdRef = useRef(null);
@@ -287,14 +290,16 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
                       : <>{region}{peek.memo ? ` · ${peek.memo}` : ''}</>}
                   </div>
                 </div>
-                <span className={`badge ${visited ? 'visited' : ''}`}>{visited ? '다녀옴' : '가고싶음'}</span>
                 <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
               </div>
               <div className="peek-actions">
-                {route && <a className="btn sm" href={route} target="_blank" rel="noopener noreferrer">🚗 길찾기</a>}
-                <button className="btn sm" disabled={peekBusy} onClick={() => toggleVisited(peek)}>
-                  {visited ? '↩︎ 가고싶음' : '✅ 다녀옴'}
-                </button>
+                {/* 지금 상태를 보여주면서 바로 바꾸는 토글 (다녀옴을 누르면 별점 창) */}
+                <div className="peek-status" role="group" aria-label="상태">
+                  <button className={visited ? '' : 'on'} disabled={peekBusy} onClick={() => visited && toggleVisited(peek)}>가고싶음</button>
+                  <button className={visited ? 'on visited' : ''} disabled={peekBusy} onClick={() => !visited && toggleVisited(peek)}>다녀옴</button>
+                </div>
+                {route && <a className="btn sm" href={route} target="_blank" rel="noopener noreferrer">길찾기</a>}
+                {peek.lat != null && <button className="btn sm" onClick={() => setCourseId(peek.id)}>🧭 코스</button>}
                 <button className="btn sm dark" onClick={() => onSelect(peek)}>상세 ›</button>
               </div>
             </div>
@@ -307,6 +312,20 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
           </div>
         )}
       </div>
+      {courseStart && (
+        <CourseSheet
+          start={courseStart}
+          places={allPlaces}
+          onClose={() => setCourseId(null)}
+          onPick={(p) => {
+            // 코스에서 고른 곳으로 지도 이동 + 미니 카드
+            setCourseId(null);
+            if (mapRef.current && mapRef.current.getLevel() >= CLUSTER_MIN_LEVEL) mapRef.current.setLevel(4); // 묶음이 풀리게
+            centerOn(p);
+            setPeekId(p.id);
+          }}
+        />
+      )}
     </div>
   );
 }
