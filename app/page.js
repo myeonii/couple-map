@@ -144,7 +144,10 @@ export default function Home() {
         const ticketCount = bookings.filter((b) => !b.used).length;
         const switcher = (
           <div className="plan-head">
-            <h1>{planMode === 'booking' ? '티켓' : '위시'}</h1>
+            <h1 className="plan-title">
+              {planMode === 'booking' ? '티켓' : '위시'}
+              {planMode !== 'booking' && <img className="title-bear" src="/bear-white.png" alt="" width={52} height={45} />}
+            </h1>
             <button className={`visited-toggle ticket ${planMode === 'booking' ? 'on' : ''}`} aria-pressed={planMode === 'booking'}
               onClick={() => setPlanMode(planMode === 'booking' ? 'wish' : 'booking')}>
               🎫 티켓 <span className="n">{ticketCount}</span>
