@@ -102,7 +102,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         averageCenter: true,
         minLevel: CLUSTER_MIN_LEVEL,
         disableClickZoom: true, // 기본 동작은 한 단계만 확대해서 묶음이 안 풀림 → 아래에서 직접
-        gridSize: 70,
+        gridSize: 50, // 작을수록 가까운 핀끼리만 묶임
         calculator: [10, 30],
         styles: [clusterStyle(40, 14), clusterStyle(48, 15), clusterStyle(56, 16)],
       });
@@ -111,20 +111,34 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         const map = mapRef.current;
         // 주의: setBounds 하면 묶음을 다시 계산하면서 c의 핀 목록이 비워짐 → 가운데 좌표를 먼저 계산
         const ms = [...c.getMarkers()];
-        if (!ms.length) return;
-        const b = new kakao.maps.LatLngBounds();
-        let lat = 0, lng = 0;
-        ms.forEach((m) => { const p = m.getPosition(); b.extend(p); lat += p.getLat(); lng += p.getLng(); });
-        const center = new kakao.maps.LatLng(lat / ms.length, lng / ms.length);
-        map.setBounds(b, 60, 40, 40, 40);
+        if (!ms.length || !el.current) return;
+        // 묶인 핀들이 지금 화면에서 차지하는 픽셀 크기로, 다 들어오는 축척을 계산
+        // (한 단계 확대할 때마다 2배). 핀들이 넓게 퍼져 있으면 작은 묶음들로 나뉘어 보임
+        const proj = map.getProjection();
+        const pts = ms.map((m) => proj.containerPointFromCoords(m.getPosition()));
+        const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+        const dx = Math.max(Math.max(...xs) - Math.min(...xs), 1);
+        const dy = Math.max(Math.max(...ys) - Math.min(...ys), 1);
+        const availW = Math.max(el.current.clientWidth - 90, 100);
+        const availH = Math.max(el.current.clientHeight - 140, 100); // 핀 이름표 높이만큼 여유
         const lv = map.getLevel();
-        // 너무 확대되지 않게(핀이 가까이 붙어 있으면 setBounds가 골목 수준까지 들어감) 축척 4~5 사이로
-        // 핀들이 넓게 퍼져 있어도 묶음은 풀리게 최대 5
-        const target = Math.min(Math.max(lv, CLUSTER_ZOOM_MIN), CLUSTER_MIN_LEVEL - 1);
-        if (target !== lv) {
-          map.setLevel(target);
-          map.setCenter(center);
-        }
+        const steps = Math.floor(Math.log2(Math.min(availW / dx, availH / dy)));
+        // 최소 한 단계는 확대, 핀이 붙어 있어도 축척 4보다 더 들어가지는 않음
+        const target = Math.max(CLUSTER_ZOOM_MIN, Math.min(lv - steps, lv - 1));
+        const lats = ms.map((m) => m.getPosition().getLat()), lngs = ms.map((m) => m.getPosition().getLng());
+        const center = new kakao.maps.LatLng(
+          (Math.max(...lats) + Math.min(...lats)) / 2, (Math.max(...lngs) + Math.min(...lngs)) / 2);
+        // 부드럽게: 먼저 그쪽으로 미끄러지듯 옮기고, 멈추면 확대
+        let done = false;
+        const zoom = () => {
+          if (done) return;
+          done = true;
+          kakao.maps.event.removeListener(map, 'idle', zoom);
+          map.setLevel(target, { animate: { duration: 350 } });
+        };
+        kakao.maps.event.addListener(map, 'idle', zoom);
+        map.panTo(center);
+        setTimeout(zoom, 450); // 이미 가운데라 움직임이 없으면 idle이 안 올 수 있음
       });
       draw(false);
       setReady(true);
