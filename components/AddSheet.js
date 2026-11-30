@@ -71,7 +71,8 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
     const { data, error } = await supabase.from('places').insert({
       couple_id: coupleId,
       source: result.source,
-      source_url: result.sourceUrl || c.placeUrl,
+      // 네이버 링크로 넣어도 카카오맵 장소 링크로 저장 (어디서 넣었는지는 source에 남음)
+      source_url: c.placeUrl || result.sourceUrl,
       external_id: c.kakaoId,
       name: c.name,
       address: c.address,

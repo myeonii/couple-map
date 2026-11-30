@@ -50,11 +50,13 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
         {who && <><br />{who}님이 저장 · {new Date(place.created_at).toLocaleDateString('ko-KR')}</>}
       </div>
 
-      <div className="actions">
-        {place.source_url
-          ? <a href={place.source_url} target="_blank" rel="noopener noreferrer"><span className="e">🔗</span>{place.source === 'naver' ? '네이버 원본' : '원본 링크'}</a>
-          : <span />}
-        {kakaoView ? <a href={kakaoView} target="_blank" rel="noopener noreferrer"><span className="e">🗺️</span>카카오맵</a> : <span />}
+      {/* 링크는 카카오맵 하나로 (예전에 네이버 링크로 저장한 곳도 카카오맵으로 열림) */}
+      <div className="actions two">
+        {kakaoView
+          ? <a href={kakaoView} target="_blank" rel="noopener noreferrer"><span className="e">🗺️</span>카카오맵</a>
+          : place.source_url
+            ? <a href={place.source_url} target="_blank" rel="noopener noreferrer"><span className="e">🔗</span>원본 링크</a>
+            : <span />}
         {route ? <a href={route} target="_blank" rel="noopener noreferrer"><span className="e">🚗</span>길찾기</a> : <span />}
       </div>
 
