@@ -159,9 +159,13 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     <div className="screen">
       <div className="topbar">
         {switcher || <h1>위시리스트</h1>}
-        <div className="seg">
-          <button className={view === 'todo' ? 'on' : ''} onClick={() => setView('todo')}>하고 싶은 것 {todo.length}</button>
-          <button className={view === 'done' ? 'on' : ''} onClick={() => setView('done')}>해본 것 {done.length}</button>
+        {/* 평소엔 하고 싶은 것만, '해본 것' 칩을 켜면 해본 것만 (목록 탭 '다녀온 곳'과 같은 방식) */}
+        <div className="wish-filter-row">
+          <span className="wish-count">{view === 'todo' ? `하고 싶은 것 ${todo.length}` : `해본 것 ${done.length}`}</span>
+          <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
+            onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
+            ✓ 해본 것 <span className="n">{done.length}</span>
+          </button>
         </div>
       </div>
 
