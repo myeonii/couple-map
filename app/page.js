@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Login, CoupleSetup } from '@/components/Auth';
 import MapView from '@/components/MapView';
-import ListView from '@/components/ListView';
+import ListView, { DEFAULT_FILTERS } from '@/components/ListView';
 import AddSheet from '@/components/AddSheet';
 import DetailSheet from '@/components/DetailSheet';
 import Settings from '@/components/Settings';
@@ -18,7 +18,7 @@ export default function Home() {
   const [members, setMembers] = useState([]);
   const [places, setPlaces] = useState([]);
   const [tab, setTab] = useState('map');
-  const [filters, setFilters] = useState({ theme: 'all', sido: 'all', sigungu: 'all', status: 'all' }); // 목록 탭 전용
+  const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 탭 전용 (기본: 내 주변)
   const [mapTheme, setMapTheme] = useState('all'); // 지도 탭 전용 (목록과 따로)
   const [adding, setAdding] = useState(null);   // null | { text }
   const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소

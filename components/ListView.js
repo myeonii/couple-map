@@ -40,18 +40,21 @@ const countBy = (list, key) => {
 };
 
 // 한 화면에서 거르기: 테마 칩 + [지역 ▾][구 ▾] + [전체|가고싶음|다녀옴]
-// 지역에서 '내 주변'을 고르면 지역 묶음 대신 가까운 순으로 나열
+// 지역에서 '내 주변'(기본값)을 고르면 지역 묶음 대신 가까운 순으로 나열
+export const DEFAULT_FILTERS = { theme: 'all', sido: 'near', sigungu: 'all', status: 'all' };
+
 export default function ListView({ places, allPlaces, filters, setFilters, onSelect }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
-  const near = filters.sido === 'near';
+  const wantNear = filters.sido === 'near';
   const [me, setMe] = useState(null);         // { lat, lng }
   const [locErr, setLocErr] = useState('');
+  const near = wantNear && !locErr;            // 위치를 못 받으면 지역별 묶음으로 대신 보여 줌
   const [folded, setFolded] = useState(() => new Set()); // 접어 둔 지역 이름들
   const toggleFold = (k) => setFolded((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
   // '내 주변'을 고르면 현재 위치 받기
   useEffect(() => {
-    if (!near) return;
+    if (!wantNear) return;
     if (!navigator.geolocation) { setLocErr('이 브라우저는 위치를 지원하지 않아요'); return; }
     setLocErr('');
     navigator.geolocation.getCurrentPosition(
@@ -59,12 +62,12 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
       () => setLocErr('위치 권한을 허용해야 가까운 순으로 볼 수 있어요'),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
     );
-  }, [near]);
+  }, [wantNear]);
 
   const sidos = countBy(allPlaces, 'region_sido');
-  const sigungus = !near && filters.sido !== 'all'
+  const sigungus = !wantNear && filters.sido !== 'all'
     ? countBy(allPlaces.filter((p) => p.region_sido === filters.sido), 'region_sigungu') : [];
-  const filtered = filters.theme !== 'all' || filters.sido !== 'all' || filters.sigungu !== 'all' || filters.status !== 'all';
+  const filtered = Object.keys(DEFAULT_FILTERS).some((k) => filters[k] !== DEFAULT_FILTERS[k]);
 
   // 내 주변: 거리순 (좌표 없는 곳은 맨 뒤)
   const nearList = near && me
@@ -91,7 +94,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
         <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
         <div className="list-filter-row">
           <SelectChip ariaLabel="지역" on={filters.sido !== 'all'} value={filters.sido}
-            label={near ? '🧭 내 주변' : `📍 ${filters.sido === 'all' ? '전국' : filters.sido}`}
+            label={wantNear ? '🧭 내 주변' : `📍 ${filters.sido === 'all' ? '전국' : filters.sido}`}
             onChange={(sido) => set({ sido, sigungu: 'all' })}>
             <option value="all">전국 ({allPlaces.length})</option>
             <option value="near">🧭 내 주변 (가까운 순)</option>
@@ -105,6 +108,12 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
               {sigungus.map(([g, n]) => <option key={g} value={g}>{g} ({n})</option>)}
             </SelectChip>
           )}
+          {!near && entries.length > 1 && (
+            <div className="fold-all">
+              <button onClick={() => setFolded(new Set(entries.map(([k]) => k)))}>모두 접기</button>
+              <button onClick={() => setFolded(new Set())}>모두 펼치기</button>
+            </div>
+          )}
         </div>
         <div className="seg status-seg">
           {STATUS.map(([k, l]) => (
@@ -113,8 +122,8 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
         </div>
       </div>
       <div className="list">
-        {near && !me && !locErr && <div className="empty"><span className="spinner dark" /><div style={{ marginTop: 8 }}>내 위치 찾는 중…</div></div>}
-        {near && locErr && <div className="error">{locErr}</div>}
+        {wantNear && !me && !locErr && <div className="empty"><span className="spinner dark" /><div style={{ marginTop: 8 }}>내 위치 찾는 중…</div></div>}
+        {wantNear && locErr && <div className="error">{locErr} · 지금은 지역별로 보여 드려요</div>}
 
         {empty && (
           <div className="empty">
@@ -122,7 +131,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             {allPlaces.length ? '조건에 맞는 곳이 없어요' : '아직 저장한 곳이 없어요'}
             {filtered && allPlaces.length > 0 && (
               <div><button className="btn sm" style={{ marginTop: 12 }}
-                onClick={() => setFilters({ theme: 'all', sido: 'all', sigungu: 'all', status: 'all' })}>필터 모두 풀기</button></div>
+                onClick={() => setFilters(DEFAULT_FILTERS)}>필터 모두 풀기</button></div>
             )}
           </div>
         )}
@@ -134,12 +143,6 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           </section>
         )}
 
-        {!near && entries.length > 1 && (
-          <div className="fold-all">
-            <button onClick={() => setFolded(new Set(entries.map(([k]) => k)))}>모두 접기</button>
-            <button onClick={() => setFolded(new Set())}>모두 펼치기</button>
-          </div>
-        )}
         {!near && entries.map(([k, items]) => {
           const closed = folded.has(k);
           return (
