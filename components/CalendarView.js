@@ -27,6 +27,8 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
   const [title, setTitle] = useState('');
   const [placeId, setPlaceId] = useState('');
   const [wishId, setWishId] = useState('');
+  const [myTitle, setMyTitle] = useState('');      // 개인 일정
+  const [myWho, setMyWho] = useState(userId);
   const [wishes, setWishes] = useState([]);
   const [busy, setBusy] = useState(false);
   // 위시 붙이기용: 창을 열 때 위시 목록 (아직 안 한 것 먼저)
@@ -63,6 +65,21 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
     onChanged();
   }
 
+  async function addPersonal() {
+    const t = myTitle.trim();
+    if (!t || busy) return;
+    setBusy(true);
+    const { error } = await supabase.from('plans')
+      .insert({ couple_id: coupleId, day, title: t.slice(0, 60), for_user: myWho, created_by: userId });
+    setBusy(false);
+    if (error) {
+      toast(/for_user/.test(error.message) ? "개인 일정 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더 개인 일정' 블록을 실행해 주세요" : error.message);
+      return;
+    }
+    setMyTitle('');
+    onChanged();
+  }
+
   async function removePlan(p) {
     if (!confirm(`'${p.title}'을(를) 지울까요?`)) return;
     const { error } = await supabase.from('plans').delete().eq('id', p.id);
@@ -95,7 +112,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
 
       <div className="field">
         <label>이날 하자 💕</label>
-        {plans.map((p) => (
+        {plans.filter((p) => !p.for_user).map((p) => (
           // 제목이 붙인 장소·위시 이름과 같으면(제목을 비우고 골랐을 때) 칩을 따로 달지 않고 제목에 아이콘만
           (() => {
             const place = p.place_id && placeOf(p.place_id);
@@ -139,6 +156,31 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
             {wishes.map((w) => <option key={w.id} value={w.id}>{w.done ? '✓ ' : ''}{short(w.content.replace(/\s+/g, ' '))}</option>)}
           </select>
           <button className="btn primary sm" style={{ height: 48 }} disabled={busy || (!title.trim() && !placeId && !wishId)} onClick={addPlan}>추가</button>
+        </div>
+      </div>
+
+      <div className="field">
+        <label>개인 일정</label>
+        {plans.filter((p) => p.for_user).map((p) => {
+          const m = members.find((x) => x.user_id === p.for_user);
+          return (
+            <div key={p.id} className={`cal-plan-item personal ${p.for_user === userId ? 'mine' : ''}`}>
+              <b className="who">{m ? nick(m) : '?'}</b>
+              <span className="t">{p.title}</span>
+              <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>
+            </div>
+          );
+        })}
+        <div className="row">
+          <div className="seg cal-who">
+            {members.map((m) => (
+              <button key={m.user_id} className={myWho === m.user_id ? 'on' : ''} onClick={() => setMyWho(m.user_id)}>{nick(m)}</button>
+            ))}
+          </div>
+          <input className="input" style={{ flex: 1 }} maxLength={60} placeholder="예: 회식, 병원, 친구 약속" value={myTitle}
+            onChange={(e) => setMyTitle(e.target.value)} enterKeyHint="done"
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPersonal(); } }} />
+          <button className="btn dark sm" style={{ height: 48 }} disabled={busy || !myTitle.trim()} onClick={addPersonal}>추가</button>
         </div>
       </div>
     </Sheet>
@@ -284,7 +326,11 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
           const ps = plansOf(ymd), bs = bookingsOf(ymd);
           const items = [
             ...(nextDate === ymd ? [{ k: 'date', t: '💕 데이트' }] : []),
-            ...ps.map((p) => ({ k: 'plan', t: p.title })),
+            ...ps.filter((p) => !p.for_user).map((p) => ({ k: 'plan', t: p.title })),
+            ...ps.filter((p) => p.for_user).map((p) => {
+              const m = members.find((x) => x.user_id === p.for_user);
+              return { k: p.for_user === userId ? 'personal mine' : 'personal', t: `${m ? nickOf(m) : ''} ${p.title}`.trim() };
+            }),
             ...bs.map((b) => ({ k: 'booking', t: `${(BOOKING_KINDS[b.kind] || BOOKING_KINDS.etc).emoji} ${b.title}` })),
           ];
           return (

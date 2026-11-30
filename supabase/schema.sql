@@ -421,3 +421,9 @@ exception when others then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.plans;
 exception when others then null; end $$;
+
+-- =========================================================
+-- 캘린더 개인 일정 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   plans.for_user: 비어 있으면 '같이 할 일', 사람이 정해져 있으면 그 사람 개인 일정 (둘 다 볼 수 있음)
+-- =========================================================
+alter table public.plans add column if not exists for_user uuid references auth.users(id) on delete cascade;
