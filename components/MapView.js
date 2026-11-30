@@ -290,15 +290,15 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
                       : <>{region}{peek.memo ? ` · ${peek.memo}` : ''}</>}
                   </div>
                 </div>
-                <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
-              </div>
-              <div className="peek-actions">
                 {/* 지금 상태를 보여주면서 바로 바꾸는 토글 (다녀옴을 누르면 별점 창) */}
                 <div className="peek-status" role="group" aria-label="상태">
                   <button className={visited ? '' : 'on'} disabled={peekBusy} onClick={() => visited && toggleVisited(peek)}>가고싶음</button>
                   <button className={visited ? 'on visited' : ''} disabled={peekBusy} onClick={() => !visited && toggleVisited(peek)}>다녀옴</button>
                 </div>
-                {route && <a className="btn sm" href={route} target="_blank" rel="noopener noreferrer">길찾기</a>}
+                <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
+              </div>
+              <div className="peek-actions">
+                {route && <a className="btn sm" href={route} target="_blank" rel="noopener noreferrer">🚗 길찾기</a>}
                 {peek.lat != null && <button className="btn sm" onClick={() => setCourseId(peek.id)}>🧭 코스</button>}
                 <button className="btn sm dark" onClick={() => onSelect(peek)}>상세 ›</button>
               </div>
