@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { todayYmd } from '@/lib/dday';
-import { KINDS, KIND_KEYS, bookingStatus, badgeText, formatRange, groupBookings, modeOf } from '@/lib/booking';
+import { KINDS, KIND_KEYS, bookingStatus, badgeText, formatRange, groupBookings, modeOf, addMonths, defaultModeOf } from '@/lib/booking';
 import Sheet from './Sheet';
 import ThemeIcon from './ThemeIcon';
 import PlacePicker from './PlacePicker';
@@ -76,6 +76,9 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
     place_ids: booking?.place_ids || [], wish_id: booking?.wish_id || null }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [modeTouched, setModeTouched] = useState(editing); // 방식을 직접 골랐으면 종류를 바꿔도 안 건드림
+  const [showStart, setShowStart] = useState(false);       // 유효기간: 사용 시작일 칸 펼치기
+  const [showEnd, setShowEnd] = useState(false);           // 정해진 날: 끝나는 날 칸 펼치기
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const until = f.mode === 'until';
@@ -126,7 +129,9 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
         <label>종류</label>
         <div className="theme-pick kind-pick">
           {KIND_KEYS.map((k) => (
-            <button key={k} className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>
+            // 종류를 고르면 방식(유효기간/정해진 날)도 맞춰 줌. 직접 바꿨으면 그대로 둠
+            <button key={k} className={f.kind === k ? 'on' : ''}
+              onClick={() => setF({ ...f, kind: k, mode: modeTouched ? f.mode : defaultModeOf(k) })}>
               <span className="e">{KINDS[k].emoji}</span>{KINDS[k].label}
             </button>
           ))}
@@ -137,45 +142,63 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
         <input className="input" placeholder={until ? '예: 에버랜드 자유이용권, 스타벅스 기프티콘' : '예: 뮤지컬 위키드, KTX 부산행'} value={f.title} onChange={set('title')} />
       </div>
       <div className="field">
-        <label>기간</label>
-        <div className="seg" style={{ marginBottom: 8 }}>
-          <button className={until ? 'on' : ''} onClick={() => setF({ ...f, mode: 'until' })}>⏳ 유효기간</button>
-          <button className={!until ? 'on' : ''} onClick={() => setF({ ...f, mode: 'date' })}>📅 날짜 지정</button>
+        <label>언제 써요?</label>
+        <div className="seg" style={{ marginBottom: 10 }}>
+          <button className={until ? 'on' : ''} onClick={() => { setModeTouched(true); setF({ ...f, mode: 'until' }); }}>기간 안에 아무 때나</button>
+          <button className={!until ? 'on' : ''} onClick={() => { setModeTouched(true); setF({ ...f, mode: 'date' }); }}>정해진 날</button>
         </div>
         {until ? (
           <>
-            <div className="date-pair">
-              <label>
-                <span>사용 시작 (선택)</span>
-                <input className="input" type="date" value={f.starts_on} onChange={set('starts_on')} />
-              </label>
-              <label>
-                <span>만료일</span>
-                <input className="input" type="date" min={f.starts_on || undefined} value={f.ends_on} onChange={set('ends_on')} />
-              </label>
+            <label className="date-single" style={{ marginTop: 0 }}>
+              <span>만료일</span>
+              <input className="input" type="date" min={f.starts_on || undefined} value={f.ends_on} onChange={set('ends_on')} />
+            </label>
+            {/* 만료일 빠르게: 오늘(시작일이 있으면 시작일)부터 */}
+            <div className="quick-dates">
+              {[[1, '1개월'], [3, '3개월'], [6, '6개월'], [12, '1년']].map(([n, label]) => (
+                <button key={n} className="chip" onClick={() => setF({ ...f, ends_on: addMonths(f.starts_on || todayYmd(), n) })}>+{label}</button>
+              ))}
             </div>
-            <p className="hint">이용권·기프티콘처럼 기간 안에 아무 때나 쓰는 티켓. 시작일을 비우면 지금부터 쓸 수 있어요</p>
+            {showStart || f.starts_on ? (
+              <label className="date-single">
+                <span>사용 시작일 (이날부터 쓸 수 있어요)</span>
+                <div className="date-with-x">
+                  <input className="input" type="date" value={f.starts_on} onChange={set('starts_on')} />
+                  <button className="btn sm" onClick={() => { setShowStart(false); setF({ ...f, starts_on: '' }); }}>빼기</button>
+                </div>
+              </label>
+            ) : (
+              <button className="link-more" onClick={() => setShowStart(true)}>＋ 나중부터 쓸 수 있는 티켓이에요</button>
+            )}
           </>
         ) : (
           <>
-            <div className="date-pair">
-              <label>
-                <span>날짜</span>
-                <input className="input" type="date" value={f.starts_on} onChange={set('starts_on')} />
-              </label>
-              <label>
-                <span>시간 (선택)</span>
-                <input className="input" type="time" value={f.start_time} onChange={set('start_time')} />
-              </label>
-            </div>
-            <label className="date-single">
-              <span>끝나는 날 (여러 날짜면)</span>
-              <input className="input" type="date" min={f.starts_on || undefined} value={f.ends_on} onChange={set('ends_on')} />
+            <label className="date-single" style={{ marginTop: 0 }}>
+              <span>날짜</span>
+              <input className="input" type="date" value={f.starts_on} onChange={set('starts_on')} />
             </label>
-            <p className="hint">공연·기차·식당 예약처럼 정해진 날에 쓰는 티켓</p>
+            <label className="date-single">
+              <span>시간 (선택)</span>
+              <input className="input" type="time" value={f.start_time} onChange={set('start_time')} />
+            </label>
+            {showEnd || f.ends_on ? (
+              <label className="date-single">
+                <span>끝나는 날</span>
+                <div className="date-with-x">
+                  <input className="input" type="date" min={f.starts_on || undefined} value={f.ends_on} onChange={set('ends_on')} />
+                  <button className="btn sm" onClick={() => { setShowEnd(false); setF({ ...f, ends_on: '' }); }}>빼기</button>
+                </div>
+              </label>
+            ) : (
+              <button className="link-more" onClick={() => setShowEnd(true)}>＋ 여러 날이에요 (숙소·여행)</button>
+            )}
           </>
         )}
         {badOrder && <p className="hint" style={{ color: '#e5484d' }}>끝나는 날이 시작일보다 앞이에요</p>}
+        {/* 고른 날짜를 글로 한 번 더 보여줌 */}
+        {!badOrder && formatRange({ ...f }) && (
+          <p className="date-preview">{formatRange({ ...f })}{badgeText(bookingStatus(f, todayYmd())) ? ` · ${badgeText(bookingStatus(f, todayYmd()))}` : ''}</p>
+        )}
       </div>
       <div className="field">
         <label>{until ? '쿠폰·바코드 번호 (선택)' : '예약번호 (선택)'}</label>

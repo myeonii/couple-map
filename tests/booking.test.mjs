@@ -58,3 +58,13 @@ test('홈에 띄울 하나: 30일 안에서 가장 급한 것, 사용함·만료
   assert.equal(nextBooking([{ id: 'a', mode: 'until', ends_on: '2026-12-05', used: true }], T), null);
   assert.equal(nextBooking([], T), null);
 });
+
+test('만료일 빠른 입력: n달 뒤 (말일 처리)', async () => {
+  const { addMonths, defaultModeOf } = await import('../lib/booking.js');
+  assert.equal(addMonths('2026-12-01', 1), '2027-01-01');
+  assert.equal(addMonths('2026-01-31', 1), '2026-02-28');
+  assert.equal(addMonths('2026-12-01', 12), '2027-12-01');
+  assert.equal(addMonths('', 1), '');
+  assert.equal(defaultModeOf('voucher'), 'until');
+  assert.equal(defaultModeOf('show'), 'date');
+});
