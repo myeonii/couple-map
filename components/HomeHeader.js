@@ -47,7 +47,7 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
 const NOTE_MAX = 24;
 
 // 포스트잇 답글: schema.sql '포스트잇 답글' 블록을 실행한 뒤 true로 켜기 (그 전엔 화면에도 안 보이고 DB도 안 부름)
-const REPLIES_ON = false;
+const REPLIES_ON = true;
 const REPLY_MAX = 60;
 const REPLY_SETUP = "답글 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '포스트잇 답글' 블록을 실행해 주세요";
 
