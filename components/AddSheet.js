@@ -9,7 +9,6 @@ import AutoTextarea from './AutoTextarea';
 // onSaved(name, id) · onExisting(name, id): 이미 저장된 곳을 고르면 (있을 때만 호출, 없으면 에러 표시)
 export default function AddSheet({ coupleId, userId, initialText = '', onClose, onSaved, onExisting }) {
   const [text, setText] = useState(initialText);
-  const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);   // { source, sourceUrl, candidates }
   const [pick, setPick] = useState(0);
   const [theme, setTheme] = useState('etc');
@@ -32,7 +31,6 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
       if (data.error && !data.candidates) throw new Error(data.error);
       if (data.error) setErr(data.error);
       setResult(data);
-      setQuery(data.query || '');
       setPick(0);
       if (data.candidates?.[0]) setTheme(data.candidates[0].theme);
       if (data.candidates && data.candidates.length === 0 && !data.error) setErr('검색 결과가 없어요. 이름을 바꿔서 검색해 보세요');
@@ -46,10 +44,18 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
   async function pasteClipboard() {
     try {
       const t = await navigator.clipboard.readText();
-      if (t) { setText(t); analyze({ text: t }); }
+      if (t) { setText(t); find(t); }
     } catch {
       setErr('붙여넣기 권한이 없어요. 입력칸을 길게 눌러 붙여넣어 주세요');
     }
+  }
+
+  // 한 칸에서: 링크가 들어 있으면 링크 해석, 아니면 이름으로 검색
+  function find(value = text) {
+    const v = value.trim();
+    if (!v || busy) return;
+    // 링크나 여러 줄짜리 공유 문구는 서버가 이름·주소를 뽑아 씀
+    analyze(/https?:\/\//i.test(v) || v.includes('\n') ? { text: v } : { q: v.slice(0, 80) });
   }
 
   function choose(i) {
@@ -94,31 +100,18 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
 
   return (
     <Sheet title="장소 추가" onClose={onClose}>
-      {!result && (
-        <>
-          <div className="field">
-            <label>네이버 지도 · 카카오맵 공유 링크</label>
-            <textarea className="textarea" placeholder={'지도 앱에서 \'공유 → 링크 복사\' 후 붙여넣기\n예) https://naver.me/xxxx'}
-              value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
-          <div className="row">
-            <button className="btn" style={{ flex: 1 }} onClick={pasteClipboard} disabled={busy}>📋 붙여넣기</button>
-            <button className="btn primary" style={{ flex: 1 }} disabled={!text.trim() || busy} onClick={() => analyze({ text })}>
-              {busy ? <span className="spinner" /> : '불러오기'}
-            </button>
-          </div>
-          <p className="hint" style={{ textAlign: 'center', margin: '18px 0 10px' }}>또는 이름으로 검색</p>
-        </>
-      )}
-
-      <form className="row" style={{ marginBottom: 12 }}
-        onSubmit={(e) => { e.preventDefault(); if (query.trim()) analyze({ q: query.trim() }); }}>
-        <input className="input" placeholder="예: 연남동 파스타" value={query} onChange={(e) => setQuery(e.target.value)} enterKeyHint="search" />
-        <button className="btn dark sm" style={{ height: 48 }} disabled={!query.trim() || busy}>검색</button>
-      </form>
+      {/* 링크·공유 문구·장소 이름 모두 이 한 칸에 */}
+      <AutoTextarea minRows={2} placeholder={'지도 앱 공유 링크 붙여넣기 또는 장소 이름\n예) https://naver.me/xxxx · 연남동 파스타'}
+        value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="search"
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); find(); } }} />
+      <div className="row" style={{ margin: '8px 0 12px' }}>
+        <button className="btn" style={{ flex: 1 }} onClick={pasteClipboard} disabled={busy}>📋 붙여넣기</button>
+        <button className="btn primary" style={{ flex: 1 }} disabled={!text.trim() || busy} onClick={() => find()}>
+          {busy ? <span className="spinner" /> : '찾기'}
+        </button>
+      </div>
 
       {err && <div className="error">{err}</div>}
-      {busy && result && <div style={{ display: 'grid', placeItems: 'center', padding: 20 }}><span className="spinner dark" /></div>}
 
       {cands.length > 0 && !busy && (
         <>
