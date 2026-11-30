@@ -72,7 +72,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       setReady(true);
       kakao.maps.event.addListener(mapRef.current, 'click', () => setPeekId(null));
       // 처음엔 내 위치 기준으로 (권한 거절·실패하면 조용히 서울 그대로)
-      if (!focusRef.current) showMyLocation({ level: START_LEVEL, silent: true });
+      // 고른 장소로 가는 중이면 화면은 그 장소에 두고 내 위치 점만 찍기
+      showMyLocation({ level: START_LEVEL, silent: true, move: !focusRef.current });
     }).catch((e) => setErr(e?.message || '지도 로딩 실패'));
     // 카드 크기가 바뀌면(화면 회전, 주소창 등) 지도 다시 맞추기
     const onResize = () => mapRef.current?.relayout();
@@ -203,11 +204,15 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   }
 
   // 내 위치 파란 점 + 그 위치로 이동. silent면 실패해도 알림 없음
-  function showMyLocation({ level, silent }) {
+  // move=false면 점만 찍고 화면은 그대로 (목록에서 고른 곳으로 가는 중일 때)
+  function showMyLocation({ level, silent, move = true }) {
     if (!navigator.geolocation || !mapRef.current) return;
+    const seq = nearSeq.current;
     navigator.geolocation.getCurrentPosition((pos) => {
-      if (!mapRef.current || (silent && focusRef.current)) return;
+      if (!mapRef.current) return;
       const ll = drawMyDot(pos.coords.latitude, pos.coords.longitude);
+      // 조용히 부른 경우, 그 사이 장소 이동·테마 칩이 있었으면 화면은 건드리지 않음
+      if (!move || (silent && (focusRef.current || seq !== nearSeq.current))) return;
       mapRef.current.setLevel(level);
       mapRef.current.setCenter(ll);
     }, () => { if (!silent) alert('위치 권한을 허용해 주세요'); },

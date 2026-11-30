@@ -159,7 +159,11 @@ export default function Home() {
         <button className={`tab ${tab === 'map' ? 'on' : ''}`} onClick={() => setTab('map')}>
           <span className="ico">🗺️</span>지도
         </button>
-        <button className={`tab ${tab === 'list' ? 'on' : ''}`} onClick={() => setTab('list')}>
+        <button className={`tab ${tab === 'list' ? 'on' : ''}`} onClick={() => {
+          // 목록 탭을 누르면 항상 내 주변부터 (테마·상태 필터는 그대로)
+          setFilters((f) => ({ ...f, sido: 'near', sigungu: 'all' }));
+          setTab('list');
+        }}>
           <span className="ico">📋</span>목록
         </button>
         <button className="tab-add" onClick={() => setAdding({ text: '' })} aria-label="장소 추가"><span>＋</span></button>
