@@ -140,10 +140,15 @@ export default function Home() {
           }} />
       )}
       {tab === 'wish' && (() => {
+        // [위시|티켓] 두 칸 대신: 제목 옆 '🎫 티켓' 칩을 켜면 티켓, 끄면 위시 (다녀온 곳·해본 것 칩과 같은 방식)
+        const ticketCount = bookings.filter((b) => !b.used).length;
         const switcher = (
-          <div className="seg plan-seg">
-            <button className={planMode === 'wish' ? 'on' : ''} onClick={() => setPlanMode('wish')}>✍️ 위시</button>
-            <button className={planMode === 'booking' ? 'on' : ''} onClick={() => setPlanMode('booking')}>🎫 티켓</button>
+          <div className="plan-head">
+            <h1>{planMode === 'booking' ? '티켓' : '위시'}</h1>
+            <button className={`visited-toggle ticket ${planMode === 'booking' ? 'on' : ''}`} aria-pressed={planMode === 'booking'}
+              onClick={() => setPlanMode(planMode === 'booking' ? 'wish' : 'booking')}>
+              🎫 티켓 <span className="n">{ticketCount}</span>
+            </button>
           </div>
         );
         return planMode === 'wish' ? (

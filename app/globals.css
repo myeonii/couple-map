@@ -403,6 +403,10 @@ a { color: inherit; text-decoration: none; }
 .visited-toggle { height: 36px; padding: 0 12px; border-radius: 18px; background: var(--bg2); font-size: 14px; white-space: nowrap; }
 .visited-toggle .n { font-size: 12px; opacity: .6; }
 .visited-toggle.on { background: #2f9e5b; color: #fff; }
+/* 위시 탭 제목 줄: 오른쪽 '🎫 티켓' 칩으로 위시 ↔ 티켓 */
+.plan-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.plan-head h1 { margin: 0; }
+.visited-toggle.ticket.on { background: #6741d9; }
 /* 위시: 개수 + 오른쪽 '해본 것' 칩 */
 .wish-filter-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .wish-count { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--sub); padding-left: 2px; }
