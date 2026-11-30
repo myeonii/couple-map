@@ -519,3 +519,9 @@ a { color: inherit; text-decoration: none; }
 .cal-shift-pick.has-pick button:not(.on) .shift-pill { opacity: .35; } /* 하나 골랐을 때만 나머지 흐리게 */
 .cal-shift-pick button.on .shift-pill { opacity: 1; transform: scale(1.06); }
 .shift-pill.off.sm { background: #ffe3e3; }
+
+/* To Do 입력칸: 칩이 칸 안에 같이 들어감 */
+.todo-input { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; min-height: 48px; cursor: text; }
+.todo-input:focus-within { border-color: var(--point); background: #fff; }
+.todo-input input { flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; padding: 4px 2px; }
+.todo-input .place-chip { margin: 0; }

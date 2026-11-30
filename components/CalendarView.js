@@ -281,19 +281,20 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         <label>To Do</label>
         {together.map((p) => planRow(p, true))}
         {/* 한 줄: 할 일 + 📍 장소 · ✍️ 위시 (아이콘을 누르면 폰 기본 고르기 창) + 추가 */}
+        {/* 입력칸 안에 붙인 장소·위시 칩 + 글자 (칩의 ✕로 빼기, 글자가 비었을 때 지우기 키로도 빠짐) */}
         <div className="todo-add">
-          <input className="input" maxLength={60} placeholder="할 일 적기" value={title}
-            onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); } }} />
+          <div className="input todo-input">
+            {placeId && <span className="place-chip">📍 {short(placeOf(placeId)?.name || '', 10)}<button className="chip-x" aria-label="장소 빼기" onClick={() => setPlaceId('')}>✕</button></span>}
+            {wishId && <span className="place-chip wish-link">✍️ {short(wishOf(wishId)?.content || '', 10)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishId('')}>✕</button></span>}
+            <input maxLength={60} placeholder={placeId || wishId ? '할 일 (비우면 붙인 이름으로)' : '할 일 적기'} value={title}
+              onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); }
+                if (e.key === 'Backspace' && !title) { if (wishId) setWishId(''); else if (placeId) setPlaceId(''); }
+              }} />
+          </div>
           <button className="btn primary sm todo-add-btn" disabled={busy || (!title.trim() && !placeId && !wishId)} onClick={addPlan}>추가</button>
         </div>
-        {/* 붙인 것 */}
-        {(placeId || wishId) && (
-          <div className="todo-picked">
-            {placeId && <span className="place-chip">📍 {placeOf(placeId)?.name}<button className="chip-x" aria-label="장소 빼기" onClick={() => setPlaceId('')}>✕</button></span>}
-            {wishId && <span className="place-chip wish-link">✍️ {short(wishOf(wishId)?.content || '', 14)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishId('')}>✕</button></span>}
-          </div>
-        )}
         {/* 할 일을 적으면 관련된 장소·위시가 아래 떠서 눌러 붙이기 */}
         {suggestions.length > 0 && (
           <div className="todo-search">
