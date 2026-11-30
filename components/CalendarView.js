@@ -5,7 +5,6 @@ import { todayYmd } from '@/lib/dday';
 import {
   monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind,
 } from '@/lib/calendar';
-import { KINDS as BOOKING_KINDS, modeOf } from '@/lib/booking';
 import Sheet from './Sheet';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -24,7 +23,7 @@ function ShiftPill({ kind, small, label, long }) {
 const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(ymd)]})`;
 
 // 날짜를 누르면: 그날 근무 고치기 + "이때 이거 하자" 계획
-function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, dayBookings, nextDate,
+function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate,
   onClose, onChanged, onOpenPlace, toast }) {
   const [title, setTitle] = useState('');
   const [placeId, setPlaceId] = useState('');
@@ -161,11 +160,6 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       </div>
     );
   };
-  const bookingRows = dayBookings.map((b) => (
-    <div key={b.id} className="cal-plan-item booking">
-      <span className="t">{(BOOKING_KINDS[b.kind] || BOOKING_KINDS.etc).emoji} {b.title}</span>
-    </div>
-  ));
 
   // 제목 옆 하트: 누르면 데이트 날 켜고 끄기 (읽기·편집 둘 다)
   const head = (
@@ -194,16 +188,15 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         <span key={m.user_id} className="cal-read-shift"><b>{nick(m)}</b><ShiftPill kind="vacation" small /></span>
       )),
     ];
-    const empty = together.length === 0 && personal.length === 0 && dayBookings.length === 0;
+    const empty = together.length === 0 && personal.length === 0;
     return (
       <Sheet title={head} onClose={onClose}>
         {notes}
         {shiftSummary.length > 0 && <div className="cal-read-shifts">{shiftSummary}</div>}
-        {(together.length > 0 || dayBookings.length > 0) && (
+        {together.length > 0 && (
           <div className="field">
             <label>To Do</label>
             {together.map((p) => planRow(p, false))}
-            {bookingRows}
           </div>
         )}
         {personal.length > 0 && (
@@ -279,7 +272,6 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       <div className="field">
         <label>To Do</label>
         {together.map((p) => planRow(p, true))}
-        {bookingRows}
         <input className="input" maxLength={60} placeholder="예: 성수 팝업 가기, 영화 보기" value={title}
           onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); } }} />
@@ -387,7 +379,8 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, f
   );
 }
 
-export default function CalendarView({ coupleId, userId, members, places, bookings = [], nextDate, toast, onOpenSettings, onOpenPlace }) {
+// 티켓은 캘린더에 안 보여 줌 (위시 탭 '🎫 티켓'에서만)
+export default function CalendarView({ coupleId, userId, members, places, nextDate, toast, onOpenSettings, onOpenPlace }) {
   const today = todayYmd();
   const [ym, setYm] = useState({ year: +today.slice(0, 4), month: +today.slice(5, 7) });
   const grid = useMemo(() => monthGrid(ym.year, ym.month), [ym]);
@@ -431,7 +424,6 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
   [shifts, members]);
   const plansOf = (d) => plans.filter((p) => p.day === d);
   // 티켓은 날짜 지정(공연·예약)만, 그 시작날 하루에만 (기간 내내 깔지 않음). 유효기간 티켓은 안 보여 줌
-  const bookingsOf = (d) => bookings.filter((b) => modeOf(b) === 'date' && !b.used && b.starts_on === d);
   const bothOff = (d) => members.length === 2 && members.every((m) => isOffKind(byDay[d]?.[m.user_id]));
   const nickOf = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const go = (delta) => setYm(shiftMonth(ym.year, ym.month, delta));
@@ -459,7 +451,7 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
       <div className="cal-grid">
         {grid.map(({ ymd, day, inMonth }) => {
           const wd = weekday(ymd), hol = holidayName(ymd);
-          const ps = plansOf(ymd), bs = bookingsOf(ymd);
+          const ps = plansOf(ymd);
           const items = [
             ...(nextDate === ymd || ps.some((p) => p.is_date) ? [{ k: 'date', t: '💕 데이트' }] : []),
             ...ps.filter((p) => !p.for_user && !p.is_date).map((p) => ({ k: 'plan', t: p.title })),
@@ -467,7 +459,6 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
               const m = members.find((x) => x.user_id === p.for_user);
               return { k: p.for_user === userId ? 'personal mine' : 'personal', t: `${m ? nickOf(m) : ''} ${p.title}`.trim() };
             }),
-            ...bs.map((b) => ({ k: 'booking', t: `${(BOOKING_KINDS[b.kind] || BOOKING_KINDS.etc).emoji} ${b.title}` })),
           ];
           return (
             <button key={ymd} className={`cal-cell ${inMonth ? '' : 'out'} ${ymd === today ? 'today' : ''} ${bothOff(ymd) ? 'both-off' : ''}`}
@@ -494,7 +485,7 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
         <DaySheet key={`day-${openDay}`} day={openDay} coupleId={coupleId} userId={userId} members={members}
           shiftWorkerIds={shiftWorkers.map((m) => m.user_id)}
           baseOf={Object.fromEntries(Object.entries(anchors).map(([u, a]) => [u, a ? cycleKind(a, openDay) : null]))}
-          shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} dayBookings={bookingsOf(openDay)}
+          shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places}
           nextDate={nextDate} onClose={() => setOpenDay(null)} onChanged={load}
           onOpenPlace={onOpenPlace} toast={toast} />
       )}

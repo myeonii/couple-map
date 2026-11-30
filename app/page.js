@@ -164,7 +164,7 @@ export default function Home() {
         );
       })()}
       {tab === 'calendar' && (
-        <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places} bookings={bookings}
+        <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
           nextDate={couple.next_date} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)} />
       )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
