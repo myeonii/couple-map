@@ -226,7 +226,6 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
   return (
     <header className="home-head">
       <div className="home-head-text">
-        <div className="home-label">OUR PLACES ♡</div>
         <div className="home-title-row">
           <h1 className="home-title">{couple.name || '우리'}</h1>
           <img className="home-bear" src="/bear-white.png" alt="" width={52} height={45} />

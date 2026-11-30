@@ -1,8 +1,5 @@
 import './globals.css';
-import { Bagel_Fat_One } from 'next/font/google';
 
-// 홈 타이틀 통통 글씨 (한글은 구글이 잘게 나눠 둔 조각 중 쓰는 글자 조각만 받음)
-const titleFont = Bagel_Fat_One({ weight: '400', subsets: ['latin'], display: 'swap', variable: '--font-title' });
 
 export const metadata = {
   title: '우리 갈 곳',
@@ -22,7 +19,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko" className={titleFont.variable}>
+    <html lang="ko">
       <body>{children}</body>
     </html>
   );
