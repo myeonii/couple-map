@@ -241,7 +241,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
       <div className="map-card">
         <div ref={el} className="map" />
-        <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+        {!peek && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
         {peek && (() => {
           const t = THEMES[peek.theme] || THEMES.etc;
           const region = [peek.region_sido, peek.region_sigungu].filter(Boolean).join(' ') || peek.address || '';
@@ -250,6 +250,8 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
           const visited = peek.status === 'visited';
           return (
             <div className="peek-card">
+              {/* 미니 카드가 떠 있을 땐 내 위치 버튼을 카드 바로 위로 올림 */}
+              <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
               <div className="peek-top">
                 <span className="em" style={{ background: t.color + '22' }}><ThemeIcon theme={peek.theme} size={20} /></span>
                 <div className="body">
