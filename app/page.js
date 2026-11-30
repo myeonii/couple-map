@@ -18,7 +18,8 @@ export default function Home() {
   const [members, setMembers] = useState([]);
   const [places, setPlaces] = useState([]);
   const [tab, setTab] = useState('map');
-  const [filters, setFilters] = useState({ theme: 'all', sido: 'all', status: 'all' });
+  const [filters, setFilters] = useState({ theme: 'all', sido: 'all', status: 'all' }); // 목록 탭 전용
+  const [mapTheme, setMapTheme] = useState('all'); // 지도 탭 전용 (목록과 따로)
   const [adding, setAdding] = useState(null);   // null | { text }
   const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소
   const [bookings, setBookings] = useState([]);
@@ -99,6 +100,7 @@ export default function Home() {
     (filters.sido === 'all' || p.region_sido === filters.sido) &&
     (filters.status === 'all' || p.status === filters.status)
   ), [places, filters]);
+  const mapPlaces = useMemo(() => (mapTheme === 'all' ? places : places.filter((p) => p.theme === mapTheme)), [places, mapTheme]);
 
   const selected = places.find((p) => p.id === selectedId);
 
@@ -111,9 +113,9 @@ export default function Home() {
   return (
     <div className="app">
       {tab === 'map' && (
-        <MapView places={filtered} allPlaces={places} theme={filters.theme}
+        <MapView places={mapPlaces} allPlaces={places} theme={mapTheme}
           focusId={focusId} onFocused={() => setFocusId(null)}
-          setTheme={(theme) => setFilters({ ...filters, theme })} onSelect={(p) => setSelectedId(p.id)}
+          setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)}
           header={<HomeHeader couple={couple} members={members}
             bookings={bookings} onBooking={() => { setPlanMode('booking'); setTab('wish'); }} />} />
@@ -167,10 +169,7 @@ export default function Home() {
             const p = list.find((x) => x.id === id);
             if (!p || p.lat == null) return;
             // 지금 필터에 안 걸리는 곳이면 필터를 풀어서 핀이 보이게
-            const hidden = (filters.theme !== 'all' && filters.theme !== p.theme) ||
-              (filters.sido !== 'all' && filters.sido !== p.region_sido) ||
-              (filters.status !== 'all' && filters.status !== p.status);
-            if (hidden) setFilters({ theme: 'all', sido: 'all', status: 'all' });
+            if (mapTheme !== 'all' && mapTheme !== p.theme) setMapTheme('all'); // 지도 필터에 가려지면 풀기
             setTab('map');
             setFocusId(id);
           }} />
