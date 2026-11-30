@@ -28,7 +28,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal }) {
+export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -55,6 +55,17 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
 
   // 바깥(다녀온 기록 저장 등)에서 '다 닫기' 신호가 오면 미니 카드도 닫기
   useEffect(() => { if (closeSignal) setPeekId(null); }, [closeSignal]);
+
+  // 지도 탭을 다시 누르면: 미니 카드 닫고 내 위치를 새로 받아서 그리로 (처음 열릴 때는 아래 지도 생성에서 처리)
+  const firstReset = useRef(resetSignal);
+  useEffect(() => {
+    if (!ready || resetSignal === firstReset.current) return;
+    firstReset.current = resetSignal;
+    setPeekId(null);
+    nearSeq.current++; // 위치 기다리던 테마 칩 맞춤은 취소
+    showMyLocation({ level: START_LEVEL, silent: true, fresh: true, force: true }); // 같이 바뀐 테마 '전체' 맞춤보다 우선
+    /* eslint-disable-next-line */
+  }, [resetSignal, ready]);
 
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
   // 칩을 누르면 그 테마만, 이미 고른 칩을 다시 누르면 전체로
@@ -206,19 +217,20 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
 
   // 내 위치 파란 점 + 그 위치로 이동. silent면 실패해도 알림 없음
   // move=false면 점만 찍고 화면은 그대로 (목록에서 고른 곳으로 가는 중일 때)
-  function showMyLocation({ level, silent, move = true }) {
+  function showMyLocation({ level, silent, move = true, fresh = false, force = false }) {
     if (!navigator.geolocation || !mapRef.current) return;
     const seq = nearSeq.current;
     navigator.geolocation.getCurrentPosition((pos) => {
       if (!mapRef.current) return;
       const ll = drawMyDot(pos.coords.latitude, pos.coords.longitude);
       // 조용히 부른 경우, 그 사이 장소 이동·테마 칩이 있었으면 화면은 건드리지 않음
-      if (!move || (silent && (focusRef.current || seq !== nearSeq.current))) return;
+      if (!move || (silent && !force && (focusRef.current || seq !== nearSeq.current))) return;
       mapRef.current.setLevel(level);
       mapRef.current.setCenter(ll);
     }, () => { if (!silent) alert('위치 권한을 허용해 주세요'); },
     // 처음 열 때는 최근 위치(10분 안)를 재사용해서 빠르게
-    silent ? { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 } : { enableHighAccuracy: true, timeout: 8000 });
+    // fresh: 지도 탭을 다시 눌렀을 때는 30초 안 위치만 재사용
+    silent ? { enableHighAccuracy: false, timeout: 6000, maximumAge: fresh ? 30000 : 600000 } : { enableHighAccuracy: true, timeout: 8000 });
   }
 
   function locate() { showMyLocation({ level: START_LEVEL, silent: false }); }

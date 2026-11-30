@@ -29,6 +29,7 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState(null);
   const [visitingId, setVisitingId] = useState(null); // 다녀온 기록 시트
   const [closeSignal, setCloseSignal] = useState(0);   // 올리면 지도 미니 카드까지 닫힘
+  const [resetSignal, setResetSignal] = useState(0);   // 지도 탭을 누르면 올림: 미니 카드 닫고 내 위치 새로
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
 
@@ -123,7 +124,7 @@ export default function Home() {
         <MapView places={mapPlaces} allPlaces={places} theme={mapTheme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
-          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)} closeSignal={closeSignal}
+          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)} closeSignal={closeSignal} resetSignal={resetSignal}
           header={<HomeHeader couple={couple} members={members} userId={session.user.id}
             onNoteSaved={(m) => { loadCouple(); toast(m); }} />} />
       )}
@@ -157,12 +158,17 @@ export default function Home() {
         onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
 
       <nav className="tabbar">
-        <button className={`tab ${tab === 'map' ? 'on' : ''}`} onClick={() => setTab('map')}>
+        <button className={`tab ${tab === 'map' ? 'on' : ''}`} onClick={() => {
+          // 지도 탭을 누르면 테마 '전체' + 내 위치 새로 받아서 그리로
+          setMapTheme('all');
+          setResetSignal((n) => n + 1);
+          setTab('map');
+        }}>
           <TabIcon name="map" />지도
         </button>
         <button className={`tab ${tab === 'list' ? 'on' : ''}`} onClick={() => {
-          // 목록 탭을 누르면 항상 내 주변부터 (테마·상태 필터는 그대로)
-          setFilters((f) => ({ ...f, sido: 'near', sigungu: 'all' }));
+          // 목록 탭을 누르면 항상 처음 상태로: 테마 전체 · 내 주변 · 상태 전체
+          setFilters(DEFAULT_FILTERS);
           setTab('list');
         }}>
           <TabIcon name="list" />목록
