@@ -1,7 +1,8 @@
 'use client';
 import { useEffect } from 'react';
 
-export default function Sheet({ title, onClose, children }) {
+// compact: 한두 줄짜리 입력 창용 (아래 여백·머리 줄을 줄여서 키보드 위에 작게)
+export default function Sheet({ title, onClose, children, compact = false }) {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -13,7 +14,7 @@ export default function Sheet({ title, onClose, children }) {
   return (
     <>
       <div className="backdrop" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true">
+      <div className={`sheet ${compact ? 'compact' : ''}`} role="dialog" aria-modal="true">
         <div className="handle" />
         <div className="sheet-head">
           <h2>{title}</h2>

@@ -67,22 +67,25 @@ function NoteSheet({ couple, userId, writer, onClose, onSaved }) {
   }
 
   return (
-    <Sheet title="오늘의 한마디 📝" onClose={onClose}>
-      <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus value={text} rows={2}
-        placeholder="예: 오늘 저녁 7시 홍대입구 2번 출구!"
-        onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-        onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))} />
-      <p className="hint" style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <span>{couple.note && [writer, ago(couple.note_at)].filter(Boolean).join(' · ')}</span>
+    <Sheet title="오늘의 한마디 📝" onClose={onClose} compact>
+      {/* 입력칸 오른쪽에 붙이기 버튼, 아래 한 줄에 쓴 사람·떼기·글자 수 → 키보드 위에 작게 */}
+      <div className="note-row">
+        <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus value={text} rows={2}
+          placeholder="예: 오늘 저녁 7시 홍대입구 2번 출구!"
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy && text.trim() !== (couple.note || '')) save(text); } }}
+          onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))} />
+        <button className="btn primary note-save" disabled={busy || text.trim() === (couple.note || '')} onClick={() => save(text)}>
+          {busy ? <span className="spinner" /> : '붙이기'}
+        </button>
+      </div>
+      <div className="hint note-meta">
+        <span>
+          {couple.note && [writer, ago(couple.note_at)].filter(Boolean).join(' · ')}
+          {couple.note && <button className="note-del" disabled={busy} onClick={() => save('')}>떼기</button>}
+        </span>
         <span style={{ color: text.length >= NOTE_MAX ? '#c2492b' : undefined }}>{text.length}/{NOTE_MAX}</span>
-      </p>
+      </div>
       {err && <div className="error">{err}</div>}
-      <button className="btn primary block" disabled={busy || text.trim() === (couple.note || '')} onClick={() => save(text)}>
-        {busy ? <span className="spinner" /> : '붙이기'}
-      </button>
-      {couple.note && (
-        <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => save('')}>떼기</button>
-      )}
     </Sheet>
   );
 }
