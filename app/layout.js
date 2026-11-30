@@ -1,4 +1,8 @@
 import './globals.css';
+import { Nanum_Pen_Script } from 'next/font/google';
+
+// 홈 타이틀 손글씨 (한글은 구글이 잘게 나눠 둔 조각 중 쓰는 글자 조각만 받음)
+const pen = Nanum_Pen_Script({ weight: '400', subsets: ['latin'], display: 'swap', variable: '--font-pen' });
 
 export const metadata = {
   title: '우리 갈 곳',
@@ -18,7 +22,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko">
+    <html lang="ko" className={pen.variable}>
       <body>{children}</body>
     </html>
   );

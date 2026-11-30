@@ -168,6 +168,12 @@ a { color: inherit; text-decoration: none; }
 .next-date b { color: #c2492b; }
 .next-date.unset { color: var(--sub); }
 .home-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 타이틀: 나눔펜 손글씨 + 아래쪽 반만 칠한 형광펜, 위에 작은 라벨 */
+.home-title {
+  font-family: var(--font-pen), 'Apple SD Gothic Neo', sans-serif; font-size: 38px; font-weight: 400; letter-spacing: 0; line-height: 1.05;
+  padding: 0 4px 0 2px; background: linear-gradient(transparent 56%, #ffd8c9 56%, #ffd8c9 90%, transparent 90%);
+}
+.home-label { font-size: 10px; font-weight: 800; letter-spacing: 2.5px; color: var(--point); margin: 0 0 2px 2px; }
 .home-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .home-chips { margin: 0 !important; padding: 8px 18px 10px !important; flex: none; }
 .home-chips .chip { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
