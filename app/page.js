@@ -181,7 +181,7 @@ export default function Home() {
       {visitingId && places.find((p) => p.id === visitingId) && (
         <VisitSheet key={visitingId} place={places.find((p) => p.id === visitingId)}
           onClose={() => setVisitingId(null)}
-          onSaved={(m) => { setVisitingId(null); loadPlaces(); toast(m); }} />
+          onSaved={(m) => { setVisitingId(null); setSelectedId(null); loadPlaces(); toast(m); }} />
       )}
       {editCouple && (
         <CoupleEditSheet couple={couple} onClose={() => setEditCouple(false)}
