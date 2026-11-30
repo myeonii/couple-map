@@ -24,7 +24,7 @@ function ShiftPill({ kind, small, label, long }) {
 const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(ymd)]})`;
 
 // 날짜를 누르면: 그날 근무 고치기 + "이때 이거 하자" 계획
-function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, dayBookings, isNextDate,
+function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, dayBookings, nextDate,
   onClose, onChanged, onOpenPlace, toast }) {
   const [title, setTitle] = useState('');
   const [placeId, setPlaceId] = useState('');
@@ -95,8 +95,45 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
 
   const hol = holidayName(day);
   const [mode, setMode] = useState('read'); // 먼저 읽기, '편집'을 눌러야 고치기
-  const together = plans.filter((p) => !p.for_user);
+  const together = plans.filter((p) => !p.for_user && !p.is_date);
   const personal = plans.filter((p) => p.for_user);
+  // 데이트 날: 캘린더에서 표시한 날(is_date) 또는 홈 헤더에서 정한 다음 데이트
+  const datePlan = plans.find((p) => p.is_date);
+  const isDateDay = !!datePlan || nextDate === day;
+
+  // 홈 '다음 데이트'를 캘린더 데이트 날과 맞추기
+  async function syncNextDate(turnedOn) {
+    const today = todayYmd();
+    let next = nextDate && nextDate >= today ? nextDate : null;
+    if (turnedOn) {
+      if (day >= today && (!next || day < next)) next = day;
+    } else if (next === day) {
+      const { data } = await supabase.from('plans').select('day').eq('is_date', true).gte('day', today)
+        .neq('day', day).order('day').limit(1);
+      next = data?.[0]?.day || null;
+    } else return;
+    if (next !== nextDate) await supabase.from('couples').update({ next_date: next }).eq('id', coupleId);
+  }
+
+  async function toggleDate() {
+    if (busy) return;
+    setBusy(true);
+    const on = !isDateDay;
+    const { error } = on
+      ? await supabase.from('plans').insert({ couple_id: coupleId, day, title: '데이트', is_date: true, created_by: userId })
+      : datePlan
+        ? await supabase.from('plans').delete().eq('id', datePlan.id)
+        : { error: null };
+    if (error) {
+      setBusy(false);
+      toast(/is_date/.test(error.message) ? "데이트 날 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더 데이트 날' 블록을 실행해 주세요" : error.message);
+      return;
+    }
+    await syncNextDate(on);
+    setBusy(false);
+    onChanged();
+    toast(on ? '데이트 날로 표시했어요 💕' : '데이트 날 표시를 뺐어요');
+  }
 
   // 같이 할 일 한 줄. 제목이 붙인 장소·위시 이름과 같으면 칩을 따로 달지 않고 제목에 아이콘만
   const planRow = (p, editable) => {
@@ -138,7 +175,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   const notes = (
     <>
       {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
-      {isNextDate && <div className="cal-both-note date">💕 다음 데이트 날이에요</div>}
+      {isDateDay && <div className="cal-both-note date">💕 데이트 날이에요</div>}
     </>
   );
 
@@ -179,7 +216,10 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
 
   return (
     <Sheet title={<span>{head} 편집</span>} onClose={onClose}>
-      {notes}
+      {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
+      <button className={`cal-date-toggle ${isDateDay ? 'on' : ''}`} aria-pressed={isDateDay} disabled={busy} onClick={toggleDate}>
+        💕 데이트 날 {isDateDay ? '✓' : ''}
+      </button>
 
       <div className="field">
         {/* 한 줄: 교대 근무하는 사람은 모닝·야간·비·휴가 고르기, 평일 근무하는 사람은 '휴가' 켜고 끄기만 */}
@@ -420,8 +460,8 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
           const wd = weekday(ymd), hol = holidayName(ymd);
           const ps = plansOf(ymd), bs = bookingsOf(ymd);
           const items = [
-            ...(nextDate === ymd ? [{ k: 'date', t: '💕 데이트' }] : []),
-            ...ps.filter((p) => !p.for_user).map((p) => ({ k: 'plan', t: p.title })),
+            ...(nextDate === ymd || ps.some((p) => p.is_date) ? [{ k: 'date', t: '💕 데이트' }] : []),
+            ...ps.filter((p) => !p.for_user && !p.is_date).map((p) => ({ k: 'plan', t: p.title })),
             ...ps.filter((p) => p.for_user).map((p) => {
               const m = members.find((x) => x.user_id === p.for_user);
               return { k: p.for_user === userId ? 'personal mine' : 'personal', t: `${m ? nickOf(m) : ''} ${p.title}`.trim() };
@@ -454,7 +494,7 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
           shiftWorkerIds={shiftWorkers.map((m) => m.user_id)}
           baseOf={Object.fromEntries(Object.entries(anchors).map(([u, a]) => [u, a ? cycleKind(a, openDay) : null]))}
           shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} dayBookings={bookingsOf(openDay)}
-          isNextDate={nextDate === openDay} onClose={() => setOpenDay(null)} onChanged={load}
+          nextDate={nextDate} onClose={() => setOpenDay(null)} onChanged={load}
           onOpenPlace={onOpenPlace} toast={toast} />
       )}
     </div>

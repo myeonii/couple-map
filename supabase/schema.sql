@@ -427,3 +427,9 @@ exception when others then null; end $$;
 --   plans.for_user: 비어 있으면 '같이 할 일', 사람이 정해져 있으면 그 사람 개인 일정 (둘 다 볼 수 있음)
 -- =========================================================
 alter table public.plans add column if not exists for_user uuid references auth.users(id) on delete cascade;
+
+-- =========================================================
+-- 캘린더 데이트 날 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   plans.is_date: 그날을 데이트 날로 표시 (달력에 분홍 💕). 홈 '다음 데이트'는 이 중 가장 가까운 날로 맞춤
+-- =========================================================
+alter table public.plans add column if not exists is_date boolean not null default false;

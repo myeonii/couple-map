@@ -502,3 +502,7 @@ a { color: inherit; text-decoration: none; }
 .cal-read-shifts { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; }
 .cal-read-shift { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .cal-read-empty { text-align: center; margin: 10px 0 16px; }
+
+/* 날짜 편집: 데이트 날 켜고 끄기 */
+.cal-date-toggle { width: 100%; height: 44px; border-radius: 14px; margin-bottom: 14px; background: var(--bg2); color: var(--sub); font-size: 15px; font-weight: 700; }
+.cal-date-toggle.on { background: #ffe3ec; color: #c2255c; outline: 2px solid #f783ac; }
