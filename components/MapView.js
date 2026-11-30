@@ -96,14 +96,29 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         center: new kakao.maps.LatLng(37.5665, 126.978), // 위치를 못 받으면 서울
         level: START_LEVEL,
       });
-      // 묶음을 누르면 기본 동작으로 그쪽으로 확대됨
       clusterRef.current = new kakao.maps.MarkerClusterer({
         map: mapRef.current,
         averageCenter: true,
         minLevel: CLUSTER_MIN_LEVEL,
+        disableClickZoom: true, // 기본 동작은 한 단계만 확대해서 묶음이 안 풀림 → 아래에서 직접
         gridSize: 70,
         calculator: [10, 30],
         styles: [clusterStyle(40, 14), clusterStyle(48, 15), clusterStyle(56, 16)],
+      });
+      // 묶음을 누르면 묶인 핀들이 다 보이게 맞추되, 묶음이 풀리는 축척까지는 꼭 확대
+      kakao.maps.event.addListener(clusterRef.current, 'clusterclick', (c) => {
+        const map = mapRef.current;
+        const ms = c.getMarkers();
+        if (!ms.length) return;
+        const b = new kakao.maps.LatLngBounds();
+        let lat = 0, lng = 0;
+        ms.forEach((m) => { const p = m.getPosition(); b.extend(p); lat += p.getLat(); lng += p.getLng(); });
+        map.setBounds(b, 60, 40, 40, 40);
+        if (map.getLevel() >= CLUSTER_MIN_LEVEL) {
+          // 핀들이 넓게 퍼져 있어도 묶음은 풀리게: 핀들 가운데로 축척 5
+          map.setLevel(CLUSTER_MIN_LEVEL - 1);
+          map.setCenter(new kakao.maps.LatLng(lat / ms.length, lng / ms.length));
+        }
       });
       draw(false);
       setReady(true);
