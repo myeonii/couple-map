@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import {
   isAllowedHost, extractUrl, sourceOf, extractPlaceId, parseShareText,
-  cleanOgTitle, readMeta, addressScore,
+  cleanOgTitle, readMeta, addressScore, parseKakaoPlacePage,
 } from '@/lib/share';
 import { guessTheme, splitRegion } from '@/lib/places';
 
@@ -48,9 +48,12 @@ async function resolveUrl(url, maxHops = 6) {
   return { finalUrl: current, html: '' };
 }
 
-async function fetchHtml(url) {
+// 카카오 장소 페이지는 전체 브라우저 UA로 부르면 403이라 짧은 UA를 씀
+const KAKAO_PAGE_UA = 'Mozilla/5.0';
+
+async function fetchHtml(url, ua = UA) {
   try {
-    const res = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(6000) });
+    const res = await fetch(url, { headers: { 'user-agent': ua }, signal: AbortSignal.timeout(6000) });
     return res.ok ? (await res.text()).slice(0, 300_000) : '';
   } catch {
     return '';
@@ -128,7 +131,7 @@ export async function POST(req) {
       name = cleanOgTitle(readMeta(h, 'og:title'));
     }
     if (!name && placeId && source === 'kakao') {
-      const h = await fetchHtml(`https://place.map.kakao.com/${placeId}`);
+      const h = await fetchHtml(`https://place.map.kakao.com/${placeId}`, KAKAO_PAGE_UA);
       name = cleanOgTitle(readMeta(h, 'og:title'));
     }
     if (!name) {
@@ -139,6 +142,15 @@ export async function POST(req) {
     }
 
     let candidates = await kakaoKeyword(name);
+    // 카카오 검색 API에는 지도 앱에 있는 가게가 다 들어 있지 않음(새로 생겼거나 이름이 바뀐 곳 등)
+    // 카카오 링크인데 검색 결과에 그 가게가 없으면, 공개 장소 페이지에서 이름·주소·좌표를 읽어 맨 앞에 넣음
+    if (source === 'kakao' && /^\d+$/.test(placeId || '') && !candidates.some((c) => c.kakaoId === placeId)) {
+      const page = parseKakaoPlacePage(await fetchHtml(`https://place.map.kakao.com/${placeId}`, KAKAO_PAGE_UA), placeId);
+      if (page) {
+        const { sido, sigungu } = splitRegion(page.address);
+        candidates.unshift({ ...page, category: '', theme: guessTheme(page.name), sido, sigungu });
+      }
+    }
     // 카카오 링크면 같은 ID를, 아니면 주소가 비슷한 곳을 맨 위로
     candidates.sort((a, b) => {
       if (source === 'kakao' && placeId) {

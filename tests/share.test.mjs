@@ -66,3 +66,19 @@ test('카카오 kko.to → applink.map.kakao.com (2026년 바뀐 주소)', () =>
   assert.equal(h.name, '상수김치삼겹살 강서직영점');
   assert.equal(h.url, 'https://kko.to/hb0ZbxBxqH');
 });
+
+test('카카오 장소 페이지 메타에서 이름·주소·좌표 (검색 API에 없는 가게용)', async () => {
+  const { parseKakaoPlacePage } = await import('../lib/share.js');
+  const html = `<meta property="og:title" content="향토무쇠솥뚜껑구이">
+<meta property="og:description" content="서울 구로구 공원로6나길 18">
+<meta name="twitter:image" content="http://staticmap.kakao.com/staticmap/og?type=place&amp;srs=wgs84&amp;size=400x200&amp;service=placeweb&amp;m=126.89098065565399%2C37.503776053902264">`;
+  const p = parseKakaoPlacePage(html, '543892747');
+  assert.equal(p.name, '향토무쇠솥뚜껑구이');
+  assert.equal(p.address, '서울 구로구 공원로6나길 18');
+  assert.equal(p.lat, 37.503776053902264);
+  assert.equal(p.lng, 126.89098065565399);
+  assert.equal(p.kakaoId, '543892747');
+  assert.equal(parseKakaoPlacePage('<meta property="og:title" content="카카오맵">', '1'), null);
+  assert.equal(guessTheme('', '') , 'etc');
+  assert.equal(guessTheme('향토무쇠솥뚜껑구이'), 'food');
+});
