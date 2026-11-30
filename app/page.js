@@ -176,11 +176,11 @@ export default function Home() {
           }} />
       )}
       {selected && (
-        <DetailSheet key={selected.id} place={selected} members={members}
+        <DetailSheet key={`detail-${selected.id}`} place={selected} members={members}
           onClose={() => setSelectedId(null)} onChanged={(m) => { loadPlaces(); toast(m); }}  onVisit={(p) => setVisitingId(p.id)} />
       )}
       {visitingId && places.find((p) => p.id === visitingId) && (
-        <VisitSheet key={visitingId} place={places.find((p) => p.id === visitingId)}
+        <VisitSheet key={`visit-${visitingId}`} place={places.find((p) => p.id === visitingId)}
           onClose={() => setVisitingId(null)}
           onSaved={(m, patch) => {
             // 화면에 바로 반영 (서버 다시 읽기 전에), 그리고 열린 창 전부 닫기
