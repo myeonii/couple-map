@@ -15,7 +15,9 @@ function fmtDate(iso) {
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
 }
 
-function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings, onBooking }) {
+// 위시를 누르면 먼저 읽기 모드, '수정'을 눌러야 편집 모드
+function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings, onBooking, onOpenPlace, writer }) {
+  const [mode, setMode] = useState('read');
   const [text, setText] = useState(wish.content);
   const [placeIds, setPlaceIds] = useState(wish.place_ids || []);
   const [insta, setInsta] = useState(wish.insta_urls || []);
@@ -59,6 +61,34 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     const { error } = await supabase.from('wishes').delete().eq('id', wish.id);
     setBusy(false);
     if (error) setErr(error.message); else onChanged('지웠어요');
+  }
+
+  if (mode === 'read') {
+    const linked = placeIds.map((id) => places.find((p) => p.id === id)).filter(Boolean);
+    return (
+      <Sheet title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}>
+        <div className="wish-read">{wish.content}</div>
+        <div className="hint" style={{ margin: '6px 2px 14px' }}>{[writer, fmtDate(wish.created_at)].filter(Boolean).join(' · ')}</div>
+        {linked.length > 0 && (
+          <div className="field">
+            <label>장소</label>
+            <div className="wish-tags" style={{ marginTop: 0 }}>
+              {linked.map((p) => <button key={p.id} className="place-chip" onClick={() => onOpenPlace(p)}>📍 {p.name}</button>)}
+            </div>
+          </div>
+        )}
+        {bookings.length > 0 && (
+          <div className="field">
+            <label>티켓</label>
+            <div className="wish-tags" style={{ marginTop: 0 }}>
+              {bookings.map((b) => <BookingChip key={b.id} b={b} onClick={() => onBooking(b)} />)}
+            </div>
+          </div>
+        )}
+        {insta.length > 0 && <InstaLinks urls={insta} readOnly />}
+        <button className="btn dark block" style={{ marginTop: 8 }} onClick={() => setMode('edit')}>✏️ 수정</button>
+      </Sheet>
+    );
   }
 
   return (
@@ -213,7 +243,8 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       </div>
 
       {editing && (
-        <EditSheet key={editing.id} wish={editing} places={places} toast={toast}
+        <EditSheet key={editing.id} wish={editing} places={places} toast={toast} onOpenPlace={onOpenPlace}
+          writer={nick(editing.created_by)}
           coupleId={coupleId} userId={userId} onPlaceAdded={onPlaceAdded}
           bookings={bookingsOf(editing.id)} onBooking={setBookingSheet}
           onChanged={(m) => { setEditingId(null); load(); if (m) toast(m); }} />

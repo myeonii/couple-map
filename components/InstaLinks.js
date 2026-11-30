@@ -24,7 +24,8 @@ function Embed({ url }) {
 }
 
 // urls: 저장된 링크 배열, onSave(newUrls) → Promise
-export default function InstaLinks({ urls = [], onSave, busy }) {
+// readOnly: 위시 읽기 모드처럼 미리보기만 (추가·삭제 없음)
+export default function InstaLinks({ urls = [], onSave, busy, readOnly = false }) {
   const [input, setInput] = useState('');
   const [err, setErr] = useState('');
 
@@ -73,19 +74,23 @@ export default function InstaLinks({ urls = [], onSave, busy }) {
       {urls.map((u) => (
         <div key={u} className="insta-wrap">
           <Embed url={u} />
-          <button className="insta-del" aria-label="링크 삭제" disabled={busy}
-            onClick={() => confirm('이 링크를 뗄까요?') && onSave(urls.filter((x) => x !== u))}>✕</button>
+          {!readOnly && <button className="insta-del" aria-label="링크 삭제" disabled={busy}
+            onClick={() => confirm('이 링크를 뗄까요?') && onSave(urls.filter((x) => x !== u))}>✕</button>}
         </div>
       ))}
-      <div className="row">
-        <input className="input" style={{ flex: 1 }} placeholder="인스타 공유 링크 붙여넣기" value={input}
-          onChange={(e) => { setInput(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && add()} />
-        <button className="btn sm dark" style={{ height: 'auto' }} disabled={busy || resolving || !input.trim()} onClick={add}>
-          {resolving ? <span className="spinner" /> : '추가'}
-        </button>
-      </div>
-      {err && <div className="error">{err}</div>}
-      <p className="hint">공개 계정 게시물만 미리보기가 떠요</p>
+      {!readOnly && (
+        <>
+          <div className="row">
+            <input className="input" style={{ flex: 1 }} placeholder="인스타 공유 링크 붙여넣기" value={input}
+              onChange={(e) => { setInput(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && add()} />
+            <button className="btn sm dark" style={{ height: 'auto' }} disabled={busy || resolving || !input.trim()} onClick={add}>
+              {resolving ? <span className="spinner" /> : '추가'}
+            </button>
+          </div>
+          {err && <div className="error">{err}</div>}
+          <p className="hint">공개 계정 게시물만 미리보기가 떠요</p>
+        </>
+      )}
     </div>
   );
 }
