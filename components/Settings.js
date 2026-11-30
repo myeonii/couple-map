@@ -72,14 +72,6 @@ export default function Settings({ couple, members, me, toast, onEditCouple, onL
         )}
 
         <div className="box">
-          <div style={{ fontWeight: 600, marginBottom: 6 }}>📱 홈 화면에 추가하기</div>
-          <div className="hint" style={{ margin: 0 }}>
-            아이폰: Safari 공유 버튼 → &apos;홈 화면에 추가&apos;<br />
-            안드로이드: 크롬 메뉴 → &apos;앱 설치&apos;. 설치하면 네이버/카카오 지도 앱의 공유 메뉴에 바로 떠요.
-          </div>
-        </div>
-
-        <div className="box">
           <button style={{ fontWeight: 600, width: '100%', textAlign: 'left' }} onClick={() => setPwOpen(!pwOpen)}>
             🔑 비밀번호 설정 · 변경 <span className="hint" style={{ float: 'right', margin: 0 }}>{pwOpen ? '접기' : '열기'}</span>
           </button>
