@@ -145,6 +145,7 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
       <div className="home-head-text">
         <div className="home-title-row">
           <h1 className="home-title">{couple.name || '우리'}</h1>
+          <img className="home-bear" src="/bear.png" alt="" width={56} height={45} />
         </div>
         {/* 타이틀 밑 한 줄: ○일 · 다음 데이트 */}
         <div className="home-sub">
