@@ -416,10 +416,9 @@ a { color: inherit; text-decoration: none; }
 .cal-head h1 { margin-bottom: 6px; }
 .cal-gear { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 17px; }
 .cal-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.cal-nav > button:not(.cal-today):not(.cal-fill) { width: 32px; height: 32px; border-radius: 50%; font-size: 22px; line-height: 1; color: var(--sub); }
+.cal-nav > button:not(.cal-today) { width: 32px; height: 32px; border-radius: 50%; font-size: 22px; line-height: 1; color: var(--sub); }
 .cal-nav b { font-size: 19px; letter-spacing: -0.3px; }
 .cal-today { height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--text); font-size: 12px; font-weight: 600; margin-left: 4px; }
-.cal-fill { margin-left: auto; height: 32px; padding: 0 10px; border-radius: 16px; background: var(--point-soft); color: #c2492b; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); font-size: 12px; text-align: center; color: var(--sub); }
 .cal-week .sun, .cal-date .sun { color: #e5484d; }
 .cal-week .sat, .cal-date .sat { color: #2f6fed; }

@@ -113,8 +113,8 @@ function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, day
   );
 }
 
-// 근무를 패턴으로 몇 달치 한 번에 채우기
-function FillSheet({ coupleId, userId, members, onClose, onDone, toast, from }) {
+// 근무를 패턴으로 몇 달치 한 번에 채우기 (설정 화면에서 열림)
+export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, from }) {
   const [who, setWho] = useState(members.find((m) => m.user_id !== userId)?.user_id || userId);
   const [pattern, setPattern] = useState(who === userId ? 'weekday' : 'cycle');
   const [anchor, setAnchor] = useState(todayYmd());
@@ -191,7 +191,6 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
   const [plans, setPlans] = useState([]);
   const [ok, setOk] = useState(true);
   const [openDay, setOpenDay] = useState(null);
-  const [filling, setFilling] = useState(false);
 
   const load = useCallback(async () => {
     const [s, p] = await Promise.all([
@@ -238,7 +237,6 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
           <b>{ym.year}.{String(ym.month).padStart(2, '0')}</b>
           <button onClick={() => go(1)} aria-label="다음 달">›</button>
           <button className="cal-today" onClick={() => setYm({ year: +today.slice(0, 4), month: +today.slice(5, 7) })}>오늘</button>
-          <button className="cal-fill" onClick={() => setFilling(true)}>🗓️ 근무 채우기</button>
         </div>
         <div className="cal-week">
           {WEEK.map((w, i) => <span key={w} className={i === 0 ? 'sun' : i === 6 ? 'sat' : ''}>{w}</span>)}
@@ -271,18 +269,13 @@ export default function CalendarView({ coupleId, userId, members, places, bookin
           );
         })}
       </div>
-      <p className="hint cal-legend"><span className="cal-heart">♥</span> 둘 다 쉬는 날 · 날짜를 누르면 근무를 고치고 할 일을 적어요</p>
+      <p className="hint cal-legend"><span className="cal-heart">♥</span> 둘 다 쉬는 날 · 날짜를 누르면 근무를 고치고 할 일을 적어요 · 몇 달치 근무는 ⚙️ 설정 → 근무 채우기</p>
 
       {openDay && (
         <DaySheet key={`day-${openDay}`} day={openDay} coupleId={coupleId} userId={userId} members={members}
           shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} dayBookings={bookingsOf(openDay)}
           isNextDate={nextDate === openDay} onClose={() => setOpenDay(null)} onChanged={load}
           onOpenPlace={onOpenPlace} toast={toast} />
-      )}
-      {filling && (
-        <FillSheet coupleId={coupleId} userId={userId} members={members} toast={toast}
-          from={`${ym.year}-${String(ym.month).padStart(2, '0')}-01`}
-          onClose={() => setFilling(false)} onDone={(m) => { setFilling(false); load(); toast(m); }} />
       )}
     </div>
   );

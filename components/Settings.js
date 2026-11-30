@@ -1,10 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { todayYmd } from '@/lib/dday';
+import { FillSheet } from './CalendarView';
 
 export default function Settings({ couple, members, me, toast, onEditCouple, onLeft }) {
   const partner = members.find((m) => m.user_id !== me.id);
   const [pwOpen, setPwOpen] = useState(false);
+  const [filling, setFilling] = useState(false);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,6 +61,17 @@ export default function Settings({ couple, members, me, toast, onEditCouple, onL
           </div>
           <button className="btn sm" style={{ marginTop: 10 }} onClick={onEditCouple}>✎ 타이틀 · 시작한 날 수정</button>
         </div>
+
+        <div className="box">
+          <div style={{ fontWeight: 600 }}>🗓️ 근무 채우기</div>
+          <div className="hint">캘린더에 근무를 몇 달치 한 번에 넣어요 (3일 교대 · 평일 근무). 바뀐 날은 캘린더에서 날짜를 눌러 고쳐요</div>
+          <button className="btn sm" style={{ marginTop: 10 }} onClick={() => setFilling(true)}>근무 채우기</button>
+        </div>
+        {filling && (
+          <FillSheet coupleId={couple.id} userId={me.id} members={members} toast={toast}
+            from={`${todayYmd().slice(0, 7)}-01`}
+            onClose={() => setFilling(false)} onDone={(m) => { setFilling(false); toast(m); }} />
+        )}
 
         {!partner && (
           <div className="box">
