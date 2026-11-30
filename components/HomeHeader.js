@@ -83,7 +83,7 @@ function NoteSheet({ couple, userId, writer, onClose, onSaved }) {
           {couple.note && [writer, ago(couple.note_at)].filter(Boolean).join(' · ')}
           {couple.note && <button className="note-del" disabled={busy} onClick={() => save('')}>떼기</button>}
         </span>
-        <span style={{ color: text.length >= NOTE_MAX ? '#e5484d' : undefined }}>{text.length}/{NOTE_MAX}</span>
+        <span style={{ color: text.length >= NOTE_MAX ? '#c2492b' : undefined }}>{text.length}/{NOTE_MAX}</span>
       </div>
       {err && <div className="error">{err}</div>}
     </Sheet>
