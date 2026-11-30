@@ -206,21 +206,6 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
   );
 }
 
-// 긴 메모는 1줄까지만 보이고 '더보기'로 펼치기 (카드가 커지지 않게)
-function Memo({ text }) {
-  const [open, setOpen] = useState(false);
-  const long = text.length > 28 || text.split(/\r?\n/).length > 1;
-  return (
-    <div className="memo-wrap">
-      <div className={`memo ${long && !open ? 'clamp' : ''}`}>{text}</div>
-      {long && (
-        <button className="memo-more" onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
-          {open ? '접기 ▲' : '더보기 ▼'}
-        </button>
-      )}
-    </div>
-  );
-}
 
 function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
   const k = KINDS[b.kind] || KINDS.etc;
@@ -229,11 +214,11 @@ function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
   const wish = b.wish_id && wishes.find((w) => w.id === b.wish_id);
   const url = b.url && safeUrl(b.url);
 
-  // 번호는 바로 보이지 않게: 한 번 눌러 보이고, 보일 때 누르면 복사
-  const [showCode, setShowCode] = useState(false);
+  // 카드엔 연결된 위시만. 번호·링크·장소·메모는 '더보기'로 펼쳐야 보임
+  const [open, setOpen] = useState(false);
+  const hasMore = !!(b.code || url || linked.length > 0 || b.memo);
   async function copy(e) {
     e.stopPropagation();
-    if (!showCode) { setShowCode(true); return; }
     try { await navigator.clipboard.writeText(b.code); toast('번호를 복사했어요'); } catch { toast(b.code); }
   }
 
@@ -243,23 +228,32 @@ function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
       <div className="body">
         <div className="title">{b.title}</div>
         <div className="meta">{formatRange(b)}</div>
-        {(b.code || url || linked.length > 0 || wish) && (
+        {(wish || hasMore) && (
           <div className="wish-tags">
             {wish && <span className="place-chip wish-link">✍️ {wishTitle(wish)}</span>}
-            {b.code && (
-              <button className={`place-chip ${showCode ? 'mono' : ''}`} onClick={copy}>
-                {showCode ? `#${b.code} 복사` : '🔢 번호 보기'}
+            {hasMore && (
+              <button className="booking-more" onClick={(e) => { e.stopPropagation(); setOpen(!open); }} aria-expanded={open}>
+                {open ? '접기 ▴' : '더보기 ▾'}
               </button>
             )}
-            {url && <a className="place-chip" href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>🔗 열기</a>}
-            {linked.map((p) => (
-              <button key={p.id} className="place-chip" onClick={(e) => { e.stopPropagation(); onOpenPlace(p); }}>
-                <ThemeIcon theme={p.theme} size={14} /> {p.name}
-              </button>
-            ))}
           </div>
         )}
-        {b.memo && <Memo text={b.memo} />}
+        {open && (
+          <div className="booking-extra">
+            {(b.code || url || linked.length > 0) && (
+              <div className="wish-tags">
+                {b.code && <button className="place-chip mono" onClick={copy}>#{b.code} 복사</button>}
+                {url && <a className="place-chip" href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>🔗 열기</a>}
+                {linked.map((p) => (
+                  <button key={p.id} className="place-chip" onClick={(e) => { e.stopPropagation(); onOpenPlace(p); }}>
+                    <ThemeIcon theme={p.theme} size={14} /> {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {b.memo && <div className="memo">{b.memo}</div>}
+          </div>
+        )}
       </div>
       <span className={`dbadge ${st?.phase || ''} ${st?.urgent ? 'soon' : ''}`}>{badgeText(st)}</span>
     </div>
