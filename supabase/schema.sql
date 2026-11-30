@@ -319,3 +319,11 @@ alter table public.bookings add constraint bookings_kind_check
 alter table public.places add column if not exists visited_on date;
 alter table public.places add column if not exists rating smallint check (rating between 1 and 5);
 alter table public.places add column if not exists review text check (char_length(review) <= 100);
+
+-- =========================================================
+-- 별점 0.5점 단위 (0.5 ~ 5.0) · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+-- =========================================================
+alter table public.places drop constraint if exists places_rating_check;
+alter table public.places alter column rating type numeric(2,1) using rating::numeric;
+alter table public.places add constraint places_rating_check
+  check (rating between 0.5 and 5 and rating * 2 = floor(rating * 2));

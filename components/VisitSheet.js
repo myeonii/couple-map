@@ -4,12 +4,36 @@ import { supabase } from '@/lib/supabase';
 import { todayYmd, formatYmd } from '@/lib/dday';
 import Sheet from './Sheet';
 
+// 별 하나가 얼마나 찼는지 (0, 0.5, 1)
+const fillOf = (value, i) => Math.max(0, Math.min(1, value - i));
+
+// 0.5점 단위 별 표시: ★★★★☆ (반 별 포함)
 export function Stars({ value, size = 13 }) {
-  if (!value) return null;
+  const v = Number(value) || 0;
+  if (!v) return null;
   return (
-    <span className="stars" style={{ fontSize: size }} aria-label={`별점 ${value}점`}>
-      {'★'.repeat(value)}<span className="off">{'★'.repeat(5 - value)}</span>
+    <span className="stars" style={{ fontSize: size }} aria-label={`별점 ${v}점`}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <span key={i} className="star">★<span className="fill" style={{ width: `${fillOf(v, i) * 100}%` }}>★</span></span>
+      ))}
     </span>
+  );
+}
+
+// 별 왼쪽 반을 누르면 0.5, 오른쪽 반을 누르면 1점. 같은 점수를 다시 누르면 지우기
+function StarPicker({ value, onChange }) {
+  const pick = (n) => onChange(value === n ? 0 : n);
+  return (
+    <div className="star-pick">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <span key={i} className="star big">
+          ★<span className="fill" style={{ width: `${fillOf(value, i) * 100}%` }}>★</span>
+          <button className="half left" aria-label={`${i + 0.5}점`} onClick={() => pick(i + 0.5)} />
+          <button className="half right" aria-label={`${i + 1}점`} onClick={() => pick(i + 1)} />
+        </span>
+      ))}
+      <span className="hint" style={{ margin: '0 0 0 8px' }}>{value ? `${value}점` : '선택 안 함'}</span>
+    </div>
   );
 }
 
@@ -29,7 +53,7 @@ export function VisitLine({ place, size }) {
 export default function VisitSheet({ place, onClose, onSaved }) {
   const already = place.status === 'visited';
   const [date, setDate] = useState(place.visited_on || todayYmd());
-  const [rating, setRating] = useState(place.rating || 0);
+  const [rating, setRating] = useState(Number(place.rating) || 0);
   const [review, setReview] = useState(place.review || '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -40,8 +64,8 @@ export default function VisitSheet({ place, onClose, onSaved }) {
     const { error } = await supabase.from('places').update(patch).eq('id', place.id);
     setBusy(false);
     if (error) {
-      setErr(/visited_on|rating|review/.test(error.message)
-        ? 'DB 설정이 아직 안 됐어요. schema.sql 맨 아래 \'다녀온 기록\' 블록을 실행해 주세요' : error.message);
+      setErr(/visited_on|rating|review|smallint|integer/.test(error.message)
+        ? 'DB 설정이 아직 안 됐어요. schema.sql 맨 아래 \'다녀온 기록\'·\'별점 0.5점\' 블록을 실행해 주세요' : error.message);
       return;
     }
     onSaved(already ? '기록을 고쳤어요' : `'${place.name}' 다녀옴 🎉`, patch);
@@ -52,13 +76,7 @@ export default function VisitSheet({ place, onClose, onSaved }) {
       <div className="detail-title" style={{ fontSize: 18 }}>{place.name}</div>
       <div className="field" style={{ marginTop: 12 }}>
         <label>별점</label>
-        <div className="star-pick">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} className={n <= rating ? 'on' : ''} aria-label={`${n}점`}
-              onClick={() => setRating(rating === n ? 0 : n)}>★</button>
-          ))}
-          <span className="hint" style={{ margin: '0 0 0 6px' }}>{rating ? `${rating}점` : '선택 안 함'}</span>
-        </div>
+        <StarPicker value={rating} onChange={setRating} />
       </div>
       <div className="field">
         <label>한줄평 <span style={{ fontWeight: 400 }}>· {review.length}/100</span></label>
