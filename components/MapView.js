@@ -37,6 +37,10 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   const nearSeq = useRef(0);    // '내 근처 맞춤' 요청 번호 (늦게 온 위치 응답 무시용)
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
+  // 핀 그릴 때는 늘 최신 장소 목록을 씀. 지도 SDK가 장소 데이터보다 늦게 뜨면
+  // 처음 화면 때의 빈 목록으로 그려서 핀이 하나도 안 찍히던 문제 방지
+  const placesRef = useRef(places);
+  placesRef.current = places;
   const focusRef = useRef(focusId); // 저장 직후 이동할 곳이 있으면 내 위치로 덮어쓰지 않기
   focusRef.current = focusId;
   const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드
@@ -129,7 +133,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     pinNodes.current = new Map();
     const bounds = new kakao.maps.LatLngBounds();
     let n = 0;
-    places.forEach((p) => {
+    placesRef.current.forEach((p) => {
       if (p.lat == null || p.lng == null) return;
       const t = THEMES[p.theme] || THEMES.etc;
       const node = document.createElement('div');
@@ -194,7 +198,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     const fit = (me) => {
       if (seq !== nearSeq.current || !mapRef.current) return; // 그 사이 다른 칩·이동이 있었으면 무시
       if (!me) { draw(true); return; }
-      const near = nearbyPlaces(me, places);
+      const near = nearbyPlaces(me, placesRef.current);
       const bounds = new kakao.maps.LatLngBounds();
       bounds.extend(new kakao.maps.LatLng(me.lat, me.lng));
       near.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
