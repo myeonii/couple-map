@@ -227,7 +227,12 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
     <header className="home-head">
       <div className="home-head-text">
         <div className="home-title-row">
-          <h1 className="home-title">{couple.name || '우리'}</h1>
+          {/* 두 색: 첫 단어는 주황, 나머지는 검정 (띄어쓰기가 없으면 전부 검정) */}
+          <h1 className="home-title">{(() => {
+            const name = couple.name || '우리';
+            const i = name.indexOf(' ');
+            return i > 0 ? <><span className="home-title-accent">{name.slice(0, i)}</span>{name.slice(i)}</> : name;
+          })()}</h1>
           <img className="home-bear" src="/bear-white.png" alt="" width={52} height={45} />
         </div>
         {/* 타이틀 밑 한 줄: ○일 · 다음 데이트 */}

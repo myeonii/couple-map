@@ -1,4 +1,8 @@
 import './globals.css';
+import { Black_Han_Sans } from 'next/font/google';
+
+// 홈 타이틀 굵은 고딕 (한글은 구글이 잘게 나눠 둔 조각 중 쓰는 글자 조각만 받음)
+const titleFont = Black_Han_Sans({ weight: '400', subsets: ['latin'], display: 'swap', variable: '--font-title' });
 
 
 export const metadata = {
@@ -19,7 +23,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ko">
+    <html lang="ko" className={titleFont.variable}>
       <body>{children}</body>
     </html>
   );

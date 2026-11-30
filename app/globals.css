@@ -168,8 +168,9 @@ a { color: inherit; text-decoration: none; }
 .next-date b { color: #c2492b; }
 .next-date.unset { color: var(--sub); }
 .home-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 타이틀: 원래 고딕 그대로, 글자 아래쪽 반만 연한 주황 형광펜 */
-.home-title { padding: 0 4px 0 2px; background: linear-gradient(transparent 58%, #ffd8c9 58%, #ffd8c9 92%, transparent 92%); }
+/* 타이틀: 검은고딕(Black Han Sans), 첫 단어만 주황 */
+.home-title { font-family: var(--font-title), 'Apple SD Gothic Neo', sans-serif; font-size: 27px; font-weight: 400; letter-spacing: -0.2px; line-height: 1.15; }
+.home-title-accent { color: var(--point); }
 .home-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .home-chips { margin: 0 !important; padding: 8px 18px 10px !important; flex: none; }
 .home-chips .chip { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
