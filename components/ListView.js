@@ -46,6 +46,8 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   const near = filters.sido === 'near';
   const [me, setMe] = useState(null);         // { lat, lng }
   const [locErr, setLocErr] = useState('');
+  const [folded, setFolded] = useState(() => new Set()); // 접어 둔 지역 이름들
+  const toggleFold = (k) => setFolded((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
   // '내 주변'을 고르면 현재 위치 받기
   useEffect(() => {
@@ -132,12 +134,23 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           </section>
         )}
 
-        {!near && entries.map(([k, items]) => (
-          <section key={k}>
-            <div className="group-title"><span>📍 {k}</span><span>{items.length}</span></div>
-            {items.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
-          </section>
-        ))}
+        {!near && entries.length > 1 && (
+          <div className="fold-all">
+            <button onClick={() => setFolded(new Set(entries.map(([k]) => k)))}>모두 접기</button>
+            <button onClick={() => setFolded(new Set())}>모두 펼치기</button>
+          </div>
+        )}
+        {!near && entries.map(([k, items]) => {
+          const closed = folded.has(k);
+          return (
+            <section key={k}>
+              <button className={`group-title fold ${closed ? 'closed' : ''}`} aria-expanded={!closed} onClick={() => toggleFold(k)}>
+                <span><span className="chev">▾</span> 📍 {k}</span><span>{items.length}</span>
+              </button>
+              {!closed && items.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
+            </section>
+          );
+        })}
       </div>
     </div>
   );

@@ -353,3 +353,10 @@ a { color: inherit; text-decoration: none; }
 .status-seg button { height: 30px; font-size: 13px; }
 .list-filter-row { margin-bottom: 8px; }
 .card .meta .dist { color: #c2492b; margin-right: 6px; }
+/* 지역 묶음 접기 */
+.group-title.fold { width: 100%; margin-left: 0; margin-right: 0; text-align: left; padding: 4px 2px; border-radius: 8px; }
+.group-title.fold:active { background: var(--bg2); }
+.group-title .chev { display: inline-block; transition: transform .15s; margin-right: 2px; }
+.group-title.closed .chev { transform: rotate(-90deg); }
+.fold-all { display: flex; justify-content: flex-end; gap: 12px; margin: 8px 2px -6px; }
+.fold-all button { font-size: 12px; color: var(--sub); padding: 2px 0; }
