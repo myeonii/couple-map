@@ -36,16 +36,15 @@ export default function VisitSheet({ place, onClose, onSaved }) {
 
   async function save() {
     setBusy(true); setErr('');
-    const { error } = await supabase.from('places').update({
-      status: 'visited', visited_on: date || null, rating: rating || null, review: review.trim() || null,
-    }).eq('id', place.id);
+    const patch = { status: 'visited', visited_on: date || null, rating: rating || null, review: review.trim() || null };
+    const { error } = await supabase.from('places').update(patch).eq('id', place.id);
     setBusy(false);
     if (error) {
       setErr(/visited_on|rating|review/.test(error.message)
         ? 'DB 설정이 아직 안 됐어요. schema.sql 맨 아래 \'다녀온 기록\' 블록을 실행해 주세요' : error.message);
       return;
     }
-    onSaved(already ? '기록을 고쳤어요' : `'${place.name}' 다녀옴 🎉`);
+    onSaved(already ? '기록을 고쳤어요' : `'${place.name}' 다녀옴 🎉`, patch);
   }
 
   return (

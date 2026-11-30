@@ -27,7 +27,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit }) {
+export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -38,15 +38,20 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   focusRef.current = focusId;
   const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드
   const [peekBusy, setPeekBusy] = useState(false);
-  const pinNodes = useRef(new Map());          // 장소 id → 핀 DOM (선택 표시용)
+  const pinNodes = useRef(new Map());          // 장소 id → { node, ov } (선택 표시·맨 위로)
   const peek = peekId ? allPlaces.find((p) => p.id === peekId) : null;
   const peekIdRef = useRef(null);
   useEffect(() => {
     const prev = peekIdRef.current;
-    if (prev) pinNodes.current.get(prev)?.classList.remove('on');
-    if (peekId) pinNodes.current.get(peekId)?.classList.add('on');
+    const a = prev && pinNodes.current.get(prev);
+    if (a) { a.node.classList.remove('on'); a.ov.setZIndex(0); }
+    const b = peekId && pinNodes.current.get(peekId);
+    if (b) { b.node.classList.add('on'); b.ov.setZIndex(100); } // 고른 핀을 다른 핀들 위로
     peekIdRef.current = peekId;
   }, [peekId]);
+
+  // 바깥(다녀온 기록 저장 등)에서 '다 닫기' 신호가 오면 미니 카드도 닫기
+  useEffect(() => { if (closeSignal) setPeekId(null); }, [closeSignal]);
 
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
   // 칩을 누르면 그 테마만, 이미 고른 칩을 다시 누르면 전체로
@@ -114,10 +119,12 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         `<div class="label">${esc(p.name)}</div>` +
         `<div class="bubble" style="background:${t.color}"><span>${t.emoji}</span></div>`;
       node.addEventListener('click', (e) => { e.stopPropagation(); centerOn(p); setPeekId(p.id); });
-      if (p.id === peekIdRef.current) node.classList.add('on');
-      pinNodes.current.set(p.id, node);
+
       const pos = new kakao.maps.LatLng(p.lat, p.lng);
-      const ov = new kakao.maps.CustomOverlay({ position: pos, content: node, xAnchor: 0.5, yAnchor: 1, clickable: true });
+      const selected = p.id === peekIdRef.current;
+      if (selected) node.classList.add('on');
+      const ov = new kakao.maps.CustomOverlay({ position: pos, content: node, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: selected ? 100 : 0 });
+      pinNodes.current.set(p.id, { node, ov });
       ov.setMap(map);
       overlays.current.push(ov);
       bounds.extend(pos);

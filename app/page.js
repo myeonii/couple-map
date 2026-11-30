@@ -27,6 +27,7 @@ export default function Home() {
   const [planMode, setPlanMode] = useState('wish'); // 위시 탭 안: wish | booking
   const [selectedId, setSelectedId] = useState(null);
   const [visitingId, setVisitingId] = useState(null); // 다녀온 기록 시트
+  const [closeSignal, setCloseSignal] = useState(0);   // 올리면 지도 미니 카드까지 닫힘
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
 
@@ -116,7 +117,7 @@ export default function Home() {
         <MapView places={mapPlaces} allPlaces={places} theme={mapTheme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
-          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)}
+          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)} closeSignal={closeSignal}
           header={<HomeHeader couple={couple} members={members}
             bookings={bookings} onBooking={() => { setPlanMode('booking'); setTab('wish'); }} />} />
       )}
@@ -181,7 +182,12 @@ export default function Home() {
       {visitingId && places.find((p) => p.id === visitingId) && (
         <VisitSheet key={visitingId} place={places.find((p) => p.id === visitingId)}
           onClose={() => setVisitingId(null)}
-          onSaved={(m) => { setVisitingId(null); setSelectedId(null); loadPlaces(); toast(m); }} />
+          onSaved={(m, patch) => {
+            // 화면에 바로 반영 (서버 다시 읽기 전에), 그리고 열린 창 전부 닫기
+            setPlaces((ps) => ps.map((p) => (p.id === visitingId ? { ...p, ...patch } : p)));
+            setVisitingId(null); setSelectedId(null); setCloseSignal((n) => n + 1);
+            loadPlaces(); toast(m);
+          }} />
       )}
       {editCouple && (
         <CoupleEditSheet couple={couple} onClose={() => setEditCouple(false)}
