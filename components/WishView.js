@@ -163,7 +163,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
         <div className="wish-filter-row">
           <span className="wish-count">
             {view === 'todo' ? `하고 싶은 것 ${todo.length}` : `해본 것 ${done.length}`}
-            <img className="title-art" src="/friends.png" alt="" width={50} height={49} />
+            <img className="title-art" src="/peek.png" alt="" width={42} height={52} />
           </span>
           <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
             onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
