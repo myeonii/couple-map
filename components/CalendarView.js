@@ -1,0 +1,288 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { todayYmd } from '@/lib/dday';
+import {
+  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays,
+} from '@/lib/calendar';
+import { KINDS as BOOKING_KINDS, modeOf } from '@/lib/booking';
+import Sheet from './Sheet';
+
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const SETUP_MSG = "캘린더 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더' 블록을 실행해 주세요";
+const KIND_ORDER = ['morning', 'night', 'off', 'work'];
+
+function ShiftPill({ kind, small }) {
+  if (!kind || !SHIFT_KINDS[kind]) return null;
+  return <span className={`shift-pill ${kind} ${small ? 'sm' : ''}`}>{SHIFT_KINDS[kind].label}</span>;
+}
+
+const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(ymd)]})`;
+
+// 날짜를 누르면: 그날 근무 고치기 + "이때 이거 하자" 계획
+function DaySheet({ day, coupleId, userId, members, shiftsOf, plans, places, dayBookings, isNextDate,
+  onClose, onChanged, onOpenPlace, toast }) {
+  const [title, setTitle] = useState('');
+  const [placeId, setPlaceId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
+  const placeOf = (id) => places.find((p) => p.id === id);
+  const sortedPlaces = useMemo(() => [...places].sort((a, b) => a.name.localeCompare(b.name)), [places]);
+  const bothOff = members.length === 2 && members.every((m) => shiftsOf[m.user_id] === 'off');
+
+  async function setShift(m, kind) {
+    setBusy(true);
+    const { error } = kind
+      ? await supabase.from('shifts').upsert({ couple_id: coupleId, user_id: m.user_id, day, kind, updated_at: new Date().toISOString() })
+      : await supabase.from('shifts').delete().eq('user_id', m.user_id).eq('day', day);
+    setBusy(false);
+    if (error) toast(/shifts/.test(error.message) ? SETUP_MSG : error.message);
+    else onChanged();
+  }
+
+  async function addPlan() {
+    const t = title.trim() || placeOf(placeId)?.name;
+    if (!t || busy) return;
+    setBusy(true);
+    const { error } = await supabase.from('plans')
+      .insert({ couple_id: coupleId, day, title: t.slice(0, 60), place_id: placeId || null, created_by: userId });
+    setBusy(false);
+    if (error) { toast(/plans/.test(error.message) ? SETUP_MSG : error.message); return; }
+    setTitle(''); setPlaceId('');
+    onChanged();
+  }
+
+  async function removePlan(p) {
+    if (!confirm(`'${p.title}'을(를) 지울까요?`)) return;
+    const { error } = await supabase.from('plans').delete().eq('id', p.id);
+    if (error) toast(error.message); else onChanged();
+  }
+
+  const hol = holidayName(day);
+  return (
+    <Sheet title={<span>{md(day)}{hol && <span className="cal-hol-title"> · {hol}</span>}</span>} onClose={onClose}>
+      {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
+      {isNextDate && <div className="cal-both-note date">💕 다음 데이트 날이에요</div>}
+
+      <div className="field">
+        <label>근무</label>
+        {members.map((m) => (
+          <div key={m.user_id} className="cal-shift-row">
+            <b>{nick(m)}</b>
+            <div className="cal-shift-pick">
+              {KIND_ORDER.map((k) => (
+                <button key={k} disabled={busy} className={shiftsOf[m.user_id] === k ? 'on' : ''}
+                  onClick={() => setShift(m, shiftsOf[m.user_id] === k ? null : k)}>
+                  <ShiftPill kind={k} small />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <p className="hint">한 번 더 누르면 비워요</p>
+      </div>
+
+      <div className="field">
+        <label>이날 하자 💕</label>
+        {plans.map((p) => (
+          <div key={p.id} className="cal-plan-item">
+            <span className="t">{p.title}</span>
+            {p.place_id && placeOf(p.place_id) && (
+              <button className="place-chip" onClick={() => onOpenPlace(placeOf(p.place_id))}>📍 {placeOf(p.place_id).name}</button>
+            )}
+            <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>
+          </div>
+        ))}
+        {dayBookings.map((b) => (
+          <div key={b.id} className="cal-plan-item booking">
+            <span className="t">{(BOOKING_KINDS[b.kind] || BOOKING_KINDS.etc).emoji} {b.title}</span>
+          </div>
+        ))}
+        <input className="input" maxLength={60} placeholder="예: 성수 팝업 가기, 영화 보기" value={title}
+          onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPlan(); } }} />
+        <div className="row" style={{ marginTop: 8 }}>
+          <select className="input" style={{ flex: 1 }} value={placeId} onChange={(e) => setPlaceId(e.target.value)} aria-label="장소 붙이기">
+            <option value="">📍 저장한 장소 붙이기 (선택)</option>
+            {sortedPlaces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <button className="btn primary sm" style={{ height: 48 }} disabled={busy || (!title.trim() && !placeId)} onClick={addPlan}>추가</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+// 근무를 패턴으로 몇 달치 한 번에 채우기
+function FillSheet({ coupleId, userId, members, onClose, onDone, toast, from }) {
+  const [who, setWho] = useState(members.find((m) => m.user_id !== userId)?.user_id || userId);
+  const [pattern, setPattern] = useState(who === userId ? 'weekday' : 'cycle');
+  const [anchor, setAnchor] = useState(todayYmd());
+  const [months, setMonths] = useState(6);
+  const [busy, setBusy] = useState(false);
+  const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
+  const end = shiftMonth(+from.slice(0, 4), +from.slice(5, 7), months); // months달 뒤 1일의 전날까지
+  const to = addDays(`${end.year}-${String(end.month).padStart(2, '0')}-01`, -1);
+  const days = daysBetween(from, to) + 1;
+
+  async function save() {
+    if (pattern === 'cycle' && !anchor) return;
+    if (!confirm(`${nick(members.find((m) => m.user_id === who))}의 근무를 ${from.slice(5).replace('-', '/')}부터 ${to.slice(5).replace('-', '/')}까지 ${days}일 채울까요?\n이미 넣은 날도 덮어써요.`)) return;
+    setBusy(true);
+    const now = new Date().toISOString();
+    const rows = fillPattern(pattern, from, days, anchor).map((r) => ({ couple_id: coupleId, user_id: who, day: r.day, kind: r.kind, updated_at: now }));
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await supabase.from('shifts').upsert(rows.slice(i, i + 200));
+      if (error) { setBusy(false); toast(/shifts/.test(error.message) ? SETUP_MSG : error.message); return; }
+    }
+    setBusy(false);
+    onDone(`${days}일 근무를 채웠어요 🗓️`);
+  }
+
+  return (
+    <Sheet title="근무 채우기" onClose={onClose}>
+      <div className="field">
+        <label>누구 근무</label>
+        <div className="seg">
+          {members.map((m) => (
+            <button key={m.user_id} className={who === m.user_id ? 'on' : ''}
+              onClick={() => { setWho(m.user_id); setPattern(m.user_id === userId ? 'weekday' : 'cycle'); }}>{nick(m)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <label>패턴</label>
+        <button className={`cand ${pattern === 'cycle' ? 'on' : ''}`} onClick={() => setPattern('cycle')}>
+          <span className="radio" />
+          <span><div className="name">3일씩 모닝 → 비 → 야간 → 비</div><div className="meta">12일마다 반복</div></span>
+        </button>
+        <button className={`cand ${pattern === 'weekday' ? 'on' : ''}`} onClick={() => setPattern('weekday')}>
+          <span className="radio" />
+          <span><div className="name">평일 근무 · 주말·공휴일 쉼</div><div className="meta">대체공휴일 포함</div></span>
+        </button>
+      </div>
+      {pattern === 'cycle' && (
+        <div className="field">
+          <label>모닝 첫날 (아무 주기나 하나)</label>
+          <input className="input" type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
+          <p className="hint">예: 9일·10일·11일이 모닝이면 9일</p>
+        </div>
+      )}
+      <div className="field">
+        <label>기간</label>
+        <div className="seg">
+          {[3, 6, 12].map((n) => <button key={n} className={months === n ? 'on' : ''} onClick={() => setMonths(n)}>{n}개월</button>)}
+        </div>
+        <p className="hint">{from.slice(0, 7).replace('-', '년 ')}월부터 {days}일 · 하루씩 바뀐 날은 날짜를 눌러 고치면 돼요</p>
+      </div>
+      <button className="btn primary block" disabled={busy || (pattern === 'cycle' && !anchor)} onClick={save}>
+        {busy ? <span className="spinner" /> : '채우기'}
+      </button>
+    </Sheet>
+  );
+}
+
+export default function CalendarView({ coupleId, userId, members, places, bookings = [], nextDate, toast, onOpenSettings, onOpenPlace }) {
+  const today = todayYmd();
+  const [ym, setYm] = useState({ year: +today.slice(0, 4), month: +today.slice(5, 7) });
+  const grid = useMemo(() => monthGrid(ym.year, ym.month), [ym]);
+  const first = grid[0].ymd, last = grid[grid.length - 1].ymd;
+  const [shifts, setShifts] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [ok, setOk] = useState(true);
+  const [openDay, setOpenDay] = useState(null);
+  const [filling, setFilling] = useState(false);
+
+  const load = useCallback(async () => {
+    const [s, p] = await Promise.all([
+      supabase.from('shifts').select('user_id, day, kind').gte('day', first).lte('day', last),
+      supabase.from('plans').select('*').gte('day', first).lte('day', last).order('created_at'),
+    ]);
+    setOk(!s.error && !p.error);
+    setShifts(s.data || []);
+    setPlans(p.data || []);
+  }, [first, last]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const ch = supabase.channel(`calendar-${coupleId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shifts', filter: `couple_id=eq.${coupleId}` }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `couple_id=eq.${coupleId}` }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [coupleId, load]);
+
+  // 날짜 → { user_id: kind }
+  const byDay = useMemo(() => {
+    const m = {};
+    shifts.forEach((s) => { (m[s.day] ||= {})[s.user_id] = s.kind; });
+    return m;
+  }, [shifts]);
+  // 칸에는 교대 근무(모닝·야간이 있는 사람)만 크게 보여 줌. 평일 근무하는 사람은 '둘 다 쉼' 표시에만 씀
+  const shiftWorkers = members.filter((m) => shifts.some((s) => s.user_id === m.user_id && (s.kind === 'morning' || s.kind === 'night')));
+  const plansOf = (d) => plans.filter((p) => p.day === d);
+  const bookingsOf = (d) => bookings.filter((b) => modeOf(b) === 'date' && !b.used && b.starts_on && b.starts_on <= d && (b.ends_on || b.starts_on) >= d);
+  const bothOff = (d) => members.length === 2 && members.every((m) => byDay[d]?.[m.user_id] === 'off');
+  const go = (delta) => setYm(shiftMonth(ym.year, ym.month, delta));
+
+  return (
+    <div className="screen">
+      <div className="topbar">
+        <div className="cal-head">
+          <h1>캘린더</h1>
+          <button className="cal-gear" onClick={onOpenSettings} aria-label="설정">⚙️</button>
+        </div>
+        <div className="cal-nav">
+          <button onClick={() => go(-1)} aria-label="이전 달">‹</button>
+          <b>{ym.year}.{String(ym.month).padStart(2, '0')}</b>
+          <button onClick={() => go(1)} aria-label="다음 달">›</button>
+          <button className="cal-today" onClick={() => setYm({ year: +today.slice(0, 4), month: +today.slice(5, 7) })}>오늘</button>
+          <button className="cal-fill" onClick={() => setFilling(true)}>🗓️ 근무 채우기</button>
+        </div>
+        <div className="cal-week">
+          {WEEK.map((w, i) => <span key={w} className={i === 0 ? 'sun' : i === 6 ? 'sat' : ''}>{w}</span>)}
+        </div>
+      </div>
+
+      {!ok && <div className="error" style={{ margin: '8px 16px' }}>{SETUP_MSG}</div>}
+
+      <div className="cal-grid">
+        {grid.map(({ ymd, day, inMonth }) => {
+          const wd = weekday(ymd), hol = holidayName(ymd);
+          const ps = plansOf(ymd), bs = bookingsOf(ymd);
+          const items = [
+            ...(nextDate === ymd ? [{ k: 'date', t: '💕 데이트' }] : []),
+            ...ps.map((p) => ({ k: 'plan', t: p.title })),
+            ...bs.map((b) => ({ k: 'booking', t: `${(BOOKING_KINDS[b.kind] || BOOKING_KINDS.etc).emoji} ${b.title}` })),
+          ];
+          return (
+            <button key={ymd} className={`cal-cell ${inMonth ? '' : 'out'} ${ymd === today ? 'today' : ''} ${bothOff(ymd) ? 'both-off' : ''}`}
+              onClick={() => setOpenDay(ymd)}>
+              <div className="cal-date">
+                <span className={wd === 0 || hol ? 'sun' : wd === 6 ? 'sat' : ''}>{day}</span>
+                {hol && <span className="cal-hol">{hol}</span>}
+                {bothOff(ymd) && <span className="cal-heart">♥</span>}
+              </div>
+              {shiftWorkers.map((m) => <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
+              {items.slice(0, 2).map((it, i) => <div key={i} className={`cal-bar ${it.k}`}>{it.t}</div>)}
+              {items.length > 2 && <div className="cal-more">+{items.length - 2}</div>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="hint cal-legend"><span className="cal-heart">♥</span> 둘 다 쉬는 날 · 날짜를 누르면 근무를 고치고 할 일을 적어요</p>
+
+      {openDay && (
+        <DaySheet key={`day-${openDay}`} day={openDay} coupleId={coupleId} userId={userId} members={members}
+          shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} dayBookings={bookingsOf(openDay)}
+          isNextDate={nextDate === openDay} onClose={() => setOpenDay(null)} onChanged={load}
+          onOpenPlace={onOpenPlace} toast={toast} />
+      )}
+      {filling && (
+        <FillSheet coupleId={coupleId} userId={userId} members={members} toast={toast}
+          from={`${ym.year}-${String(ym.month).padStart(2, '0')}-01`}
+          onClose={() => setFilling(false)} onDone={(m) => { setFilling(false); load(); toast(m); }} />
+      )}
+    </div>
+  );
+}

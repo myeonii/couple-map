@@ -12,6 +12,7 @@ import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
 import BookingView from '@/components/BookingView';
 import VisitSheet from '@/components/VisitSheet';
 import TabIcon from '@/components/TabIcon';
+import CalendarView from '@/components/CalendarView';
 
 export default function Home() {
   const [session, setSession] = useState(undefined); // undefined = 확인 중
@@ -154,6 +155,10 @@ export default function Home() {
             onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} />
         );
       })()}
+      {tab === 'calendar' && (
+        <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places} bookings={bookings}
+          nextDate={couple.next_date} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)} />
+      )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
         onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
 
@@ -177,8 +182,9 @@ export default function Home() {
         <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => setTab('wish')}>
           <TabIcon name="wish" />위시
         </button>
-        <button className={`tab ${tab === 'settings' ? 'on' : ''}`} onClick={() => setTab('settings')}>
-          <TabIcon name="settings" />설정
+        {/* 설정은 캘린더 화면 오른쪽 위 ⚙️에서 */}
+        <button className={`tab ${tab === 'calendar' || tab === 'settings' ? 'on' : ''}`} onClick={() => setTab('calendar')}>
+          <TabIcon name="calendar" />캘린더
         </button>
       </nav>
 

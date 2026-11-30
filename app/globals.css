@@ -405,3 +405,51 @@ a { color: inherit; text-decoration: none; }
 /* 위시: 개수 + 오른쪽 '해본 것' 칩 */
 .wish-filter-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .wish-count { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--sub); padding-left: 2px; }
+
+/* ---------- 캘린더 ---------- */
+.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.cal-head h1 { margin-bottom: 6px; }
+.cal-gear { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 17px; }
+.cal-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.cal-nav > button:not(.cal-today):not(.cal-fill) { width: 32px; height: 32px; border-radius: 50%; font-size: 22px; line-height: 1; color: var(--sub); }
+.cal-nav b { font-size: 19px; letter-spacing: -0.3px; }
+.cal-today { height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--text); font-size: 12px; font-weight: 600; margin-left: 4px; }
+.cal-fill { margin-left: auto; height: 32px; padding: 0 10px; border-radius: 16px; background: var(--point-soft); color: #c2492b; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.cal-week { display: grid; grid-template-columns: repeat(7, 1fr); font-size: 12px; text-align: center; color: var(--sub); }
+.cal-week .sun, .cal-date .sun { color: #e5484d; }
+.cal-week .sat, .cal-date .sat { color: #2f6fed; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--line); }
+.cal-cell { min-height: 82px; padding: 3px 2px 4px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: left; min-width: 0; overflow: hidden; }
+.cal-cell:nth-child(7n) { border-right: 0; }
+.cal-cell.out { opacity: .35; }
+.cal-cell.both-off { background: #fff4f0; }
+.cal-cell.today .cal-date > span:first-child { background: var(--text); color: #fff; border-radius: 9px; padding: 0 5px; }
+.cal-date { width: 100%; display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; padding: 0 2px; min-width: 0; }
+.cal-hol { font-size: 9px; color: #e5484d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cal-heart { margin-left: auto; color: #ff7a59; font-size: 11px; }
+.cal-legend { padding: 0 16px calc(var(--tab-h) + 40px); margin-top: 10px; }
+/* 근무 칩: 모닝 노랑, 야간 까망, 비 빨간 글씨 (근무표 앱과 같은 느낌) */
+.shift-pill { display: inline-grid; place-items: center; min-width: 40px; height: 24px; padding: 0 6px; border-radius: 12px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.shift-pill.morning { background: #ffd43b; color: #3a2f00; }
+.shift-pill.night { background: #2b2b2b; color: #fff; }
+.shift-pill.off { color: #e5484d; }
+.shift-pill.work { color: var(--sub); font-weight: 600; }
+.shift-pill.sm { min-width: 0; height: 26px; padding: 0 10px; }
+.cal-bar { width: 100%; font-size: 10px; line-height: 15px; padding: 0 3px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--point-soft); color: #c2492b; border-left: 2px solid var(--point); }
+.cal-bar.booking { background: #f3f0ff; color: #6741d9; border-left-color: #9b6bff; }
+.cal-bar.date { background: #ffe3ec; color: #c2255c; border-left-color: #f06595; }
+.cal-more { font-size: 10px; color: var(--sub); }
+/* 날짜 창 */
+.cal-hol-title { color: #e5484d; font-size: 15px; }
+.cal-both-note { background: #fff4f0; color: #c2492b; border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.cal-both-note.date { background: #ffe3ec; color: #c2255c; }
+.cal-shift-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cal-shift-row b { width: 52px; flex: none; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-shift-pick { display: flex; gap: 6px; flex-wrap: wrap; }
+.cal-shift-pick button { border-radius: 14px; padding: 2px; outline: 2px solid transparent; }
+.cal-shift-pick button.on { outline-color: var(--point); }
+.cal-plan-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 6px; border-radius: 12px; background: var(--point-soft); font-size: 14px; }
+.cal-plan-item.booking { background: #f3f0ff; }
+.cal-plan-item .t { flex: 1; min-width: 0; word-break: break-all; }
