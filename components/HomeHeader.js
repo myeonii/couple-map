@@ -42,9 +42,13 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
   );
 }
 
-// 오늘의 한마디 쓰기 (60자)
-function NoteSheet({ couple, userId, onClose, onSaved }) {
-  const [text, setText] = useState(couple.note || '');
+// 포스트잇(124×58px, 3줄)에 잘리지 않고 들어가는 글자 수.
+// PC Chrome에서 가장 넓은 한글로 27자까지 들어가서, 폰 글꼴 여유를 두고 24자.
+const NOTE_MAX = 24;
+
+// 오늘의 한마디 쓰기 (24자, 줄바꿈 없이)
+function NoteSheet({ couple, userId, writer, onClose, onSaved }) {
+  const [text, setText] = useState((couple.note || '').replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -64,9 +68,14 @@ function NoteSheet({ couple, userId, onClose, onSaved }) {
 
   return (
     <Sheet title="오늘의 한마디 📝" onClose={onClose}>
-      <textarea className="textarea postit-input" maxLength={60} autoFocus value={text}
-        placeholder={'둘이 같이 보는 메모예요\n예: 오늘 저녁 7시 홍대입구 2번 출구!'} onChange={(e) => setText(e.target.value)} />
-      <p className="hint" style={{ textAlign: 'right' }}>{text.length}/60</p>
+      <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus value={text} rows={2}
+        placeholder="예: 오늘 저녁 7시 홍대입구 2번 출구!"
+        onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+        onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))} />
+      <p className="hint" style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <span>{couple.note && [writer, ago(couple.note_at)].filter(Boolean).join(' · ')}</span>
+        <span style={{ color: text.length >= NOTE_MAX ? '#c2492b' : undefined }}>{text.length}/{NOTE_MAX}</span>
+      </p>
       {err && <div className="error">{err}</div>}
       <button className="btn primary block" disabled={busy || text.trim() === (couple.note || '')} onClick={() => save(text)}>
         {busy ? <span className="spinner" /> : '붙이기'}
@@ -111,19 +120,16 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
         </div>
       </div>
 
-      <button className={`postit ${couple.note ? '' : 'empty'}`} onClick={() => setEditing(true)} aria-label="오늘의 한마디">
+      <button className={`postit ${couple.note ? '' : 'postit-empty'}`} onClick={() => setEditing(true)} aria-label="오늘의 한마디">
         {couple.note ? (
-          <>
-            <span className="postit-text">{couple.note}</span>
-            <span className="postit-by">{[writer, ago(couple.note_at)].filter(Boolean).join(' · ')}</span>
-          </>
+          <span className="postit-text">{couple.note}</span>
         ) : (
           <span className="postit-text">📝 한마디</span>
         )}
       </button>
 
       {editing && (
-        <NoteSheet couple={couple} userId={userId} onClose={() => setEditing(false)}
+        <NoteSheet couple={couple} userId={userId} writer={writer} onClose={() => setEditing(false)}
           onSaved={(m) => { setEditing(false); onNoteSaved(m); }} />
       )}
     </header>
