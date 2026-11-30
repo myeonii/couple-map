@@ -299,7 +299,11 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         {suggestions.length > 0 && (
           <div className="todo-search">
             {suggestions.map((r) => (
-              <button key={r.kind + r.id} className="todo-search-item" onClick={() => (r.kind === 'place' ? setPlaceId(r.id) : setWishId(r.id))}>
+              <button key={r.kind + r.id} className="todo-search-item" onClick={() => {
+                // 찾으려고 친 글자는 칩으로 바뀌니까 지움
+                if (r.kind === 'place') setPlaceId(r.id); else setWishId(r.id);
+                setTitle('');
+              }}>
                 <span>{r.label}</span>{r.sub && <span className="sub">{r.sub}</span>}
               </button>
             ))}
