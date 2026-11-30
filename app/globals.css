@@ -105,14 +105,9 @@ a { color: inherit; text-decoration: none; }
 .home-names { font-size: 13px; font-weight: 600; color: #c2492b; letter-spacing: -0.1px; }
 .home-edit { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.8); color: var(--sub); font-size: 15px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
 .home-title-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; min-width: 0; }
+.home-days { font-weight: 500; color: var(--sub); }
 .home-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.6px; cursor: pointer; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dday-pill {
-  flex: none; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 700; color: #fff;
-  background: linear-gradient(135deg, #ff8a65, #ff6f91); box-shadow: 0 3px 10px rgba(255,111,145,.25);
-}
-.dday-pill.ghost { background: rgba(255,255,255,.8); color: #c2492b; box-shadow: none; border: 1.5px dashed #ffb9a6; }
 .home-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.next-anniv { margin-left: auto; font-size: 12px; color: var(--sub); font-weight: 600; }
 .home-chips { margin: 0 !important; padding: 8px 18px 10px !important; flex: none; }
 .home-chips .chip { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
 .home-chips .chip.on { background: var(--text); }
@@ -121,22 +116,24 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg2); box-shadow: 0 6px 24px rgba(0,0,0,.08); border: 1px solid rgba(0,0,0,.04);
 }
 .map-card .fab-loc { bottom: 14px; right: 14px; }
-.side-panel {
-  position: absolute; top: 10px; right: 10px; width: min(46%, 190px); max-height: min(60%, 300px); z-index: 6;
-  display: flex; flex-direction: column; background: rgba(255,255,255,.97); border-radius: 14px;
-  box-shadow: 0 6px 20px rgba(0,0,0,.16); animation: slide-in .22s cubic-bezier(.2,.8,.2,1);
+.place-strip {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; display: flex; gap: 6px; align-items: center;
+  overflow-x: auto; padding: 6px; border-radius: 16px; background: rgba(255,255,255,.92);
+  box-shadow: 0 4px 16px rgba(0,0,0,.14); scrollbar-width: none; animation: strip-up .2s ease-out;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
-.side-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 10px; font-weight: 700; font-size: 12px; border-bottom: 1px solid var(--line); }
-.side-head .x { width: 24px; height: 24px; border-radius: 50%; background: var(--bg2); font-size: 12px; }
-.side-list { overflow-y: auto; padding: 4px; }
-.side-item { display: flex; gap: 7px; align-items: center; width: 100%; padding: 5px 6px; border-radius: 10px; text-align: left; }
-.side-item:active, .side-item:hover { background: var(--bg2); }
-.side-item .em { width: 24px; height: 24px; flex: none; border-radius: 7px; display: grid; place-items: center; font-size: 13px; }
-.side-item .body { min-width: 0; display: flex; flex-direction: column; }
-.side-item .name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.side-item .meta { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.side-empty { padding: 14px 8px; text-align: center; color: var(--sub); font-size: 13px; }
-@keyframes slide-in { from { transform: translateX(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+.place-strip::-webkit-scrollbar { display: none; }
+.strip-x { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--bg2); font-size: 11px; color: var(--sub); }
+.strip-item {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 150px; height: 32px; padding: 0 10px;
+  border-radius: 16px; background: #fff; border: 1.5px solid var(--line); font-size: 13px; font-weight: 600;
+}
+.strip-item:active { background: var(--bg2); }
+.strip-item .em { font-size: 14px; }
+.strip-item .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-empty { font-size: 13px; color: var(--sub); padding: 0 6px; white-space: nowrap; }
+.map-card.with-strip .fab-loc { bottom: 62px; }
+@keyframes strip-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 .map-empty-card { background: rgba(255,255,255,.92); padding: 16px 22px; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.08); color: var(--text); }
 
 /* ---------- 목록 ---------- */

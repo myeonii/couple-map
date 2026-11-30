@@ -148,36 +148,25 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     <div className="screen home-screen">
       {header}
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
-      <div className="map-card">
+      <div className={`map-card ${panel ? 'with-strip' : ''}`}>
         <div ref={el} className="map" />
         <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
-        {panel && (() => {
-          const list = places;
-          const t0 = THEMES[theme];
-          return (
-            <aside className="side-panel">
-              <div className="side-head">
-                <span>{t0 ? `${t0.emoji} ${t0.label}` : '전체'} <b>{list.length}</b></span>
-                <button className="x" onClick={() => setPanel(false)} aria-label="닫기">✕</button>
-              </div>
-              <div className="side-list">
-                {list.length === 0 && <div className="side-empty">아직 없어요</div>}
-                {list.map((p) => {
-                  const t = THEMES[p.theme] || THEMES.etc;
-                  return (
-                    <button key={p.id} className="side-item" onClick={() => focus(p)}>
-                      <span className="em" style={{ background: t.color + '22' }}>{t.emoji}</span>
-                      <span className="body">
-                        <span className="name">{p.name}</span>
-                        <span className="meta">{p.region_sigungu || p.region_sido || p.address || ''}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </aside>
-          );
-        })()}
+        {panel && (
+          <div className="place-strip" role="list">
+            <button className="strip-x" onClick={() => setPanel(false)} aria-label="목록 닫기">✕</button>
+            {places.length === 0 && <span className="strip-empty">아직 없어요</span>}
+            {places.map((p) => {
+              const t = THEMES[p.theme] || THEMES.etc;
+              return (
+                <button key={p.id} role="listitem" className="strip-item" onClick={() => focus(p)}
+                  style={{ borderColor: t.color + '55' }}>
+                  <span className="em">{t.emoji}</span>
+                  <span className="name">{p.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {err && <div className="map-empty">{err}<br />카카오 개발자 콘솔에 이 사이트 도메인이 등록됐는지 확인해 주세요.</div>}
         {!err && allPlaces.length === 0 && (
           <div className="map-empty" style={{ pointerEvents: 'none' }}>
