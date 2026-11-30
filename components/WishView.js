@@ -20,7 +20,8 @@ function fmtDate(iso) {
 }
 
 // 위시를 누르면 먼저 읽기 모드, '수정'을 눌러야 편집 모드
-function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings, onBooking, onOpenPlace, writer }) {
+function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings, onBooking, onOpenPlace, writer,
+  plan, onPlanChanged }) {
   const [mode, setMode] = useState('read');
   const [text, setText] = useState(wish.content);
   const [placeIds, setPlaceIds] = useState(wish.place_ids || []);
@@ -37,6 +38,29 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     setBusy(false);
     if (error) setErr(noDoneOnCol(error) ? DONE_ON_HINT : error.message);
     return !error;
+  }
+  // 할 날: 캘린더 To Do(plans)에 이 위시가 붙은 일정으로 저장 (DB 칸 추가 없이 캘린더와 같이 씀)
+  const [planDay, setPlanDay] = useState(plan?.day || '');
+  async function changePlanDay(v) {
+    const prev = planDay;
+    setPlanDay(v);
+    setBusy(true); setErr('');
+    let error;
+    if (!v && plan) ({ error } = await supabase.from('plans').delete().eq('id', plan.id));
+    else if (v && plan) ({ error } = await supabase.from('plans').update({ day: v }).eq('id', plan.id));
+    else if (v) {
+      const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
+      ({ error } = await supabase.from('plans')
+        .insert({ couple_id: coupleId, day: v, title, wish_id: wish.id, created_by: userId }));
+    }
+    setBusy(false);
+    if (error) {
+      setPlanDay(prev);
+      setErr(/plans/.test(error.message) ? "캘린더 DB 설정이 아직 안 됐어요. schema.sql의 '캘린더' 블록을 실행해 주세요" : error.message);
+      return;
+    }
+    onPlanChanged();
+    toast(v ? `${shortYmd(v, todayYmd())}에 할 일로 캘린더에 넣었어요 📅` : '캘린더에서 뺐어요');
   }
   async function changeDoneOn(v) {
     const prev = doneOn;
@@ -85,6 +109,16 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
         )}
         <div className="wish-read">{stripTags(wish.content)}</div>
         <div className="hint" style={{ margin: '6px 2px 14px' }}>{[writer, fmtDate(wish.created_at)].filter(Boolean).join(' · ')}</div>
+        {!wish.done && (
+          <div className="field wish-done-on">
+            <label htmlFor="wish-plan-day">📅 할 날 <span style={{ fontWeight: 400 }}>· 캘린더 To Do에 들어가요</span></label>
+            <div className="wish-plan-row">
+              <input id="wish-plan-day" className="input" type="date" value={planDay} min={todayYmd()} disabled={busy}
+                onChange={(e) => changePlanDay(e.target.value)} />
+              {planDay && <button className="btn sm" disabled={busy} onClick={() => changePlanDay('')}>빼기</button>}
+            </div>
+          </div>
+        )}
         {wish.done && (
           <div className="field wish-done-on">
             <label htmlFor="wish-done-on">✓ 해본 날</label>
@@ -174,14 +208,26 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     setLoaded(true);
   }, [toast]);
 
+  // 위시가 붙은 앞으로의 캘린더 일정 (위시 id → 가장 가까운 일정 { id, day })
+  const [plans, setPlans] = useState({});
+  const loadPlans = useCallback(async () => {
+    const { data } = await supabase.from('plans').select('id, day, wish_id')
+      .not('wish_id', 'is', null).gte('day', todayYmd()).order('day');
+    const m = {};
+    (data || []).forEach((p) => { if (!m[p.wish_id]) m[p.wish_id] = p; });
+    setPlans(m);
+  }, []);
+
   useEffect(() => {
     load();
+    loadPlans();
     const ch = supabase
       .channel(`wishes-${coupleId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'wishes', filter: `couple_id=eq.${coupleId}` }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `couple_id=eq.${coupleId}` }, loadPlans)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [coupleId, load]);
+  }, [coupleId, load, loadPlans]);
 
   async function add() {
     const content = draft.trim();
@@ -286,6 +332,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                   </span>
                 )}
                 {w.done && w.done_on && <span className="wish-done-date">{shortYmd(w.done_on, today)}</span>}
+                {!w.done && plans[w.id] && <span className="wish-plan-date">📅 {shortYmd(plans[w.id].day, today)}</span>}
               </button>
             </div>
           );
@@ -297,6 +344,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           writer={nick(editing.created_by)}
           coupleId={coupleId} userId={userId} onPlaceAdded={onPlaceAdded}
           bookings={bookingsOf(editing.id)} onBooking={setBookingSheet}
+          plan={plans[editing.id] || null} onPlanChanged={loadPlans}
           onChanged={(m) => { setEditingId(null); load(); if (m) toast(m); }} />
       )}
       {bookingSheet && (
