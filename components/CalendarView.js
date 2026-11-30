@@ -3,16 +3,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { todayYmd } from '@/lib/dday';
 import {
-  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind,
+  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind,
 } from '@/lib/calendar';
 import { KINDS as BOOKING_KINDS, modeOf } from '@/lib/booking';
 import Sheet from './Sheet';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const SETUP_MSG = "캘린더 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더' 블록을 실행해 주세요";
-// 고를 수 있는 근무: 교대 근무하는 사람은 모닝·야간·비·휴가, 평일 근무하는 사람은 근무·쉼·휴가
+// 교대 근무하는 사람이 고를 수 있는 근무 (평일 근무하는 사람은 '휴가' 켜고 끄기만)
 const SHIFT_ORDER = ['morning', 'night', 'off', 'vacation'];
-const WEEKDAY_ORDER = ['work', 'off', 'vacation'];
 
 function ShiftPill({ kind, small, label }) {
   if (!kind || !SHIFT_KINDS[kind]) return null;
@@ -42,6 +41,10 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
   const placeOf = (id) => places.find((p) => p.id === id);
   const sortedPlaces = useMemo(() => [...places].sort((a, b) => a.name.localeCompare(b.name)), [places]);
   const bothOff = members.length === 2 && members.every((m) => isOffKind(shiftsOf[m.user_id]));
+  // 교대 근무하는 사람 (모르면 내가 아닌 사람으로 봄)
+  const isShifter = (m) => (shiftWorkerIds.length ? shiftWorkerIds.includes(m.user_id) : m.user_id !== userId);
+  const shifters = members.filter(isShifter);
+  const weekdayers = members.filter((m) => !isShifter(m));
 
   async function setShift(m, kind) {
     setBusy(true);
@@ -93,21 +96,32 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], shiftsO
       {isNextDate && <div className="cal-both-note date">💕 다음 데이트 날이에요</div>}
 
       <div className="field">
-        <label>근무</label>
-        {members.map((m) => (
-          <div key={m.user_id} className="cal-shift-row">
-            <b>{nick(m)}</b>
-            <div className="cal-shift-pick">
-              {(shiftWorkerIds.includes(m.user_id) ? SHIFT_ORDER : WEEKDAY_ORDER).map((k) => (
+        {/* 한 줄: 교대 근무하는 사람은 모닝·야간·비·휴가 고르기, 평일 근무하는 사람은 '휴가' 켜고 끄기만 */}
+        <label>근무 · 휴가</label>
+        <div className="cal-shift-line">
+          {shifters.map((m) => (
+            <div key={m.user_id} className="cal-shift-pick">
+              {shifters.length > 1 && <b className="who">{nick(m)}</b>}
+              {SHIFT_ORDER.map((k) => (
                 <button key={k} disabled={busy} className={shiftsOf[m.user_id] === k ? 'on' : ''}
                   onClick={() => setShift(m, shiftsOf[m.user_id] === k ? null : k)}>
-                  <ShiftPill kind={k} small label={k === 'off' && !shiftWorkerIds.includes(m.user_id) ? '쉼' : undefined} />
+                  <ShiftPill kind={k} small />
                 </button>
               ))}
             </div>
-          </div>
-        ))}
-        <p className="hint">한 번 더 누르면 비워요</p>
+          ))}
+          {weekdayers.map((m) => {
+            const on = shiftsOf[m.user_id] === 'vacation';
+            return (
+              // 끄면 그날 원래대로 (평일 근무 / 주말·공휴일 쉼)
+              <button key={m.user_id} disabled={busy} className={`cal-vac-toggle ${on ? 'on' : ''}`} aria-pressed={on}
+                onClick={() => setShift(m, on ? weekdayKind(day) : 'vacation')}>
+                🌴 {nick(m)} 휴가
+              </button>
+            );
+          })}
+        </div>
+        {shifters.length > 0 && <p className="hint">{shifters.map(nick).join('·')} 근무 · 한 번 더 누르면 비워요</p>}
       </div>
 
       <div className="field">
