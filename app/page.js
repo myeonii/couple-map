@@ -128,7 +128,13 @@ export default function Home() {
       )}
       {tab === 'list' && (
         <ListView places={filtered} allPlaces={places} filters={filters} setFilters={setFilters}
-          onSelect={(p) => setSelectedId(p.id)} />
+          onSelect={(p) => {
+            // 목록에서 누르면 지도로 가서 그 장소에 미니 카드. 좌표가 없으면 상세 화면
+            if (p.lat == null) { setSelectedId(p.id); return; }
+            if (mapTheme !== 'all' && mapTheme !== p.theme) setMapTheme('all');
+            setTab('map');
+            setFocusId(p.id);
+          }} />
       )}
       {tab === 'wish' && (() => {
         const switcher = (

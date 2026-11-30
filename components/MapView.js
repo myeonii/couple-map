@@ -88,7 +88,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     /* eslint-disable-next-line */
   }, [places, theme]);
 
-  // 방금 저장한 장소로 이동 (마커 다시 그린 뒤에 실행되도록 위 효과 다음에 둠)
+  // 방금 저장한 곳·목록에서 고른 곳으로 이동하고 미니 카드 띄우기 (마커 다시 그린 뒤에 실행되도록 위 효과 다음에 둠)
   useEffect(() => {
     if (!ready || !focusId) return;
     const p = allPlaces.find((x) => x.id === focusId);
@@ -96,6 +96,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     if (p.lat != null) {
       mapRef.current.setLevel(4);
       mapRef.current.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
+      setPeekId(p.id);
     }
     onFocused();
     /* eslint-disable-next-line */
