@@ -344,21 +344,20 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     <div className="screen home-screen">
       {header}
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
+      {nearWant.length > 0 && (
+        <div className="near-strip" aria-label="내 근처 가고싶은 곳">
+          <span className="near-strip-label">📍 내 근처</span>
+          {nearWant.map(({ p, km }) => (
+            <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
+              <ThemeIcon theme={p.theme} size={15} />
+              <span className="near-name">{p.name}</span>
+              <span className="near-km">{formatDistance(km)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="map-card">
         <div ref={el} className="map" />
-        {/* 내 근처 가고싶은 곳: 지도 위쪽에 떠 있는 한 줄 */}
-        {nearWant.length > 0 && (
-          <div className="near-strip" aria-label="내 근처 가고싶은 곳">
-            <span className="near-strip-label">📍 내 근처</span>
-            {nearWant.map(({ p, km }) => (
-              <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
-                <ThemeIcon theme={p.theme} size={15} />
-                <span className="near-name">{p.name}</span>
-                <span className="near-km">{formatDistance(km)}</span>
-              </button>
-            ))}
-          </div>
-        )}
         {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
         {!peek && clusterPlaces.length > 0 && (
           <div className="peek-card cluster-card">
