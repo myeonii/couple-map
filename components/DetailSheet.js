@@ -8,7 +8,8 @@ import InstaLinks from './InstaLinks';
 import AutoTextarea from './AutoTextarea';
 import { VisitLine } from './VisitSheet';
 
-export default function DetailSheet({ place, members, onClose, onChanged, onVisit }) {
+// panel: PC 지도 오른쪽 칸에 바로 보여 줄 때 (extra: 길찾기 줄 아래 붙일 버튼들)
+export default function DetailSheet({ place, members, onClose, onChanged, onVisit, panel = false, extra = null }) {
   const [memo, setMemo] = useState(place.memo || '');
   const [theme, setTheme] = useState(place.theme);
   const [busy, setBusy] = useState(false);
@@ -43,7 +44,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
   const kakaoView = place.external_id ? `https://place.map.kakao.com/${place.external_id}` : null;
 
   return (
-    <Sheet title={<span className="title-ti"><ThemeIcon theme={theme} size={20} />{t.label}</span>} onClose={onClose}>
+    <Sheet title={<span className="title-ti"><ThemeIcon theme={theme} size={20} />{t.label}</span>} onClose={onClose} panel={panel}>
       <div className="detail-title">{place.name}</div>
       <div className="detail-sub">
         {place.address}
@@ -59,6 +60,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
             : <span />}
         {route ? <a href={route} target="_blank" rel="noopener noreferrer"><span className="e">🚗</span>길찾기</a> : <span />}
       </div>
+      {extra}
 
       <button className={`btn block ${place.status === 'visited' ? '' : 'primary'}`} disabled={busy}
         onClick={() => (place.status === 'visited'

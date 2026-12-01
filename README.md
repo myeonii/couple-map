@@ -41,7 +41,7 @@
 4. **Authentication → URL Configuration**
    - Site URL: 배포 주소 (예: `https://our-places.vercel.app`)
    - Redirect URLs: 배포 주소와 `http://localhost:3000`
-   (메일 링크 로그인을 쓸 때만 필요)
+   (메일 링크 로그인은 뺐어요. 비밀번호 로그인만 쓰면 건너뛰어도 돼요)
 5. **Project Settings → API**에서 `URL`과 `anon public` 키 복사
 
 ### 2. 카카오 개발자 (지도와 장소 검색)

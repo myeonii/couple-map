@@ -27,6 +27,7 @@ export default function Home() {
   const [bookings, setBookings] = useState([]);
   const [bookingsLoaded, setBookingsLoaded] = useState(false);
   const [planMode, setPlanMode] = useState('wish'); // 위시 탭 안: wish | booking
+  const [focusWishId, setFocusWishId] = useState(null); // 캘린더에서 눌러 열 위시
   const [selectedId, setSelectedId] = useState(null);
   const [visitingId, setVisitingId] = useState(null); // 다녀온 기록 시트
   const [closeSignal, setCloseSignal] = useState(0);   // 올리면 지도 미니 카드까지 닫힘
@@ -39,6 +40,7 @@ export default function Home() {
     clearTimeout(window.__toastT);
     window.__toastT = setTimeout(() => setToastMsg(''), 2200);
   }, []);
+  const clearFocusWish = useCallback(() => setFocusWishId(null), []);
 
   // 로그인 상태
   useEffect(() => {
@@ -122,7 +124,7 @@ export default function Home() {
   return (
     <div className="app">
       {tab === 'map' && (
-        <MapView places={mapPlaces} allPlaces={places} theme={mapTheme}
+        <MapView places={mapPlaces} allPlaces={places} members={members} theme={mapTheme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)} closeSignal={closeSignal} resetSignal={resetSignal}
@@ -157,7 +159,8 @@ export default function Home() {
         return planMode === 'wish' ? (
           <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
             onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher}
-            bookings={bookings} onReloadBookings={loadBookings} />
+            bookings={bookings} onReloadBookings={loadBookings}
+            focusWishId={focusWishId} onFocused={clearFocusWish} />
         ) : (
           <BookingView coupleId={couple.id} bookings={bookings} loaded={bookingsLoaded} places={places} toast={toast}
             onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} />
@@ -165,7 +168,8 @@ export default function Home() {
       })()}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
-          nextDate={couple.next_date} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)} />
+          nextDate={couple.next_date} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
+          onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} />
       )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
         onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}

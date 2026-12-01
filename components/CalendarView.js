@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { todayYmd } from '@/lib/dday';
 import {
-  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind, vacationSlots,
+  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind, personSlot,
 } from '@/lib/calendar';
 import Sheet from './Sheet';
 
@@ -20,11 +20,14 @@ function ShiftPill({ kind, small, label, long }) {
   return <span className={`shift-pill ${kind} ${small ? 'sm' : ''}`}>{label || kindLabel(kind, long)}</span>;
 }
 
+// 개인 일정 색 (사람마다 고정: p0 분홍, p1 청록). 달력 칸과 날짜 창에서 같은 색
+const personCls = (members, uid) => `p${personSlot(members.map((m) => m.user_id), uid)}`;
+
 const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(ymd)]})`;
 
 // 날짜를 누르면: 그날 근무 고치기 + "이때 이거 하자" 계획
 function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate,
-  onClose, onChanged, onOpenPlace, toast }) {
+  onClose, onChanged, onOpenPlace, onOpenWish, toast }) {
   const [title, setTitle] = useState('');
   const [placeId, setPlaceId] = useState('');
   const [wishId, setWishId] = useState('');
@@ -150,10 +153,13 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     const icons = `${wish ? '✍️' : ''}${place ? '📍' : ''}`;
     const label = <>{icons && <span className="cal-plan-icons">{icons}</span>}{p.title}</>;
     return (
-      <div key={p.id} className="cal-plan-item">
-        {place
-          ? <button className="t cal-plan-link" onClick={() => onOpenPlace(place)}>{label} ›</button>
-          : <span className="t">{label}</span>}
+      <div key={p.id} className="cal-plan-item ours">
+        {/* 위시가 붙은 일정은 위시 상세로, 장소만 붙은 일정은 장소 상세로 */}
+        {wish && onOpenWish
+          ? <button className="t cal-plan-link" onClick={() => onOpenWish(wish.id)}>{label} ›</button>
+          : place
+            ? <button className="t cal-plan-link" onClick={() => onOpenPlace(place)}>{label} ›</button>
+            : <span className="t">{label}</span>}
         {editable && <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>}
       </div>
     );
@@ -161,7 +167,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   const personalRow = (p, editable) => {
     const m = members.find((x) => x.user_id === p.for_user);
     return (
-      <div key={p.id} className={`cal-plan-item personal ${p.for_user === userId ? 'mine' : ''}`}>
+      <div key={p.id} className={`cal-plan-item personal ${personCls(members, p.for_user)}`}>
         <b className="who">{m ? nick(m) : '?'}</b>
         <span className="t">{p.title}</span>
         {editable && <button className="note-reply-x" aria-label="지우기" onClick={() => removePlan(p)}>✕</button>}
@@ -198,12 +204,12 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     ];
     const empty = together.length === 0 && personal.length === 0;
     return (
-      <Sheet title={head} onClose={onClose}>
+      <Sheet side title={head} onClose={onClose}>
         {notes}
         {shiftSummary.length > 0 && <div className="cal-read-shifts">{shiftSummary}</div>}
         {together.length > 0 && (
           <div className="field">
-            <label>To Do</label>
+            <label>우리 일정</label>
             {together.map((p) => planRow(p, false))}
           </div>
         )}
@@ -220,7 +226,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   }
 
   return (
-    <Sheet title={<span>{head} 편집</span>} onClose={onClose}>
+    <Sheet side title={head} onClose={onClose}>
       {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
 
       <div className="field">
@@ -278,7 +284,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       </div>
 
       <div className="field">
-        <label>To Do</label>
+        <label>우리 일정</label>
         {together.map((p) => planRow(p, true))}
         {/* 한 줄: 할 일 + 📍 장소 · ✍️ 위시 (아이콘을 누르면 폰 기본 고르기 창) + 추가 */}
         {/* 입력칸 안에 붙인 장소·위시 칩 + 글자 (칩의 ✕로 빼기, 글자가 비었을 때 지우기 키로도 빠짐) */}
@@ -317,7 +323,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         <div className="row">
           <div className="seg cal-who">
             {members.map((m) => (
-              <button key={m.user_id} className={myWho === m.user_id ? 'on' : ''} onClick={() => setMyWho(m.user_id)}>{nick(m)}</button>
+              <button key={m.user_id} className={`${personCls(members, m.user_id)} ${myWho === m.user_id ? 'on' : ''}`} onClick={() => setMyWho(m.user_id)}>{nick(m)}</button>
             ))}
           </div>
           <input className="input" style={{ flex: 1 }} maxLength={60} placeholder="예: 회식, 병원, 친구 약속" value={myTitle}
@@ -401,7 +407,7 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, f
 }
 
 // 티켓은 캘린더에 안 보여 줌 (위시 탭 '🎫 티켓'에서만)
-export default function CalendarView({ coupleId, userId, members, places, nextDate, toast, onOpenSettings, onOpenPlace }) {
+export default function CalendarView({ coupleId, userId, members, places, nextDate, toast, onOpenSettings, onOpenPlace, onOpenWish }) {
   const today = todayYmd();
   const [ym, setYm] = useState({ year: +today.slice(0, 4), month: +today.slice(5, 7) });
   const grid = useMemo(() => monthGrid(ym.year, ym.month), [ym]);
@@ -447,7 +453,6 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
   // 티켓은 날짜 지정(공연·예약)만, 그 시작날 하루에만 (기간 내내 깔지 않음). 유효기간 티켓은 안 보여 줌
   const bothOff = (d) => members.length === 2 && members.every((m) => isOffKind(byDay[d]?.[m.user_id]));
   const nickOf = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
-  const isVac = (d, uid) => byDay[d]?.[uid] === 'vacation';
   const go = (delta) => setYm(shiftMonth(ym.year, ym.month, delta));
 
   return (
@@ -476,11 +481,12 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
           const ps = plansOf(ymd);
           // 데이트 날은 막대 대신 날짜 옆 꽉 찬 하트, 둘 다 쉬는 날은 칸 바탕색만
           const isDate = nextDate === ymd || ps.some((p) => p.is_date);
+          const vacs = members.filter((m) => byDay[ymd]?.[m.user_id] === 'vacation');
           const items = [
             ...ps.filter((p) => !p.for_user && !p.is_date).map((p) => ({ k: 'plan', t: p.title })),
             ...ps.filter((p) => p.for_user).map((p) => {
               const m = members.find((x) => x.user_id === p.for_user);
-              return { k: p.for_user === userId ? 'personal mine' : 'personal', t: `${m ? nickOf(m) : ''} ${p.title}`.trim() };
+              return { k: `personal ${personCls(members, p.for_user)}`, t: `${m ? nickOf(m) : ''} ${p.title}`.trim() };
             }),
           ];
           return (
@@ -489,18 +495,12 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
               <div className="cal-date">
                 <span className={wd === 0 || hol ? 'sun' : wd === 6 ? 'sat' : ''}>{day}</span>
                 {isDate && <span className="cal-date-heart" aria-label="데이트">♥</span>}
+                {/* 휴가는 칸을 차지하지 않게 날짜 옆 야자수만 (누가 쉬는지는 날짜를 누르면 보임) */}
+                {vacs.length > 0 && (
+                  <span className="cal-date-vac" aria-label={`${vacs.map(nickOf).join('·')} 휴가`}>{'🌴'.repeat(vacs.length)}</span>
+                )}
                 {hol && <span className="cal-hol">{hol}</span>}
               </div>
-              {/* 휴가는 알약 대신 이어지는 얇은 띠 (이름은 첫날·주 첫날에만) */}
-              {vacationSlots(ymd, members.map((m) => m.user_id), isVac).map((v) => {
-                if (v.gap) return <div key={v.id} className="cal-vac gap" />;
-                const m = members.find((x) => x.user_id === v.id);
-                return (
-                  <div key={v.id} className={`cal-vac ${v.start ? 'start' : ''} ${v.end ? 'end' : ''}`}>
-                    {v.start ? `${nickOf(m)} 휴가` : '\u00a0'}
-                  </div>
-                );
-              })}
               {shiftWorkers.map((m) => byDay[ymd]?.[m.user_id] !== 'vacation' && <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
               {items.slice(0, 2).map((it, i) => <div key={i} className={`cal-bar ${it.k}`}>{it.t}</div>)}
               {items.length > 2 && <div className="cal-more">+{items.length - 2}</div>}
@@ -517,7 +517,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
           baseOf={Object.fromEntries(Object.entries(anchors).map(([u, a]) => [u, a ? cycleKind(a, openDay) : null]))}
           shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places}
           nextDate={nextDate} onClose={() => setOpenDay(null)} onChanged={load}
-          onOpenPlace={onOpenPlace} toast={toast} />
+          onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} toast={toast} />
       )}
     </div>
   );

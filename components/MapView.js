@@ -6,6 +6,7 @@ import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
 import CourseSheet from './CourseSheet';
+import DetailSheet from './DetailSheet';
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -29,6 +30,8 @@ function loadKakao() {
 const CLUSTER_MIN_LEVEL = 7; // 축척 7(약 1km 눈금)부터 묶음. 6 이하로 가까이 보면 다 핀으로
 const PEEK_LIFT = 25;  // 핀을 누르면 지도 가운데보다 이만큼(px) 위에 오게 (아래 미니 카드와 위 내 근처 줄 사이)
 const LIST_H = 130;    // 묶음 목록 카드 높이(대략, px). 확대할 때 이 위쪽 화면에 핀들을 맞춤
+const SIDE_W = 376;    // PC(900px 이상)에선 묶음 목록·장소 상세가 오른쪽 한 면 (너비 360 + 여백). 핀은 그 왼쪽 화면에 맞춤
+const isWide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches;
 const CLUSTER_ZOOM_MIN = 4; // 묶음을 눌렀을 때 이보다 더 확대하지는 않음 (축척 4 ≈ 100m)
 // 묶인 개수가 많을수록 크고 진하게: 2~3 / 4~6 / 7~11 / 12~19 / 20+
 const CLUSTER_STEPS = [4, 7, 12, 20];
@@ -42,7 +45,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal }) {
+export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -59,7 +62,16 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
   placesRef.current = places;
   const focusRef = useRef(focusId); // 저장 직후 이동할 곳이 있으면 내 위치로 덮어쓰지 않기
   focusRef.current = focusId;
-  const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드
+  const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드 (PC에선 오른쪽 상세 칸)
+  // PC(900px 이상)인지: 핀을 누르면 미니 카드 대신 오른쪽에 상세를 바로 보여 줌
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 900px)');
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const [peekBusy, setPeekBusy] = useState(false);
   const [courseId, setCourseId] = useState(null); // '🧭 코스' 창의 출발 장소
   const courseStart = courseId ? allPlaces.find((p) => p.id === courseId) : null;
@@ -137,8 +149,10 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         const dx = Math.max(Math.max(...xs) - Math.min(...xs), 1);
         const dy = Math.max(Math.max(...ys) - Math.min(...ys), 1);
         const W = el.current.clientWidth, H = el.current.clientHeight;
-        const availW = Math.max(W - 90, 100);
-        const availH = Math.max(H - LIST_H - 90, 80); // 목록 카드 + 핀 이름표 높이만큼 빼고
+        const wide = isWide(); // PC: 목록이 오른쪽 / 폰: 목록이 아래
+        const listW = wide ? SIDE_W : 0, listH = wide ? 0 : LIST_H;
+        const availW = Math.max(W - listW - 90, 100);
+        const availH = Math.max(H - listH - 90, 80); // 목록 카드 + 핀 이름표 높이만큼 빼고
         const lv = map.getLevel();
         const steps = Math.floor(Math.log2(Math.min(availW / dx, availH / dy)));
         // 최소 한 단계는 확대, 핀이 붙어 있어도 축척 4보다 더 들어가지는 않음
@@ -148,7 +162,7 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         //   a + k(c - a) = s  →  a = (k·c - s) / (k - 1)
         const k = 2 ** (lv - target);
         const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
-        const sx = W / 2, sy = (H - LIST_H) / 2 + 25; // 핀은 좌표보다 위로 그려지니 살짝 아래
+        const sx = (W - listW) / 2, sy = (H - listH) / 2 + 25; // 핀은 좌표보다 위로 그려지니 살짝 아래
         const anchor = proj.coordsFromContainerPoint(
           new kakao.maps.Point((k * cx - sx) / (k - 1), (k * cy - sy) / (k - 1)));
         map.setLevel(target, { anchor, animate: { duration: 250 } });
@@ -240,8 +254,11 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     if (!kakao || !map || p.lat == null) return;
     const proj = map.getProjection();
     const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(p.lat, p.lng));
-    // 지금 핀보다 PEEK_LIFT만큼 아래 지점을 가운데로 → 핀은 가운데에서 PEEK_LIFT만큼 위
-    const c = proj.coordsFromContainerPoint(new kakao.maps.Point(pt.x, pt.y + PEEK_LIFT));
+    // 폰: 지금 핀보다 PEEK_LIFT만큼 아래 지점을 가운데로 → 핀은 가운데에서 PEEK_LIFT만큼 위
+    // PC: 오른쪽 상세 칸에 가리지 않게 핀을 남은 왼쪽 화면 가운데로
+    const c = proj.coordsFromContainerPoint(isWide()
+      ? new kakao.maps.Point(pt.x + SIDE_W / 2, pt.y)
+      : new kakao.maps.Point(pt.x, pt.y + PEEK_LIFT));
     if (animate) map.panTo(c); else map.setCenter(c);
   }
 
@@ -361,9 +378,10 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
         )}
         {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
         {!peek && clusterPlaces.length > 0 && (
-          <div className="peek-card cluster-card">
+          <div className="peek-card cluster-card side-panel">
             <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
             <button className="peek-x cluster-x" onClick={() => setClusterIds(null)} aria-label="닫기">✕</button>
+            <div className="cluster-head">이 근처 {clusterPlaces.length}곳</div>
             <div className="cluster-list">
               {clusterPlaces.map((p) => (
                 <button key={p.id} className="cluster-row" onClick={() => goTo(p)}>
@@ -376,7 +394,17 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
             </div>
           </div>
         )}
-        {peek && (() => {
+        {peek && wide && (
+          <div className="peek-card side-panel detail-panel">
+            <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+            <DetailSheet key={`panel-${peek.id}`} panel place={peek} members={members}
+              onClose={() => setPeekId(null)} onChanged={onChanged} onVisit={onVisit}
+              extra={peek.lat != null && (
+                <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setCourseId(peek.id)}>🧭 여기서 시작하는 코스</button>
+              )} />
+          </div>
+        )}
+        {peek && !wide && (() => {
           const t = THEMES[peek.theme] || THEMES.etc;
           const region = [peek.region_sido, peek.region_sigungu].filter(Boolean).join(' ') || peek.address || '';
           const route = peek.lat != null

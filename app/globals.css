@@ -261,6 +261,9 @@ a { color: inherit; text-decoration: none; }
 /* 묶음을 누르면 뜨는 장소 목록 카드 (미니 카드 자리) */
 .cluster-card { padding: 4px 36px 4px 6px; }
 .cluster-x { position: absolute; top: 8px; right: 8px; }
+.cluster-head { display: none; } /* PC 오른쪽 목록에서만 보임 */
+@keyframes side-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes peek-left { from { transform: translateX(16px); opacity: 0; } }
 .cluster-list { max-height: 114px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
 .cluster-row { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 2px 6px; border-radius: 10px; text-align: left; }
 .cluster-row:active { background: var(--bg2); }
@@ -375,7 +378,7 @@ a { color: inherit; text-decoration: none; }
 .sheet .sheet-body { overflow-y: auto; padding: 0 20px calc(48px + var(--safe-b)); overscroll-behavior: contain; }
 .sheet.compact .sheet-head { padding: 2px 20px 8px; }
 .sheet.compact .sheet-body { padding-bottom: calc(20px + var(--safe-b)); }
-.sheet .x { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 16px; }
+.sheet .x, .detail-panel .x { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 16px; }
 @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -497,6 +500,7 @@ a { color: inherit; text-decoration: none; }
 .cal-date { width: 100%; display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; padding: 0 2px; min-width: 0; }
 .cal-hol { font-size: 9px; color: #e5484d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cal-date-heart { color: #f06595; font-size: 12px; line-height: 1; }
+.cal-date-vac { font-size: 11px; line-height: 1; flex: none; letter-spacing: -2px; }
 .cal-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px calc(var(--tab-h) + 40px); }
 .cal-foot .hint { margin: 2px 0 0; line-height: 1.7; }
 /* 근무 칩: 모닝 노랑, 야간 까망, 비 빨간 글씨 (근무표 앱과 같은 느낌) */
@@ -514,20 +518,14 @@ a { color: inherit; text-decoration: none; }
 .cal-sub-toggle.on { background: #fff4e6; color: #d9480f; outline: 2px solid #ffa94d; }
 .cal-free-link { font-size: 12px; color: var(--sub); text-decoration: underline; padding: 0; }
 .shift-pill.sm { min-width: 0; height: 26px; padding: 0 10px; }
-/* 달력 칸 막대: 은은한 바탕 + 같은 계열 진한 글씨 (꽉 찬 색은 부담스러워서). 기본(개인 일정) 주황, To Do 파랑, 데이트 분홍 */
+/* 달력 칸 막대: 은은한 바탕 + 같은 계열 진한 글씨 (꽉 찬 색은 부담스러워서). 기본(개인 일정) 주황, 우리 일정 파랑, 데이트 분홍 */
 .cal-bar { width: 100%; font-size: 11px; font-weight: 700; line-height: 17px; padding: 0 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: #ffe8df; color: #d9480f; }
-/* To Do는 파랑: 둘 다 쉬는 날 칸 바탕(연한 주황)과 겹쳐 안 보이던 것 */
+/* 우리 일정은 파랑: 둘 다 쉬는 날 칸 바탕(연한 주황)과 겹쳐 안 보이던 것 */
 .cal-bar.plan { background: #e1edff; color: #1c5fc9; }
 .cal-bar.booking { background: #efe8ff; color: #6741d9; }
 .cal-bar.date { background: #ffe3ec; color: #c2255c; }
 .cal-more { font-size: 10px; color: var(--sub); }
-/* 휴가 띠: 옆 칸과 이어지게 칸 안쪽 여백만큼 늘림. 첫날·끝날만 둥글게 */
-.cal-vac { align-self: stretch; margin: 0 -2px; height: 15px; padding: 0 4px; background: #b2f2bb; color: #2b8a3e;
-  font-size: 10px; font-weight: 700; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
-.cal-vac.start { margin-left: 0; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
-.cal-vac.end { margin-right: 0; border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
-.cal-vac.gap { background: none; }
 /* 날짜 창 */
 .cal-hol-title { color: #e5484d; font-size: 15px; }
 .cal-both-note { background: #fff4f0; color: #c2492b; border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
@@ -545,6 +543,18 @@ a { color: inherit; text-decoration: none; }
 .cal-vac-toggle.on { background: #d3f9d8; color: #2b8a3e; outline: 2px solid #8ce99a; }
 .cal-plan-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 6px; border-radius: 12px; background: var(--point-soft); font-size: 14px; }
 .cal-plan-item.booking { background: #f3f0ff; }
+/* 우리 일정: 달력 칸 막대와 같은 파랑 */
+.cal-plan-item.ours { background: #e1edff; }
+.cal-plan-item.ours .cal-plan-link { color: #1c5fc9; }
+/* 개인 일정: 사람마다 색 고정 (p0 분홍, p1 청록). 달력 막대·날짜 창·누구 고르기 버튼 같은 색 */
+.cal-bar.personal.p0 { background: #ffe3ec; color: #c2255c; }
+.cal-bar.personal.p1 { background: #d3f4ef; color: #0b7285; }
+.cal-plan-item.personal.p0 { background: #ffe3ec; }
+.cal-plan-item.personal.p0 .who { color: #c2255c; }
+.cal-plan-item.personal.p1 { background: #d3f4ef; }
+.cal-plan-item.personal.p1 .who { color: #0b7285; }
+.cal-who button.on.p0 { background: #ffe3ec; color: #c2255c; }
+.cal-who button.on.p1 { background: #d3f4ef; color: #0b7285; }
 .cal-plan-item .t { flex: 1; min-width: 0; word-break: break-all; }
 .cal-plan-link { text-align: left; font-weight: 600; }
 
@@ -571,13 +581,13 @@ a { color: inherit; text-decoration: none; }
 .cal-heart-btn.on { background: #ffe3ec; color: #c2255c; font-size: 13px; font-weight: 700; }
 .cal-plan-icons { margin-right: 4px; font-size: 13px; }
 
-/* To Do 추가 한 줄 */
+/* 우리 일정 추가 한 줄 */
 .todo-add { display: flex; gap: 6px; align-items: stretch; }
 .todo-add .input { flex: 1; min-width: 0; }
 .todo-add-btn { height: auto; flex: none; }
 .todo-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
-/* To Do 붙이기: 버튼 → 검색칸 + 결과 목록 */
+/* 우리 일정 붙이기: 버튼 → 검색칸 + 결과 목록 */
 .todo-search { margin-top: 8px; padding: 8px; border-radius: 14px; background: var(--bg2); }
 .todo-search .input { background: #fff; }
 .todo-search-item { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--line); font-size: 14px; }
@@ -590,7 +600,7 @@ a { color: inherit; text-decoration: none; }
 .cal-shift-pick button.on .shift-pill { opacity: 1; transform: scale(1.06); }
 .shift-pill.off.sm { background: #ffe3e3; }
 
-/* To Do 입력칸: 칩이 칸 안에 같이 들어감 */
+/* 우리 일정 입력칸: 칩이 칸 안에 같이 들어감 */
 .todo-input { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; min-height: 48px; cursor: text; }
 .todo-input:focus-within { border-color: var(--point); background: #fff; }
 .todo-input input { flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; padding: 4px 2px; }
@@ -607,7 +617,7 @@ a { color: inherit; text-decoration: none; }
    - 바텀시트 → 가운데 뜨는 창
    ========================================================= */
 @media (min-width: 900px) {
-  :root { --tab-h: 0px; --side-w: 96px; }
+  :root { --tab-h: 0px; --side-w: 96px; --side-panel-w: 420px; }
   body { background: #f7f6f3; }
   .app { padding-left: var(--side-w); background: #fff; }
 
@@ -634,6 +644,28 @@ a { color: inherit; text-decoration: none; }
   .home-chips { padding-left: 28px !important; padding-right: 28px !important; }
   .map-card { margin: 0 28px; }
   .map-card .peek-card { right: auto; width: 420px; }
+  /* 묶음 목록·장소 상세: 지도 오른쪽 한 면에 세로로 길게 */
+  .map-card .side-panel {
+    left: auto; right: 8px; top: 8px; bottom: 8px; width: 360px; display: flex; flex-direction: column;
+    padding: 8px 8px 8px 10px; animation: peek-left .2s ease-out;
+  }
+  .map-card .side-panel .fab-loc { right: calc(100% + 10px); bottom: 6px; }
+  .detail-panel { padding: 0 !important; }
+  .detail-panel .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; flex: none; }
+  .detail-panel .sheet-head h2 { margin: 0; font-size: 17px; }
+  .detail-panel .sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 16px; overscroll-behavior: contain; }
+  .cluster-head { display: block; flex: none; padding: 4px 32px 8px 6px; font-size: 14px; font-weight: 700; }
+  .cluster-card .cluster-list { flex: 1; max-height: none; }
+
+  /* 위시·캘린더 날짜: 가운데 창 대신 화면 오른쪽 한 면에 붙는 칸. 본문은 왼쪽으로 비켜 줌 */
+  body.side-open .app { padding-right: var(--side-panel-w); }
+  .backdrop.side { display: none; }
+  .sheet.side {
+    left: auto !important; right: 0; top: 0; bottom: 0; width: var(--side-panel-w) !important; max-height: none !important;
+    transform: none !important; border-radius: 0 !important; border-left: 1px solid var(--line);
+    box-shadow: -6px 0 24px rgba(0,0,0,.06); z-index: 25; animation: side-in .2s ease-out !important;
+  }
+  .sheet.side .handle { display: none; }
 
   /* 바텀시트 → 가운데 창 */
   .sheet {

@@ -37,18 +37,6 @@ export function Login() {
     if (signup && !data.session) setInfo('가입은 됐지만 이메일 인증이 켜져 있어요. Supabase에서 Confirm email을 끄고 로그인해 주세요');
   }
 
-  async function sendLink() {
-    if (!email.trim()) { setErr('이메일을 먼저 입력해 주세요'); return; }
-    setBusy(true); setErr(''); setInfo('');
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin },
-    });
-    setBusy(false);
-    if (error) setErr(korean(error.message));
-    else setInfo('메일로 로그인 링크를 보냈어요. 로그인한 뒤 설정에서 비밀번호를 정해 주세요');
-  }
-
   return (
     <div className="page">
       <div className="hero">
@@ -84,14 +72,6 @@ export function Login() {
           {busy ? <span className="spinner" /> : signup ? '가입하고 시작하기' : '로그인'}
         </button>
       </form>
-      {!signup && (
-        <p className="hint" style={{ textAlign: 'center', marginTop: 16 }}>
-          예전에 메일 링크로 가입해서 비밀번호가 없다면{' '}
-          <button style={{ textDecoration: 'underline', color: 'var(--text)', fontSize: 13 }} disabled={busy} onClick={sendLink}>
-            메일 링크로 로그인
-          </button>
-        </p>
-      )}
     </div>
   );
 }

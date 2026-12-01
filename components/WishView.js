@@ -39,7 +39,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     if (error) setErr(noDoneOnCol(error) ? DONE_ON_HINT : error.message);
     return !error;
   }
-  // 할 날: 캘린더 To Do(plans)에 이 위시가 붙은 일정으로 저장 (DB 칸 추가 없이 캘린더와 같이 씀)
+  // 할 날: 캘린더 우리 일정(plans)에 이 위시가 붙은 일정으로 저장 (DB 칸 추가 없이 캘린더와 같이 씀)
   const [planDay, setPlanDay] = useState(plan?.day || '');
   async function changePlanDay(v) {
     const prev = planDay;
@@ -101,7 +101,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   if (mode === 'read') {
     const linked = placeIds.map((id) => places.find((p) => p.id === id)).filter(Boolean);
     return (
-      <Sheet title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}>
+      <Sheet side title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}>
         {extractTags(wish.content).length > 0 && (
           <div className="wish-tags" style={{ margin: '0 0 8px' }}>
             {extractTags(wish.content).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
@@ -111,7 +111,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
         <div className="hint" style={{ margin: '6px 2px 14px' }}>{[writer, fmtDate(wish.created_at)].filter(Boolean).join(' · ')}</div>
         {!wish.done && (
           <div className="field wish-done-on">
-            <label htmlFor="wish-plan-day">📅 할 날 <span style={{ fontWeight: 400 }}>· 캘린더 To Do에 들어가요</span></label>
+            <label htmlFor="wish-plan-day">📅 할 날 <span style={{ fontWeight: 400 }}>· 캘린더 우리 일정에 들어가요</span></label>
             <div className="wish-plan-row">
               <input id="wish-plan-day" className="input" type="date" value={planDay} min={todayYmd()} disabled={busy}
                 onChange={(e) => changePlanDay(e.target.value)} />
@@ -150,7 +150,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   }
 
   return (
-    <Sheet title="위시 수정" onClose={() => onChanged(null)}>
+    <Sheet side title="위시 수정" onClose={() => onChanged(null)}>
       <AutoTextarea minRows={5} className="wish-input" value={text} onChange={(e) => setText(e.target.value)} />
       {text.trim() !== wish.content && (
         <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !text.trim()} onClick={save}>
@@ -189,8 +189,9 @@ function BookingChip({ b, onClick }) {
   );
 }
 
+// focusWishId: 다른 화면(캘린더 우리 일정)에서 눌러 들어온 위시 → 불러오면 그 위시 상세를 바로 엶
 export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher,
-  bookings = [], onReloadBookings }) {
+  bookings = [], onReloadBookings, focusWishId, onFocused }) {
   const [bookingSheet, setBookingSheet] = useState(null);
   const bookingsOf = (wid) => bookings.filter((b) => b.wish_id === wid);
   const [wishes, setWishes] = useState([]);
@@ -267,6 +268,12 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const activeTag = tagCounts.some(([t]) => t === tag) ? tag : 'all';
   const shown = activeTag === 'all' ? inView : inView.filter((w) => extractTags(w.content).includes(activeTag));
   const editing = wishes.find((w) => w.id === editingId);
+  useEffect(() => {
+    if (!focusWishId || !loaded) return;
+    const w = wishes.find((x) => x.id === focusWishId);
+    if (w) { setView(w.done ? 'done' : 'todo'); setEditingId(w.id); }
+    onFocused?.();
+  }, [focusWishId, loaded, wishes, onFocused]);
 
   return (
     <div className="screen">
