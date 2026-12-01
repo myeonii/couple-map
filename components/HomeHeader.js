@@ -178,50 +178,87 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
   );
 }
 
-// 지난 한마디: 누르면 펼쳐서 최근 것부터 (그때 달린 답글도 같이)
-const HISTORY_LIMIT = 30;
+// 지난 쪽지: 최근 FIRST개 → '더보기'로 MORE개씩 DB에서 이어서 불러옴 (쌓여도 한 번에 다 안 읽음)
+// 달마다 묶고, 한 줄씩. 답글은 💬 개수만, 줄을 누르면 글 전체·답글 펼침
+const NOTES_FIRST = 5;
+const NOTES_MORE = 10;
 function NoteHistory({ couple, userId, members }) {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(null); // null = 아직 안 읽음
-  const [repliesOf, setRepliesOf] = useState({});
+  const [items, setItems] = useState(null);   // null = 아직 안 읽음
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [repliesOf, setRepliesOf] = useState({}); // note_at(ms) → 답글들
+  const [openId, setOpenId] = useState(null);     // 답글 펼친 쪽지
   const [setupErr, setSetupErr] = useState(false);
   const nick = (id) => (id === userId ? '나' : members.find((m) => m.user_id === id)?.nickname || '상대');
+  const key = (iso) => new Date(iso).getTime();
 
-  async function load() {
-    const { data, error } = await supabase.from('notes').select('*')
-      .eq('couple_id', couple.id).order('note_at', { ascending: false }).limit(HISTORY_LIMIT + 1);
-    if (error) { setSetupErr(true); setItems([]); return; }
-    // 지금 붙어 있는 한마디는 위에 따로 보이니 빼고
-    const past = (data || []).filter((h) => !(couple.note && h.note_at && new Date(h.note_at).getTime() === new Date(couple.note_at).getTime()))
-      .slice(0, HISTORY_LIMIT);
-    setItems(past);
-    if (past.length && REPLIES_ON) {
+  async function loadMore() {
+    if (loading) return;
+    setLoading(true);
+    const from = items?.length || 0;
+    const size = from ? NOTES_MORE : NOTES_FIRST;
+    // 지금 붙어 있는 쪽지는 위에 따로 보이니 빼고
+    let q = supabase.from('notes').select('*').eq('couple_id', couple.id).order('note_at', { ascending: false });
+    if (couple.note && couple.note_at) q = q.neq('note_at', couple.note_at);
+    const { data, error } = await q.range(from, from + size - 1);
+    if (error) { setSetupErr(true); setItems([]); setLoading(false); return; }
+    const chunk = data || [];
+    setItems([...(items || []), ...chunk]);
+    setHasMore(chunk.length === size);
+    if (chunk.length && REPLIES_ON) {
       const { data: rs } = await supabase.from('note_replies').select('*').eq('couple_id', couple.id)
-        .in('note_at', past.map((h) => h.note_at)).order('created_at');
+        .in('note_at', chunk.map((h) => h.note_at)).order('created_at');
       const m = {};
-      (rs || []).forEach((r) => { (m[new Date(r.note_at).getTime()] ||= []).push(r); });
-      setRepliesOf(m);
+      (rs || []).forEach((r) => { (m[key(r.note_at)] ||= []).push(r); });
+      setRepliesOf((prev) => ({ ...prev, ...m }));
     }
+    setLoading(false);
   }
+
+  // 달 제목: 올해면 '12월', 아니면 '2025년 11월'
+  const thisYear = new Date().getFullYear();
+  const monthOf = (iso) => {
+    const d = new Date(iso);
+    return d.getFullYear() === thisYear ? `${d.getMonth() + 1}월` : `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+  };
+  const dayOf = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}.${d.getDate()}`; };
 
   return (
     <div className="note-history">
-      <button className="note-history-toggle" onClick={() => { if (!open && items === null) load(); setOpen(!open); }}>
+      <button className="note-history-toggle" onClick={() => { if (!open && items === null) loadMore(); setOpen(!open); }}>
         🗂 지난 쪽지 {open ? '접기' : '보기'}
       </button>
       {open && (
         setupErr ? <div className="hint">지난 쪽지를 남기려면 schema.sql 전체를 SQL Editor에서 실행해 주세요</div>
           : items === null ? <div className="hint">불러오는 중…</div>
             : items.length === 0 ? <div className="hint">아직 지난 쪽지가 없어요. 이제부터 붙이는 쪽지가 여기 쌓여요</div>
-              : items.map((h) => (
-                <div key={h.id} className="note-past">
-                  <div className="note-past-body">{h.body}</div>
-                  <div className="note-past-meta">{nick(h.created_by)} · {new Date(h.note_at).toLocaleDateString('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric' })}</div>
-                  {(repliesOf[new Date(h.note_at).getTime()] || []).map((r) => (
-                    <div key={r.id} className="note-past-reply"><b>{nick(r.created_by)}</b> {r.body}</div>
-                  ))}
-                </div>
-              ))
+              : <>
+                {items.map((h, i) => {
+                  const rs = repliesOf[key(h.note_at)] || [];
+                  const m = monthOf(h.note_at);
+                  const showMonth = i === 0 || monthOf(items[i - 1].note_at) !== m;
+                  const opened = openId === h.id;
+                  return (
+                    <div key={h.id}>
+                      {showMonth && <div className="note-month">{m}</div>}
+                      <button className={`note-past ${opened ? 'open' : ''}`} onClick={() => setOpenId(opened ? null : h.id)}
+                        aria-expanded={opened}>
+                        <span className="note-past-body">{h.body}</span>
+                        <span className="note-past-meta">{nick(h.created_by)} · {dayOf(h.note_at)}{rs.length > 0 && <b> 💬{rs.length}</b>}</span>
+                      </button>
+                      {opened && rs.map((r) => (
+                        <div key={r.id} className="note-past-reply"><b>{nick(r.created_by)}</b> {r.body}</div>
+                      ))}
+                    </div>
+                  );
+                })}
+                {hasMore && (
+                  <button className="btn sm block note-more" disabled={loading} onClick={loadMore}>
+                    {loading ? <span className="spinner dark" /> : '더보기'}
+                  </button>
+                )}
+              </>
       )}
     </div>
   );

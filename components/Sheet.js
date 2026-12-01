@@ -6,7 +6,8 @@ const isWide = () => window.matchMedia('(min-width: 900px)').matches;
 // compact: 한두 줄짜리 입력 창용 (아래 여백·머리 줄을 줄여서 키보드 위에 작게)
 // panel: PC 지도 오른쪽 칸 안에 넣을 때. 어두운 바탕·스크롤 잠금 없이 머리·본문만
 // side: PC(900px 이상)에선 가운데 창 대신 화면 오른쪽 한 면에 붙는 칸 (위시·캘린더 날짜). 폰에선 보통 바텀시트
-export default function Sheet({ title, onClose, children, compact = false, panel = false, side = false }) {
+// footer: 스크롤되는 본문 밖, 창 맨 아래에 붙는 칸 (저장 버튼 등)
+export default function Sheet({ title, onClose, children, compact = false, panel = false, side = false, footer = null }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -45,7 +46,8 @@ export default function Sheet({ title, onClose, children, compact = false, panel
           <h2>{title}</h2>
           <button className="x" onClick={onClose} aria-label="닫기">✕</button>
         </div>
-        <div className="sheet-body">{children}</div>
+        <div className={`sheet-body ${footer ? 'has-footer' : ''}`}>{children}</div>
+        {footer && <div className="sheet-footer">{footer}</div>}
       </div>
     </>
   );

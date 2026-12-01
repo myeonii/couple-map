@@ -113,7 +113,12 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
   }
 
   return (
-    <Sheet title="장소 추가" onClose={onClose}>
+    // 저장 버튼은 스크롤 영역 밖 창 아래칸(footer)에: 스크롤해도 내용을 가리지 않고 늘 보임
+    <Sheet title="장소 추가" onClose={onClose} footer={cands.length > 0 && !busy && (
+      <button className="btn primary block" onClick={save} disabled={busy}>
+        저장하기{cands[pick] ? ` · ${cands[pick].name}` : ''}
+      </button>
+    )}>
       {/* 링크·공유 문구·장소 이름 모두 이 한 칸에 */}
       <AutoTextarea minRows={2} placeholder={'지도 앱 공유 링크 붙여넣기 또는 장소 이름\n예) https://naver.me/xxxx · 연남동 파스타'}
         value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="search"
@@ -168,12 +173,6 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
           <div className="field">
             <label>메모 (선택)</label>
             <AutoTextarea minRows={3} placeholder="예: 웨이팅 김, 크림파스타 추천" value={memo} onChange={(e) => setMemo(e.target.value)} />
-          </div>
-          {/* 저장 버튼은 창 아래에 붙어 있음 (스크롤 안 내려도 보이게) */}
-          <div className="add-save-bar">
-            <button className="btn primary block" onClick={save} disabled={busy}>
-              저장하기{cands[pick] ? ` · ${cands[pick].name}` : ''}
-            </button>
           </div>
         </>
       )}
