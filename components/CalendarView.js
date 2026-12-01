@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { todayYmd } from '@/lib/dday';
 import {
-  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind,
+  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind, vacationSlots,
 } from '@/lib/calendar';
 import Sheet from './Sheet';
 
@@ -447,6 +447,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
   // 티켓은 날짜 지정(공연·예약)만, 그 시작날 하루에만 (기간 내내 깔지 않음). 유효기간 티켓은 안 보여 줌
   const bothOff = (d) => members.length === 2 && members.every((m) => isOffKind(byDay[d]?.[m.user_id]));
   const nickOf = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
+  const isVac = (d, uid) => byDay[d]?.[uid] === 'vacation';
   const go = (delta) => setYm(shiftMonth(ym.year, ym.month, delta));
 
   return (
@@ -490,10 +491,17 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
                 {isDate && <span className="cal-date-heart" aria-label="데이트">♥</span>}
                 {hol && <span className="cal-hol">{hol}</span>}
               </div>
-              {shiftWorkers.map((m) => <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
-              {/* 평일 근무하는 사람은 휴가일 때만 칸에 표시 */}
-              {members.filter((m) => !shiftWorkers.includes(m) && byDay[ymd]?.[m.user_id] === 'vacation')
-                .map((m) => <ShiftPill key={m.user_id} kind="vacation" label={`${nickOf(m)} 휴가`} />)}
+              {/* 휴가는 알약 대신 이어지는 얇은 띠 (이름은 첫날·주 첫날에만) */}
+              {vacationSlots(ymd, members.map((m) => m.user_id), isVac).map((v) => {
+                if (v.gap) return <div key={v.id} className="cal-vac gap" />;
+                const m = members.find((x) => x.user_id === v.id);
+                return (
+                  <div key={v.id} className={`cal-vac ${v.start ? 'start' : ''} ${v.end ? 'end' : ''}`}>
+                    {v.start ? `${nickOf(m)} 휴가` : '\u00a0'}
+                  </div>
+                );
+              })}
+              {shiftWorkers.map((m) => byDay[ymd]?.[m.user_id] !== 'vacation' && <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
               {items.slice(0, 2).map((it, i) => <div key={i} className={`cal-bar ${it.k}`}>{it.t}</div>)}
               {items.length > 2 && <div className="cal-more">+{items.length - 2}</div>}
             </button>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern,
+  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern, vacationSlots,
 } from '../lib/calendar.js';
 
 test('달력 칸: 2026년 12월은 11/29(일)부터 5주', () => {
@@ -76,4 +76,19 @@ test('근무표에서 원래 패턴(기준일) 찾기: 대근·휴가가 섞여 
   assert.equal(inferCycleAnchor(rows.slice(0, 3)), null); // 너무 적으면 모름
   // 평일 근무 패턴은 주기가 아니라서 못 찾음
   assert.equal(inferCycleAnchor(fillPattern('weekday', '2026-12-01', 31).map((r) => ({ ...r, kind: r.kind === 'work' ? 'morning' : r.kind }))), null);
+});
+
+test('vacationSlots: 이어진 휴가는 첫날·끝날, 주 경계에서 끊김, 줄 맞춤 빈 자리', () => {
+  // 2026-12-03(목)~12-07(월) A 휴가, 12-04(금) B 휴가
+  const vac = { A: ['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'], B: ['2026-12-04'] };
+  const isVac = (d, id) => (vac[id] || []).includes(d);
+  assert.deepEqual(vacationSlots('2026-12-02', ['A', 'B'], isVac), []);
+  assert.deepEqual(vacationSlots('2026-12-03', ['A', 'B'], isVac), [{ id: 'A', start: true, end: false }]);
+  assert.deepEqual(vacationSlots('2026-12-04', ['A', 'B'], isVac),
+    [{ id: 'A', start: false, end: false }, { id: 'B', start: true, end: true }]);
+  assert.deepEqual(vacationSlots('2026-12-05', ['A', 'B'], isVac), [{ id: 'A', start: false, end: true }]); // 토요일
+  assert.deepEqual(vacationSlots('2026-12-06', ['A', 'B'], isVac), [{ id: 'A', start: true, end: false }]); // 일요일
+  // B만 휴가인 날: A 자리는 비워 둠
+  assert.deepEqual(vacationSlots('2026-12-04', ['B', 'A'], (d, id) => id === 'A' && d === '2026-12-04'),
+    [{ id: 'B', gap: true }, { id: 'A', start: true, end: true }]);
 });

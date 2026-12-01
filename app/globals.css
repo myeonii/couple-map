@@ -522,6 +522,12 @@ a { color: inherit; text-decoration: none; }
 .cal-bar.booking { background: #efe8ff; color: #6741d9; }
 .cal-bar.date { background: #ffe3ec; color: #c2255c; }
 .cal-more { font-size: 10px; color: var(--sub); }
+/* 휴가 띠: 옆 칸과 이어지게 칸 안쪽 여백만큼 늘림. 첫날·끝날만 둥글게 */
+.cal-vac { align-self: stretch; margin: 0 -2px; height: 15px; padding: 0 4px; background: #b2f2bb; color: #2b8a3e;
+  font-size: 10px; font-weight: 700; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.cal-vac.start { margin-left: 0; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+.cal-vac.end { margin-right: 0; border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+.cal-vac.gap { background: none; }
 /* 날짜 창 */
 .cal-hol-title { color: #e5484d; font-size: 15px; }
 .cal-both-note { background: #fff4f0; color: #c2492b; border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
