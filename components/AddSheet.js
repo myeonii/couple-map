@@ -98,6 +98,19 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
   }
 
   const cands = result?.candidates || [];
+  // 검색 결과가 없을 때: 카카오맵에서 찾아 공유 링크 가져오기 / 이름만으로 저장
+  const noResult = !!result && !busy && cands.length === 0;
+  const qText = text.trim().split(/\r?\n/)[0].slice(0, 40);
+  async function saveNameOnly() {
+    if (!qText || busy) return;
+    setBusy(true); setErr('');
+    const { data, error } = await supabase.from('places').insert({
+      couple_id: coupleId, source: 'manual', name: qText, theme, memo: memo.trim() || null, created_by: userId,
+    }).select('id').single();
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    onSaved(qText, data.id);
+  }
 
   return (
     <Sheet title="장소 추가" onClose={onClose}>
@@ -114,20 +127,33 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
 
       {err && <div className="error">{err}</div>}
 
+      {noResult && /^https?:\/\//i.test(text.trim()) === false && qText && (
+        <div className="add-none">
+          <div className="add-none-title">못 찾았어요 😢 이렇게 해 볼까요?</div>
+          <a className="btn sm block" href={`https://map.kakao.com/?q=${encodeURIComponent(qText)}`} target="_blank" rel="noopener noreferrer">
+            🗺️ 카카오맵에서 찾아보기 ›
+          </a>
+          <p className="hint">찾은 곳에서 <b>공유 → 링크 복사</b> 후 돌아와 <b>📋 붙여넣기</b>를 누르면 돼요</p>
+          <button className="btn sm block" disabled={busy} onClick={saveNameOnly}>📝 '{qText}' 이름만으로 저장 (지도엔 안 떠요)</button>
+        </div>
+      )}
+
       {cands.length > 0 && !busy && (
         <>
           <div className="field">
-            <label>어느 곳인가요?</label>
-            {cands.slice(0, 6).map((c, i) => (
-              <button key={c.kakaoId} className={`cand ${pick === i ? 'on' : ''}`} onClick={() => choose(i)}>
-                <span className="radio" />
-                <span>
-                  <div className="name">{c.name}</div>
-                  <div className="meta">{c.address}</div>
-                  <div className="meta">{c.category?.split(' > ').slice(-2).join(' · ')}</div>
-                </span>
-              </button>
-            ))}
+            <label>어느 곳인가요? <span style={{ fontWeight: 400 }}>· {Math.min(cands.length, 6)}곳</span></label>
+            {/* 후보는 한 줄씩, 많으면 이 안에서만 스크롤 (저장 버튼까지 안 내려가도 되게) */}
+            <div className="cand-list">
+              {cands.slice(0, 6).map((c, i) => (
+                <button key={c.kakaoId} className={`cand compact ${pick === i ? 'on' : ''}`} onClick={() => choose(i)}>
+                  <span className="radio" />
+                  <span className="cand-body">
+                    <span className="name">{c.name}</span>
+                    <span className="meta">{[c.sigungu || c.address, c.category?.split(' > ').slice(-1)[0]].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
           <div className="field">
             <label>테마</label>
@@ -143,7 +169,12 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
             <label>메모 (선택)</label>
             <AutoTextarea minRows={3} placeholder="예: 웨이팅 김, 크림파스타 추천" value={memo} onChange={(e) => setMemo(e.target.value)} />
           </div>
-          <button className="btn primary block" onClick={save} disabled={busy}>저장하기</button>
+          {/* 저장 버튼은 창 아래에 붙어 있음 (스크롤 안 내려도 보이게) */}
+          <div className="add-save-bar">
+            <button className="btn primary block" onClick={save} disabled={busy}>
+              저장하기{cands[pick] ? ` · ${cands[pick].name}` : ''}
+            </button>
+          </div>
         </>
       )}
     </Sheet>

@@ -185,7 +185,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
         </button>
       )}
       <div style={{ height: 14 }} />
-      <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={() => setAdding(true)} />
+      <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={(q) => setAdding({ q })} />
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
       {!wish.done && (
         <div className="field wish-done-on">
@@ -234,7 +234,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
       {err && <div className="error">{err}</div>}
       <button className="btn block danger" disabled={busy} onClick={remove}>삭제</button>
       {adding && (
-        <AddSheet coupleId={coupleId} userId={userId} onClose={() => setAdding(false)}
+        <AddSheet coupleId={coupleId} userId={userId} initialText={adding?.q || ''} onClose={() => setAdding(false)}
           onSaved={(name, id) => linkNew(name, id, false)}
           onExisting={(name, id) => linkNew(name, id, true)} />
       )}
@@ -416,8 +416,9 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           );
         })}
         {shown.length > limit && (
-          <button className="btn block list-more" onClick={() => setLimit(limit + MORE)}>
-            더보기 <span className="list-more-n">{shown.length - limit}개 더</span>
+          // 첫 '더보기'는 MORE개 더, 두 번째는 나머지 전부
+          <button className="btn block list-more" onClick={() => setLimit(limit > PAGE ? Infinity : limit + MORE)}>
+            {limit > PAGE ? '전부 보기' : '더보기'} <span className="list-more-n">{shown.length - limit}개 더</span>
           </button>
         )}
       </div>

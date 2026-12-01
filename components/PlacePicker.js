@@ -26,23 +26,25 @@ export default function PlacePicker({ places, value, onChange, disabled, onAddNe
           ))}
         </div>
       )}
-      {onAddNew && <button className="btn sm block add-new-place" disabled={disabled} onClick={onAddNew}>＋ 새 장소 검색해서 바로 추가</button>}
-      {places.length > 0 && (
-        <>
-          <input className="input" placeholder={selected.length ? '장소 더 추가하기' : '저장한 장소 이름으로 찾기'}
-            value={q} onChange={(e) => setQ(e.target.value)} />
-          {matches.map((p) => (
-            <button key={p.id} className="cand" style={{ marginTop: 8 }} disabled={disabled}
-              onClick={() => { onChange([...value, p.id]); setQ(''); }}>
-              <div>
-                <div className="name">{emoji(p)} {p.name}</div>
-                <div className="meta">{p.address}</div>
-              </div>
-            </button>
-          ))}
-          {query && matches.length === 0 && <p className="hint">저장한 곳 중엔 없어요. 위 버튼으로 새로 추가해 보세요</p>}
-        </>
+      {/* 입력칸 하나: 저장한 곳에서 먼저 찾고, 맨 아래 '새로 검색해서 추가'(친 이름으로 바로 검색) */}
+      <input className="input" placeholder={selected.length ? '장소 더 붙이기 · 이름으로 찾기' : '장소 이름으로 찾기'}
+        value={q} onChange={(e) => setQ(e.target.value)} disabled={disabled} />
+      {matches.map((p) => (
+        <button key={p.id} className="cand" style={{ marginTop: 8 }} disabled={disabled}
+          onClick={() => { onChange([...value, p.id]); setQ(''); }}>
+          <div>
+            <div className="name">{emoji(p)} {p.name}</div>
+            <div className="meta">{p.address}</div>
+          </div>
+        </button>
+      ))}
+      {onAddNew && query && (
+        <button className="btn sm block add-new-place" style={{ marginTop: 8 }} disabled={disabled}
+          onClick={() => { onAddNew(q.trim()); setQ(''); }}>
+          🔎 '{q.trim()}' 새로 검색해서 추가
+        </button>
       )}
+      {!onAddNew && query && matches.length === 0 && <p className="hint">저장한 곳 중엔 없어요</p>}
     </div>
   );
 }
