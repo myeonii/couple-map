@@ -27,7 +27,7 @@ function loadKakao() {
 
 // 핀 묶음(클러스터): 이 축척보다 넓게 볼 때만 가까운 핀을 숫자 동그라미로 묶음
 const CLUSTER_MIN_LEVEL = 7; // 축척 7(약 1km 눈금)부터 묶음. 6 이하로 가까이 보면 다 핀으로
-const PEEK_LIFT = 55;  // 핀을 누르면 지도 가운데보다 이만큼(px) 위에 오게 (아래 미니 카드 자리)
+const PEEK_LIFT = 25;  // 핀을 누르면 지도 가운데보다 이만큼(px) 위에 오게 (아래 미니 카드와 위 내 근처 줄 사이)
 const LIST_H = 130;    // 묶음 목록 카드 높이(대략, px). 확대할 때 이 위쪽 화면에 핀들을 맞춤
 const CLUSTER_ZOOM_MIN = 4; // 묶음을 눌렀을 때 이보다 더 확대하지는 않음 (축척 4 ≈ 100m)
 // 묶인 개수가 많을수록 크고 진하게: 2~3 / 4~6 / 7~11 / 12~19 / 20+
@@ -344,20 +344,21 @@ export default function MapView({ places, allPlaces, theme, setTheme, onSelect, 
     <div className="screen home-screen">
       {header}
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
-      {nearWant.length > 0 && (
-        <div className="near-strip" aria-label="내 근처 가고싶은 곳">
-          <span className="near-strip-label">📍 내 근처</span>
-          {nearWant.map(({ p, km }) => (
-            <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
-              <ThemeIcon theme={p.theme} size={15} />
-              <span className="near-name">{p.name}</span>
-              <span className="near-km">{formatDistance(km)}</span>
-            </button>
-          ))}
-        </div>
-      )}
       <div className="map-card">
         <div ref={el} className="map" />
+        {/* 내 근처 가고싶은 곳: 지도 위쪽에 떠 있는 한 줄 */}
+        {nearWant.length > 0 && (
+          <div className="near-strip" aria-label="내 근처 가고싶은 곳">
+            <span className="near-strip-label">📍 내 근처</span>
+            {nearWant.map(({ p, km }) => (
+              <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
+                <ThemeIcon theme={p.theme} size={15} />
+                <span className="near-name">{p.name}</span>
+                <span className="near-km">{formatDistance(km)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
         {!peek && clusterPlaces.length > 0 && (
           <div className="peek-card cluster-card">
