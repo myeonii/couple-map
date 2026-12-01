@@ -514,9 +514,11 @@ a { color: inherit; text-decoration: none; }
 .cal-sub-toggle.on { background: #fff4e6; color: #d9480f; outline: 2px solid #ffa94d; }
 .cal-free-link { font-size: 12px; color: var(--sub); text-decoration: underline; padding: 0; }
 .shift-pill.sm { min-width: 0; height: 26px; padding: 0 10px; }
-/* 달력 칸 막대: 은은한 바탕 + 같은 계열 진한 글씨 (꽉 찬 색은 부담스러워서). To Do 주황, 티켓 보라, 데이트 분홍 */
+/* 달력 칸 막대: 은은한 바탕 + 같은 계열 진한 글씨 (꽉 찬 색은 부담스러워서). 기본(개인 일정) 주황, To Do 파랑, 데이트 분홍 */
 .cal-bar { width: 100%; font-size: 11px; font-weight: 700; line-height: 17px; padding: 0 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: #ffe8df; color: #d9480f; }
+/* To Do는 파랑: 둘 다 쉬는 날 칸 바탕(연한 주황)과 겹쳐 안 보이던 것 */
+.cal-bar.plan { background: #e1edff; color: #1c5fc9; }
 .cal-bar.booking { background: #efe8ff; color: #6741d9; }
 .cal-bar.date { background: #ffe3ec; color: #c2255c; }
 .cal-more { font-size: 10px; color: var(--sub); }
