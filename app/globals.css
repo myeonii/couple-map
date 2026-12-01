@@ -204,7 +204,7 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg2); box-shadow: 0 6px 24px rgba(0,0,0,.08); border: 1px solid rgba(0,0,0,.04);
 }
 .map-card .fab-loc { bottom: 14px; right: 14px; }
-.pin.on .bubble { transform: rotate(-45deg) scale(1.22); box-shadow: 0 0 0 5px #1d1d1f, 0 4px 10px rgba(0,0,0,.3); }
+.pin.on .bubble { transform: rotate(-45deg) scale(1.22); box-shadow: 0 0 0 4px rgba(29,29,31,.85), 0 4px 10px rgba(0,0,0,.3); }
 .pin.on .label { background: var(--text); color: #fff; }
 .pin.on { z-index: 3; position: relative; }
 /* 별: 회색 별 위에 노란 별을 width%만큼 덮어서 반 별 표현 */
