@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern, personSlot,
+  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern, personSlot, planLinks, nextBothOff,
 } from '../lib/calendar.js';
 
 test('달력 칸: 2026년 12월은 11/29(일)부터 5주', () => {
@@ -83,4 +83,25 @@ test('personSlot: 누가 보든 같은 사람은 같은 색 번호', () => {
   assert.equal(personSlot(['a', 'b'], 'b'), 1);
   assert.equal(personSlot(['b', 'a'], 'b'), 1);
   assert.equal(personSlot(['a', 'b'], 'zz'), 0); // 모르는 사람은 0
+});
+
+test('planLinks: 예전 한 개 칸과 여러 개 칸을 합쳐 중복 없이', () => {
+  assert.deepEqual(planLinks({ place_id: 'p1', wish_id: null }), { placeIds: ['p1'], wishIds: [] });
+  assert.deepEqual(planLinks({ place_id: 'p1', place_ids: ['p1', 'p2'], wish_ids: ['w1', 'w2'] }),
+    { placeIds: ['p1', 'p2'], wishIds: ['w1', 'w2'] });
+  assert.deepEqual(planLinks({}), { placeIds: [], wishIds: [] });
+});
+
+test('nextBothOff: 둘 다 쉬는 가장 가까운 날', () => {
+  // 2026-12-01(화)부터. A는 교대(근무표), B는 평일 근무
+  const shifts = [
+    { day: '2026-12-01', user_id: 'A', kind: 'off' },      // B는 화요일 근무
+    { day: '2026-12-05', user_id: 'A', kind: 'morning' },  // 토요일인데 A 근무
+    { day: '2026-12-06', user_id: 'A', kind: 'vacation' }, // 일요일, A 휴가 → 둘 다 쉼
+  ];
+  assert.equal(nextBothOff(shifts, ['A', 'B'], ['A'], '2026-12-01'), '2026-12-06');
+  // B가 화요일에 휴가면 첫날
+  assert.equal(nextBothOff([...shifts, { day: '2026-12-01', user_id: 'B', kind: 'vacation' }], ['A', 'B'], ['A'], '2026-12-01'), '2026-12-01');
+  // 교대 근무 기록이 없으면 못 찾음
+  assert.equal(nextBothOff([], ['A', 'B'], ['A'], '2026-12-01', 10), null);
 });

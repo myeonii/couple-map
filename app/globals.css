@@ -474,6 +474,29 @@ a { color: inherit; text-decoration: none; }
 .plan-head h1 { margin: 0; }
 .plan-title { display: flex; align-items: center; gap: 12px; }
 .title-bear { flex: none; width: 52px; height: 45px; margin: -12px 0 -9px; pointer-events: none; user-select: none; }
+/* ---------- 먼작귀 이스터에그 (제목 옆 그림) ---------- */
+.easter { position: relative; display: inline-flex; flex: none; }
+/* 말풍선·하트 문구는 홈 '다음 데이트' 줄과 같은 본문 기본 글꼴(13px·보통 굵기). body에 띄워 제목 글꼴과 무관 */
+.easter-bubble, .easter-burst-card { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif; letter-spacing: normal; }
+.easter-btn { display: inline-flex; padding: 0; background: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } /* 두 번 눌러도 화면 확대 안 되게 */
+.easter-hop { animation: easter-hop .45s cubic-bezier(.3,1.6,.5,1); transform-origin: 50% 100%; }
+@keyframes easter-hop { 0% { transform: none; } 35% { transform: translateY(-8px) rotate(-6deg) scale(1.06); } 70% { transform: translateY(0) rotate(4deg); } 100% { transform: none; } }
+.easter-bubble {
+  position: fixed; z-index: 45; /* body에 띄우고 위치(top·left)는 그림 아래로 계산 */
+  width: max-content; max-width: min(260px, 80vw); padding: 10px 12px; border-radius: 14px; background: #fff;
+  box-shadow: 0 6px 22px rgba(0,0,0,.16); color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: normal;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; animation: easter-pop .2s ease-out; white-space: normal;
+}
+.easter-bubble::before { content: ''; position: absolute; top: -6px; left: var(--arrow, 18px); width: 12px; height: 12px; background: #fff; transform: rotate(45deg); border-radius: 2px; }
+.easter-text { position: relative; word-break: keep-all; }
+.easter-action { position: relative; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--point-soft); color: var(--point); font-size: 12.5px; font-weight: 700; }
+@keyframes easter-pop { from { opacity: 0; transform: translateY(-4px) scale(.96); } }
+.easter-rain { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; display: grid; place-items: center; }
+.easter-heart { position: absolute; top: -40px; animation: easter-fall 2.4s ease-in forwards; }
+@keyframes easter-fall { to { transform: translateY(110vh) rotate(25deg); opacity: .9; } }
+.easter-burst-card { position: relative; padding: 14px 22px; border-radius: 18px; background: rgba(255,255,255,.95); box-shadow: 0 10px 40px rgba(240,101,149,.3); color: #c2255c; font-size: 20px; font-weight: 800; animation: easter-pop2 .3s cubic-bezier(.3,1.6,.5,1); }
+@keyframes easter-pop2 { from { opacity: 0; transform: scale(.7); } }
+
 .visited-toggle.ticket.on { background: #6741d9; }
 /* 위시: 개수 + 오른쪽 '해본 것' 칩 */
 .wish-filter-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
@@ -500,7 +523,7 @@ a { color: inherit; text-decoration: none; }
 .cal-date { width: 100%; display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; padding: 0 2px; min-width: 0; }
 .cal-hol { font-size: 9px; color: #e5484d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cal-date-heart { color: #f06595; font-size: 12px; line-height: 1; }
-.cal-date-vac { font-size: 11px; line-height: 1; flex: none; letter-spacing: -2px; }
+.cal-date-vac { font-size: 11px; line-height: 1; flex: none; }
 .cal-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px calc(var(--tab-h) + 40px); }
 .cal-foot .hint { margin: 2px 0 0; line-height: 1.7; }
 /* 근무 칩: 모닝 노랑, 야간 까망, 비 빨간 글씨 (근무표 앱과 같은 느낌) */
@@ -516,7 +539,8 @@ a { color: inherit; text-decoration: none; }
 .cal-base { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sub); margin-right: 4px; }
 .cal-sub-toggle { height: 30px; padding: 0 10px; border-radius: 15px; background: var(--bg2); font-size: 13px; font-weight: 600; color: var(--sub); white-space: nowrap; }
 .cal-sub-toggle.on { background: #fff4e6; color: #d9480f; outline: 2px solid #ffa94d; }
-.cal-free-link { font-size: 12px; color: var(--sub); text-decoration: underline; padding: 0; }
+/* 휴가 켜기는 대근(주황)과 달리 초록: '나 휴가' 버튼과 같은 색 */
+.cal-sub-toggle.vac.on { background: #d3f9d8; color: #2b8a3e; outline-color: #8ce99a; }
 .shift-pill.sm { min-width: 0; height: 26px; padding: 0 10px; }
 /* 달력 칸 막대: 은은한 바탕 + 같은 계열 진한 글씨 (꽉 찬 색은 부담스러워서). 기본(개인 일정) 주황, 우리 일정 파랑, 데이트 분홍 */
 .cal-bar { width: 100%; font-size: 11px; font-weight: 700; line-height: 17px; padding: 0 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -533,7 +557,7 @@ a { color: inherit; text-decoration: none; }
 .cal-shift-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cal-shift-row b { width: 52px; flex: none; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-shift-pick { display: flex; gap: 6px; flex-wrap: wrap; }
-.cal-shift-pick button { border-radius: 14px; padding: 2px; outline: 2px solid transparent; }
+.cal-shift-pick button:not(.cal-sub-toggle) { border-radius: 14px; padding: 2px; outline: 2px solid transparent; }
 .cal-shift-pick button.on { outline-color: var(--point); }
 .cal-shift-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cal-shift-pick { align-items: center; gap: 4px; }
@@ -553,8 +577,22 @@ a { color: inherit; text-decoration: none; }
 .cal-plan-item.personal.p0 .who { color: #c2255c; }
 .cal-plan-item.personal.p1 { background: #d3f4ef; }
 .cal-plan-item.personal.p1 .who { color: #0b7285; }
+.cal-plan-item.personal { align-items: flex-start; }
+.cal-plan-item.personal .who { flex: none; line-height: 22px; }
+.cal-person-items { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cal-person-item { display: flex; align-items: center; gap: 6px; min-height: 22px; }
 .cal-who button.on.p0 { background: #ffe3ec; color: #c2255c; }
 .cal-who button.on.p1 { background: #d3f4ef; color: #0b7285; }
+/* 폰: 칸이 좁아 글씨가 안 보여서 개인 일정은 사람 색 점만 한 줄로 */
+.cal-personal { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; width: 100%; padding-top: 1px; }
+.cal-personal .cal-bar { width: 7px; height: 7px; padding: 0; border-radius: 50%; font-size: 0; line-height: 0; }
+.cal-personal .cal-bar.p0 { background: #e64980; }
+.cal-personal .cal-bar.p1 { background: #1098ad; }
+.cal-personal .cal-bar.dup { display: none; }
+/* 우리 일정 한 줄: 제목은 말줄임, 여러 개면 끝에 +n */
+.cal-bar.one { display: flex; align-items: center; gap: 2px; }
+.cal-bar.one .cal-bar-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cal-bar.one .cal-bar-n { flex: none; font-size: 10px; opacity: .75; }
 .cal-plan-item .t { flex: 1; min-width: 0; word-break: break-all; }
 .cal-plan-link { text-align: left; font-weight: 600; }
 
@@ -580,11 +618,16 @@ a { color: inherit; text-decoration: none; }
 .cal-heart-btn { margin-left: 8px; height: 28px; padding: 0 8px; border-radius: 14px; font-size: 18px; line-height: 1; color: #f06595; }
 .cal-heart-btn.on { background: #ffe3ec; color: #c2255c; font-size: 13px; font-weight: 700; }
 .cal-plan-icons { margin-right: 4px; font-size: 13px; }
+/* 우리 일정에 여러 개 붙었을 때: 제목 아래 눌러서 각 상세로 가는 작은 칩들 */
+.cal-plan-links { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.cal-plan-chip { height: 26px; padding: 0 9px; border-radius: 13px; background: #fff; color: #1c5fc9; font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* 우리 일정 추가 한 줄 */
 .todo-add { display: flex; gap: 6px; align-items: stretch; }
 .todo-add .input { flex: 1; min-width: 0; }
-.todo-add-btn { height: auto; flex: none; }
+.todo-add .btn.todo-add-btn { height: auto; flex: none; } /* .btn.sm(40px)보다 우선해서 옆 입력칸 높이에 맞춤 */
+.todo-add .cal-who { flex: none; margin: 0; } /* 나·상대 토글을 옆 입력칸 높이에 맞춤 */
+.todo-add .cal-who button { height: auto; padding: 0 12px; }
 .todo-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
 /* 우리 일정 붙이기: 버튼 → 검색칸 + 결과 목록 */
@@ -594,7 +637,8 @@ a { color: inherit; text-decoration: none; }
 .todo-search-item:last-of-type { border-bottom: 0; }
 .todo-search-item .sub { color: var(--sub); font-size: 12px; flex: none; }
 /* 근무 칩 고르기: 테두리 대신 고른 칩만 진하게, 나머지는 흐리게. '비'도 연한 바탕 */
-.cal-shift-pick button { outline: 0 !important; padding: 0; }
+/* (휴가·대근 켜고 끄기 버튼은 제외: 여백·테두리가 없어져 칩이 찌그러지던 것) */
+.cal-shift-pick button:not(.cal-sub-toggle) { outline: 0 !important; padding: 0; }
 .cal-shift-pick button .shift-pill { transition: opacity .15s, transform .15s; }
 .cal-shift-pick.has-pick button:not(.on) .shift-pill { opacity: .35; } /* 하나 골랐을 때만 나머지 흐리게 */
 .cal-shift-pick button.on .shift-pill { opacity: 1; transform: scale(1.06); }

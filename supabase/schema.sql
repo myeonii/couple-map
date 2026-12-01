@@ -448,3 +448,11 @@ update public.wishes set done_on = (updated_at at time zone 'Asia/Seoul')::date 
 alter table public.bookings drop constraint if exists bookings_mode_check;
 alter table public.bookings add constraint bookings_mode_check check (
   mode = 'until' or (mode = 'date' and starts_on is not null));
+
+-- =========================================================
+-- 우리 일정 여러 개 붙이기 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   plans.place_ids / wish_ids: 우리 일정 하나에 장소·위시를 여러 개 붙임
+--   (예전 place_id·wish_id는 첫 번째 것으로 같이 채워 둠)
+-- =========================================================
+alter table public.plans add column if not exists place_ids uuid[] not null default '{}';
+alter table public.plans add column if not exists wish_ids  uuid[] not null default '{}';

@@ -13,6 +13,7 @@ import BookingView from '@/components/BookingView';
 import VisitSheet from '@/components/VisitSheet';
 import TabIcon from '@/components/TabIcon';
 import CalendarView from '@/components/CalendarView';
+import EasterArt from '@/components/EasterArt';
 
 export default function Home() {
   const [session, setSession] = useState(undefined); // undefined = 확인 중
@@ -41,6 +42,14 @@ export default function Home() {
     window.__toastT = setTimeout(() => setToastMsg(''), 2200);
   }, []);
   const clearFocusWish = useCallback(() => setFocusWishId(null), []);
+  // 위시 곰을 누르면: 아직 안 한 위시 하나 랜덤 뽑기 → 누르면 그 위시 열기
+  const pickWish = async () => {
+    const { data } = await supabase.from('wishes').select('id, content').eq('done', false);
+    if (!data?.length) return { text: '하고 싶은 걸 하나 적어 볼까요? ✍️' };
+    const w = data[Math.floor(Math.random() * data.length)];
+    const t = w.content.replace(/\s+/g, ' ').trim();
+    return { text: `이거 해볼까? ✍️ ${t.length > 40 ? `${t.slice(0, 40)}…` : t}`, action: { label: '열어 보기', onClick: () => setFocusWishId(w.id) } };
+  };
 
   // 로그인 상태
   useEffect(() => {
@@ -129,7 +138,7 @@ export default function Home() {
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)} closeSignal={closeSignal} resetSignal={resetSignal}
           header={<HomeHeader couple={couple} members={members} userId={session.user.id}
-            onNoteSaved={(m) => { loadCouple(); toast(m); }} />} />
+            onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={() => setTab('calendar')} />} />
       )}
       {tab === 'list' && (
         <ListView places={filtered} allPlaces={places} filters={filters} setFilters={setFilters}
@@ -148,7 +157,7 @@ export default function Home() {
           <div className="plan-head">
             <h1 className="plan-title">
               {planMode === 'booking' ? '티켓' : '위시'}
-              {planMode !== 'booking' && <img className="title-bear" src="/bear-white.png" alt="" width={52} height={45} />}
+              {planMode !== 'booking' && <EasterArt className="title-bear" src="/bear-white.png" width={52} height={45} onTap={pickWish} />}
             </h1>
             <button className={`visited-toggle ticket ${planMode === 'booking' ? 'on' : ''}`} aria-pressed={planMode === 'booking'}
               onClick={() => setPlanMode(planMode === 'booking' ? 'wish' : 'booking')}>

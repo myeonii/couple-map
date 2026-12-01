@@ -4,6 +4,7 @@ import { THEMES, distanceKm, formatDistance } from '@/lib/places';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon from './ThemeIcon';
+import EasterArt from './EasterArt';
 
 function Card({ p, onSelect, dist }) {
   const t = THEMES[p.theme] || THEMES.etc;
@@ -50,6 +51,13 @@ const byVisitedRecent = (a, b) =>
 
 export default function ListView({ places, allPlaces, filters, setFilters, onSelect }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
+  // 토끼를 누르면: 가고싶은 곳 하나 랜덤 뽑기 → 누르면 지도로
+  const pickToday = () => {
+    const want = allPlaces.filter((p) => p.status !== 'visited');
+    if (!want.length) return { text: '아직 가고싶은 곳이 없어요. ＋로 하나 담아 볼까요?' };
+    const p = want[Math.floor(Math.random() * want.length)];
+    return { text: `우사기 pick! 📍 ${p.name}`, action: { label: '보러 가기', onClick: () => onSelect(p) } };
+  };
   const visited = filters.status === 'visited';
   const wantNear = filters.sido === 'near' && !visited; // 다녀온 곳은 최근 순이라 위치 불필요
   const [me, setMe] = useState(null);         // { lat, lng }
@@ -101,7 +109,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   return (
     <div className="screen">
       <div className="topbar">
-        <h1 className="title-with-art">목록 <img className="list-art" src="/rabbit.png" alt="" width={36} height={52} /></h1>
+        <h1 className="title-with-art">목록 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickToday} /></h1>
         <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
         <div className="list-filter-row">
           <SelectChip ariaLabel="지역" on={filters.sido !== 'all'} value={filters.sido}

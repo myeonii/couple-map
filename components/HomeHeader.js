@@ -161,43 +161,17 @@ function ago(iso) {
   return `${Math.round(h / 24)}일 전`;
 }
 
-// 다음 데이트 날짜 고르기
-function NextDateSheet({ couple, onClose, onSaved }) {
-  const [date, setDate] = useState(couple.next_date || '');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-
-  async function save(value) {
-    setBusy(true); setErr('');
-    const { error } = await supabase.from('couples').update({ next_date: value || null }).eq('id', couple.id);
-    setBusy(false);
-    if (error) {
-      setErr(/next_date/.test(error.message) ? "DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '다음 데이트' 블록을 실행해 주세요" : error.message);
-      return;
-    }
-    onSaved(value ? '다음 데이트를 정했어요 💕' : '다음 데이트를 지웠어요');
-  }
-
-  return (
-    <Sheet title="다음 데이트 💕" onClose={onClose}>
-      <input className="input" type="date" min={todayYmd()} value={date} onChange={(e) => setDate(e.target.value)} />
-      {err && <div className="error">{err}</div>}
-      <button className="btn primary block" style={{ marginTop: 12 }} disabled={busy || !date || date === couple.next_date}
-        onClick={() => save(date)}>
-        {busy ? <span className="spinner" /> : '저장'}
-      </button>
-      {couple.next_date && (
-        <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => save('')}>지우기</button>
-      )}
-    </Sheet>
-  );
-}
-
-export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
+export default function HomeHeader({ couple, members, userId, onNoteSaved, onOpenCalendar }) {
   const [editing, setEditing] = useState(false);
-  const [pickingDate, setPickingDate] = useState(false);
   const today = todayYmd();
-  const next = nextDateLabel(couple.next_date, today); // 지났으면 null → '정하기' 안내
+  // 다음 데이트: 캘린더에서 데이트 날(하트)로 표시한 날 중 오늘 이후 가장 가까운 날 (직접 정하는 기능은 없앰)
+  // 캘린더가 하트를 바꾸면 couples.next_date도 바뀌어 실시간으로 다시 읽음
+  const [nextDay, setNextDay] = useState(null);
+  useEffect(() => {
+    supabase.from('plans').select('day').eq('is_date', true).gte('day', today).order('day').limit(1)
+      .then(({ data }) => setNextDay(data?.[0]?.day || null));
+  }, [couple.id, couple.next_date, today]);
+  const next = nextDateLabel(nextDay, today);
   const days = couple.started_on ? dayCount(couple.started_on, today) : null;
   const writer = couple.note_by && members.find((m) => m.user_id === couple.note_by)?.nickname;
 
@@ -239,10 +213,10 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
           {days != null && days > 0 && (
             <span className="home-days" title={`${formatYmd(couple.started_on)}부터`}>{days.toLocaleString()}일</span>
           )}
-          <button className={`next-date ${next ? '' : 'unset'}`} onClick={() => setPickingDate(true)}>
+          <button className={`next-date ${next ? '' : 'unset'}`} onClick={onOpenCalendar}>
             {next
               ? <>다음 데이트 {next.date} <b>{next.when}</b></>
-              : '다음 데이트 정하기 ›'}
+              : '캘린더에서 데이트 날 정하기 ›'}
           </button>
         </div>
       </div>
@@ -260,10 +234,6 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved }) {
         <NoteSheet couple={couple} userId={userId} writer={writer} members={members}
           replies={replies} repliesOk={repliesOk} onRepliesChanged={loadReplies} onClose={() => setEditing(false)}
           onSaved={(m) => { setEditing(false); onNoteSaved(m); }} />
-      )}
-      {pickingDate && (
-        <NextDateSheet couple={couple} onClose={() => setPickingDate(false)}
-          onSaved={(m) => { setPickingDate(false); onNoteSaved(m); }} />
       )}
     </header>
   );

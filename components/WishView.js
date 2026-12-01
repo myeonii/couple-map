@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import Sheet from './Sheet';
+import { planLinks } from '@/lib/calendar';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
 import PlacePicker from './PlacePicker';
@@ -46,7 +47,13 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     setPlanDay(v);
     setBusy(true); setErr('');
     let error;
-    if (!v && plan) ({ error } = await supabase.from('plans').delete().eq('id', plan.id));
+    // 날짜를 지울 때: 이 위시만 붙은 일정이면 지우고, 다른 위시·장소도 붙은 일정이면 이 위시만 뺌
+    const links = plan ? planLinks(plan) : null;
+    const shared = links && links.wishIds.length + links.placeIds.length > 1;
+    if (!v && plan && shared) {
+      const rest = links.wishIds.filter((x) => x !== wish.id);
+      ({ error } = await supabase.from('plans').update({ wish_id: rest[0] || null, wish_ids: rest }).eq('id', plan.id));
+    } else if (!v && plan) ({ error } = await supabase.from('plans').delete().eq('id', plan.id));
     else if (v && plan) ({ error } = await supabase.from('plans').update({ day: v }).eq('id', plan.id));
     else if (v) {
       const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
@@ -212,10 +219,10 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   // 위시가 붙은 앞으로의 캘린더 일정 (위시 id → 가장 가까운 일정 { id, day })
   const [plans, setPlans] = useState({});
   const loadPlans = useCallback(async () => {
-    const { data } = await supabase.from('plans').select('id, day, wish_id')
-      .not('wish_id', 'is', null).gte('day', todayYmd()).order('day');
+    // 우리 일정 하나에 위시가 여러 개 붙을 수 있어서 (wish_ids) 앞으로의 일정을 다 받아 위시마다 찾음
+    const { data } = await supabase.from('plans').select('*').is('for_user', null).gte('day', todayYmd()).order('day');
     const m = {};
-    (data || []).forEach((p) => { if (!m[p.wish_id]) m[p.wish_id] = p; });
+    (data || []).forEach((p) => planLinks(p).wishIds.forEach((wid) => { if (!m[wid]) m[wid] = p; }));
     setPlans(m);
   }, []);
 
