@@ -456,3 +456,10 @@ alter table public.bookings add constraint bookings_mode_check check (
 -- =========================================================
 alter table public.plans add column if not exists place_ids uuid[] not null default '{}';
 alter table public.plans add column if not exists wish_ids  uuid[] not null default '{}';
+
+-- =========================================================
+-- 생일 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   couples.birthdays: 설정 '우리 공간 꾸미기'에서 넣는 각자 생일(양력) { user_id: 'YYYY-MM-DD' }
+--   캘린더에 매년 🎂로 표시
+-- =========================================================
+alter table public.couples add column if not exists birthdays jsonb not null default '{}'::jsonb;

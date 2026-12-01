@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern, personSlot, planLinks, nextBothOff,
+  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern, personSlot, planLinks, nextBothOff, dayRuns,
 } from '../lib/calendar.js';
 
 test('달력 칸: 2026년 12월은 11/29(일)부터 5주', () => {
@@ -104,4 +104,10 @@ test('nextBothOff: 둘 다 쉬는 가장 가까운 날', () => {
   assert.equal(nextBothOff([...shifts, { day: '2026-12-01', user_id: 'B', kind: 'vacation' }], ['A', 'B'], ['A'], '2026-12-01'), '2026-12-01');
   // 교대 근무 기록이 없으면 못 찾음
   assert.equal(nextBothOff([], ['A', 'B'], ['A'], '2026-12-01', 10), null);
+});
+
+test('dayRuns: 이어지는 날짜끼리 묶음 (달 넘어가도)', () => {
+  assert.deepEqual(dayRuns(['2027-02-03', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-01']).map((r) => [r.from, r.to]),
+    [['2026-12-31', '2027-01-02'], ['2027-02-03', '2027-02-03']]);
+  assert.deepEqual(dayRuns([]), []);
 });

@@ -485,16 +485,17 @@ a { color: inherit; text-decoration: none; }
   position: fixed; z-index: 45; /* body에 띄우고 위치(top·left)는 그림 아래로 계산 */
   width: max-content; max-width: min(260px, 80vw); padding: 10px 12px; border-radius: 14px; background: #fff;
   box-shadow: 0 6px 22px rgba(0,0,0,.16); color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: normal;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; animation: easter-pop .2s ease-out; white-space: normal;
+  display: block; animation: easter-pop .2s ease-out; white-space: normal; /* 버튼은 글 끝에 이어 붙임 */
 }
 .easter-bubble::before { content: ''; position: absolute; top: -6px; left: var(--arrow, 18px); width: 12px; height: 12px; background: #fff; transform: rotate(45deg); border-radius: 2px; }
 .easter-text { position: relative; word-break: keep-all; }
-.easter-action { position: relative; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--point-soft); color: var(--point); font-size: 12.5px; font-weight: 700; }
+.easter-mark { background: linear-gradient(transparent 45%, #ffe066 45%); color: inherit; padding: 0 2px; font-weight: 600; } /* 날짜 노란 형광펜 */
+.easter-action { position: relative; display: inline-flex; align-items: center; height: 24px; margin-left: 6px; padding: 0 9px; border-radius: 12px; vertical-align: middle; background: var(--point-soft); color: var(--point); font-size: 12px; font-weight: 700; white-space: nowrap; }
 @keyframes easter-pop { from { opacity: 0; transform: translateY(-4px) scale(.96); } }
 .easter-rain { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; display: grid; place-items: center; }
 .easter-heart { position: absolute; top: -40px; animation: easter-fall 2.4s ease-in forwards; }
 @keyframes easter-fall { to { transform: translateY(110vh) rotate(25deg); opacity: .9; } }
-.easter-burst-card { position: relative; padding: 14px 22px; border-radius: 18px; background: rgba(255,255,255,.95); box-shadow: 0 10px 40px rgba(240,101,149,.3); color: #c2255c; font-size: 20px; font-weight: 800; animation: easter-pop2 .3s cubic-bezier(.3,1.6,.5,1); }
+.easter-burst-card { position: relative; padding: 14px 22px; border-radius: 18px; background: rgba(255,255,255,.95); border: 2px solid #f783ac; box-shadow: 0 10px 40px rgba(240,101,149,.3); color: #c2255c; font-size: 20px; font-weight: 800; animation: easter-pop2 .3s cubic-bezier(.3,1.6,.5,1); }
 @keyframes easter-pop2 { from { opacity: 0; transform: scale(.7); } }
 
 .visited-toggle.ticket.on { background: #6741d9; }
@@ -522,10 +523,42 @@ a { color: inherit; text-decoration: none; }
 .cal-cell.today .cal-date > span:first-child { background: var(--text); color: #fff; border-radius: 9px; padding: 0 5px; }
 .cal-date { width: 100%; display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; padding: 0 2px; min-width: 0; }
 .cal-hol { font-size: 9px; color: #e5484d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 기념일(🎉 300일·1주년, 🎂 생일): 공휴일 이름 자리에 분홍 글씨 */
+.cal-special { font-size: 9px; font-weight: 700; color: #d6336c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; letter-spacing: -0.3px; }
+.cal-special.year { color: #c2255c; font-weight: 800; }
+.cal-special-title { color: #d6336c; font-size: 15px; }
+/* 설정: 각자 생일 한 줄 */
+.bday-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.bday-who { flex: none; width: 48px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bday-row .input { flex: 1; min-width: 0; }
 .cal-date-heart { color: #f06595; font-size: 12px; line-height: 1; }
 .cal-date-vac { font-size: 11px; line-height: 1; flex: none; }
 .cal-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px calc(var(--tab-h) + 40px); }
 .cal-foot .hint { margin: 2px 0 0; line-height: 1.7; }
+/* 달력 아래 '이날 이거 어때?' 카드 (한 줄로 낮게) */
+.cal-suggest { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 14px; background: var(--point-soft); }
+.cal-suggest-day { position: relative; flex: none; display: inline-flex; align-items: center; height: 30px; padding: 0 8px; border-radius: 10px; background: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.cal-suggest-day input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; } /* 투명 날짜칸: 눌러서 날짜 고르기 */
+.cal-suggest-pick { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-suggest-q { color: var(--point); font-weight: 700; }
+/* 목록·위시 '더보기' (끝없이 길어지지 않게) */
+.list-more { margin-top: 8px; background: var(--bg2); font-size: 15px; }
+.list-more-n { color: var(--sub); font-weight: 500; font-size: 13px; }
+.cal-suggest .btn.sm { flex: none; height: 30px; padding: 0 11px; font-size: 13px; border-radius: 10px; }
+.cal-suggest .btn:not(.primary) { background: #fff; padding: 0 8px; }
+
+/* 캘린더는 스크롤 없이 한 화면: 달력 줄 높이를 남은 높이에 맞춰 나눔 (작은 폰도) */
+.cal-screen { display: flex; flex-direction: column; overflow: hidden; padding-bottom: calc(var(--tab-h) + var(--safe-b)); }
+.cal-screen > * { flex: none; }
+.cal-screen .topbar { position: static; padding-top: calc(var(--safe-t) + 12px); padding-bottom: 4px; }
+.cal-screen .cal-head h1 { margin-bottom: 6px; }
+.cal-screen .cal-nav { margin-bottom: 4px; }
+.cal-screen > .cal-grid { flex: 1 1 0; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+.cal-screen .cal-cell { min-height: 0; padding: 2px 2px 2px; gap: 1px; }
+.cal-screen .cal-cell > * { flex: none; } /* 칸이 낮아도 막대가 찌그러지지 않게 */
+.cal-screen .cal-cell .shift-pill:not(.sm) { height: 17px; min-width: 34px; font-size: 11px; border-radius: 9px; }
+.cal-screen .cal-bar { line-height: 14px; font-size: 10.5px; }
+.cal-screen > .cal-foot { padding: 8px 12px; }
 /* 근무 칩: 모닝 노랑, 야간 까망, 비 빨간 글씨 (근무표 앱과 같은 느낌) */
 .shift-pill { display: inline-grid; place-items: center; min-width: 40px; height: 24px; padding: 0 6px; border-radius: 12px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .shift-pill.morning { background: #ffd43b; color: #3a2f00; }
@@ -606,6 +639,17 @@ a { color: inherit; text-decoration: none; }
 .wish-plan-date { flex: none; font-size: 12px; color: var(--point); font-weight: 600; }
 .wish-plan-row { display: flex; gap: 6px; align-items: center; }
 .wish-plan-row .input { flex: 1; min-width: 0; }
+/* 위시 할 날 여러 개: 이어지는 날은 '1.1~1.3' 칩 하나 */
+.wish-runs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.wish-run { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px 0 10px; border-radius: 15px; background: #e1edff; color: #1c5fc9; font-size: 13px; font-weight: 600; }
+.wish-run:not(:has(button)) { padding-right: 10px; } /* 읽기 화면: ✕ 없음 */
+.wish-run.done { background: #d3f9d8; color: #2b8a3e; }
+.wish-run-mode { width: 140px; margin-bottom: 8px; }
+.wish-run-mode button { height: 28px; font-size: 13px; }
+.wish-run-tilde { flex: none; align-self: center; color: var(--sub); }
+.wish-plan-row:has(.wish-run-tilde), .wish-done-on .wish-plan-row { align-items: stretch; }
+.wish-plan-row .btn.sm { height: auto; flex: none; } /* 추가 버튼을 옆 날짜칸 높이에 맞춤 */
+.wish-plan-row .input[type=date] { padding: 10px; }
 .wish-read { white-space: pre-wrap; word-break: break-word; font-size: 16px; line-height: 1.7; padding: 14px 16px; border-radius: 14px; background: var(--bg2); }
 
 /* 날짜 창 읽기 모드 */

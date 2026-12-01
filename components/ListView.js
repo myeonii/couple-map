@@ -49,6 +49,8 @@ export const DEFAULT_FILTERS = { theme: 'all', sido: 'near', sigungu: 'all', sta
 const byVisitedRecent = (a, b) =>
   (b.visited_on || '').localeCompare(a.visited_on || '') || (b.created_at || '').localeCompare(a.created_at || '');
 
+const PAGE = 5; // 목록 한 번에 보여 줄 장소 수
+
 export default function ListView({ places, allPlaces, filters, setFilters, onSelect }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
   // 토끼를 누르면: 가고싶은 곳 하나 랜덤 뽑기 → 누르면 지도로
@@ -65,6 +67,10 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   const near = wantNear && !locErr;            // 위치를 못 받으면 지역별 묶음으로 대신 보여 줌
   const [folded, setFolded] = useState(() => new Set()); // 접어 둔 지역 이름들
   const toggleFold = (k) => setFolded((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
+  // 처음엔 PAGE곳만, '더보기'로 PAGE씩 더 (끝없이 길어지지 않게). 필터를 바꾸면 처음부터
+  const [shown, setShown] = useState(PAGE);
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => { setShown(PAGE); }, [filterKey]);
 
   // '내 주변'을 고르면 현재 위치 받기
   useEffect(() => {
@@ -159,28 +165,45 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
         {visited && visitedList.length > 0 && (
           <section>
             <div className="group-title"><span>✓ 다녀온 곳 · 최근 순</span><span>{visitedList.length}</span></div>
-            {visitedList.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
+            {visitedList.slice(0, shown).map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
           </section>
         )}
 
         {near && nearList.length > 0 && (
           <section>
             <div className="group-title"><span>🧭 가까운 순</span><span>{nearList.length}</span></div>
-            {nearList.map(({ p, d }) => <Card key={p.id} p={p} dist={d} onSelect={onSelect} />)}
+            {nearList.slice(0, shown).map(({ p, d }) => <Card key={p.id} p={p} dist={d} onSelect={onSelect} />)}
           </section>
         )}
 
-        {!near && !visited && entries.map(([k, items]) => {
-          const closed = folded.has(k);
-          return (
-            <section key={k}>
-              <button className={`group-title fold ${closed ? 'closed' : ''}`} aria-expanded={!closed} onClick={() => toggleFold(k)}>
-                <span><span className="chev">▾</span> 📍 {k}</span><span>{items.length}</span>
-              </button>
-              {!closed && items.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
-            </section>
+        {!near && !visited && (() => {
+          // 지역 묶음도 펼친 카드 수를 합쳐 shown곳까지만. 넘치는 묶음은 '더보기' 뒤로
+          let left = shown;
+          return entries.map(([k, items]) => {
+            const closed = folded.has(k);
+            if (left <= 0 && !closed) return null; // 접힌 묶음은 제목 한 줄이라 그대로 보여 줌
+            const vis = closed ? [] : items.slice(0, left);
+            left -= closed ? 0 : vis.length;
+            return (
+              <section key={k}>
+                <button className={`group-title fold ${closed ? 'closed' : ''}`} aria-expanded={!closed} onClick={() => toggleFold(k)}>
+                  <span><span className="chev">▾</span> 📍 {k}</span><span>{items.length}</span>
+                </button>
+                {vis.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
+              </section>
+            );
+          });
+        })()}
+        {(() => {
+          const total = visited ? visitedList.length : near ? nearList.length
+            : entries.reduce((n, [k, items]) => n + (folded.has(k) ? 0 : items.length), 0);
+          const rest = total - shown;
+          return rest > 0 && (
+            <button className="btn block list-more" onClick={() => setShown(shown + PAGE)}>
+              더보기 <span className="list-more-n">{rest}곳 더</span>
+            </button>
           );
-        })}
+        })()}
       </div>
     </div>
   );

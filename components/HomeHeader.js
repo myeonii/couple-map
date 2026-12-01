@@ -4,21 +4,27 @@ import { supabase } from '@/lib/supabase';
 import { dayCount, todayYmd, formatYmd, nextDateLabel } from '@/lib/dday';
 import Sheet from './Sheet';
 
-export function CoupleEditSheet({ couple, onClose, onSaved }) {
+export function CoupleEditSheet({ couple, members = [], userId, onClose, onSaved }) {
   const [name, setName] = useState(couple.name || '');
   const [start, setStart] = useState(couple.started_on || '');
+  const [bdays, setBdays] = useState(couple.birthdays || {}); // { user_id: 'YYYY-MM-DD' } 양력
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   async function save() {
     setBusy(true); setErr('');
-    const { error } = await supabase.from('couples')
-      .update({ name: name.trim() || '우리', started_on: start || null }).eq('id', couple.id);
+    const row = { name: name.trim() || '우리', started_on: start || null };
+    // 생일은 바꿨을 때만 같이 저장 (DB 블록 실행 전이어도 이름·시작한 날은 저장되게)
+    const clean = Object.fromEntries(Object.entries(bdays).filter(([, v]) => v));
+    if (JSON.stringify(clean) !== JSON.stringify(couple.birthdays || {})) row.birthdays = clean;
+    const { error } = await supabase.from('couples').update(row).eq('id', couple.id);
     setBusy(false);
     if (error) {
-      setErr(/started_on/.test(error.message)
-        ? 'DB에 started_on 컬럼이 아직 없어요. schema.sql 맨 아래 블록을 실행해 주세요'
-        : error.message);
+      setErr(/birthdays/.test(error.message)
+        ? "생일을 저장하려면 schema.sql 맨 아래 '생일' 블록을 실행해 주세요"
+        : /started_on/.test(error.message)
+          ? 'DB에 started_on 컬럼이 아직 없어요. schema.sql 맨 아래 블록을 실행해 주세요'
+          : error.message);
     } else onSaved();
   }
 
@@ -32,7 +38,17 @@ export function CoupleEditSheet({ couple, onClose, onSaved }) {
       <div className="field">
         <label>우리 시작한 날</label>
         <input className="input" type="date" max={todayYmd()} value={start} onChange={(e) => setStart(e.target.value)} />
-        <p className="hint">이 날을 1일로 세서 이름 옆에 며칠째인지 보여줘요</p>
+        <p className="hint">이 날을 1일로 세서 이름 옆에 며칠째인지 보여줘요. 100일 단위·주년은 캘린더에 🎉로 떠요</p>
+      </div>
+      <div className="field">
+        <label>생일 <span style={{ fontWeight: 400 }}>· 양력, 캘린더에 매년 🎂로 떠요</span></label>
+        {members.map((m) => (
+          <div key={m.user_id} className="bday-row">
+            <span className="bday-who">{m.user_id === userId ? '나' : m.nickname || '상대'}</span>
+            <input className="input" type="date" max={todayYmd()} value={bdays[m.user_id] || ''}
+              onChange={(e) => setBdays({ ...bdays, [m.user_id]: e.target.value })} />
+          </div>
+        ))}
       </div>
       {err && <div className="error">{err}</div>}
       <button className="btn primary block" disabled={busy} onClick={save}>

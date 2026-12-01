@@ -177,7 +177,7 @@ export default function Home() {
       })()}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
-          nextDate={couple.next_date} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
+          nextDate={couple.next_date} startedOn={couple.started_on} birthdays={couple.birthdays} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
           onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} />
       )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
@@ -239,7 +239,7 @@ export default function Home() {
           }} />
       )}
       {editCouple && (
-        <CoupleEditSheet couple={couple} onClose={() => setEditCouple(false)}
+        <CoupleEditSheet couple={couple} members={members} userId={session.user.id} onClose={() => setEditCouple(false)}
           onSaved={() => { setEditCouple(false); loadCouple(); toast('저장했어요 💕'); }} />
       )}
       {toastMsg && <div className="toast">{toastMsg}</div>}

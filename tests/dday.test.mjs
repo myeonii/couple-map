@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayCount, nextAnniversary, todayYmd, formatYmd, nextDateLabel } from '../lib/dday.js';
+import { dayCount, nextAnniversary, todayYmd, formatYmd, nextDateLabel, specialDays } from '../lib/dday.js';
 
 test('시작한 날이 1일', () => {
   assert.equal(dayCount('2026-01-01', '2026-01-01'), 1);
@@ -43,4 +43,15 @@ test('짧은 날짜 (위시 해본 날)', async () => {
   assert.equal(shortYmd('2026-12-01', '2026-12-05'), '12.1');
   assert.equal(shortYmd('2025-03-09', '2026-12-05'), '25.3.9');
   assert.equal(shortYmd(null, '2026-12-05'), '');
+});
+
+test('specialDays: 100일 단위·주년·생일', () => {
+  const start = '2025-01-01'; // 1일
+  assert.deepEqual(specialDays('2025-04-10', start), [{ kind: 'days', label: '100일' }]);
+  assert.deepEqual(specialDays('2026-01-01', start), [{ kind: 'year', label: '1주년' }]);
+  assert.deepEqual(specialDays('2025-01-01', start), []); // 시작한 날 자체는 표시 안 함
+  assert.deepEqual(specialDays('2025-04-11', start), []);
+  const bd = [{ name: '도니', ymd: '1995-03-21' }, { name: '나', ymd: '' }];
+  assert.deepEqual(specialDays('2026-03-21', null, bd), [{ kind: 'birthday', label: '도니' }]);
+  assert.deepEqual(specialDays('2026-03-22', null, bd), []);
 });

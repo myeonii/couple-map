@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import Sheet from './Sheet';
-import { planLinks } from '@/lib/calendar';
+import { planLinks, dayRuns, addDays, daysBetween } from '@/lib/calendar';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
 import PlacePicker from './PlacePicker';
@@ -15,6 +15,11 @@ const noDoneOnCol = (error) => /done_on/.test(error?.message || '');
 import AutoTextarea from './AutoTextarea';
 import { extractTags, stripTags, countTags } from '@/lib/tags';
 
+// 이어지는 날 묶음 표시: 하루면 '1.1', 여러 날이면 '1.1~1.3'
+const runLabel = (r, today) => (r.from === r.to ? shortYmd(r.from, today) : `${shortYmd(r.from, today)}~${shortYmd(r.to, today)}`);
+const PAGE = 5; // 위시 목록 한 번에 보여 줄 개수
+const MAX_RUN = 31; // 기간으로 한 번에 넣을 수 있는 최대 날 수
+
 function fmtDate(iso) {
   const d = new Date(iso);
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
@@ -22,7 +27,7 @@ function fmtDate(iso) {
 
 // 위시를 누르면 먼저 읽기 모드, '수정'을 눌러야 편집 모드
 function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings, onBooking, onOpenPlace, writer,
-  plan, onPlanChanged }) {
+  plans = [], onPlanChanged }) {
   const [mode, setMode] = useState('read');
   const [text, setText] = useState(wish.content);
   const [placeIds, setPlaceIds] = useState(wish.place_ids || []);
@@ -40,34 +45,50 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     if (error) setErr(noDoneOnCol(error) ? DONE_ON_HINT : error.message);
     return !error;
   }
-  // 할 날: 캘린더 우리 일정(plans)에 이 위시가 붙은 일정으로 저장 (DB 칸 추가 없이 캘린더와 같이 씀)
-  const [planDay, setPlanDay] = useState(plan?.day || '');
-  async function changePlanDay(v) {
-    const prev = planDay;
-    setPlanDay(v);
+  // 할 날: 캘린더 우리 일정(plans)에 날짜마다 한 줄씩 (DB 칸 추가 없이 캘린더와 같이 씀)
+  // 여러 날·기간 가능. 이어지는 날은 '1.1~1.3'으로 묶어서 보여 줌
+  const today = todayYmd();
+  const runs = dayRuns(plans.map((p) => p.day));
+  const [addMode, setAddMode] = useState('one'); // one: 하루 | range: 기간
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const planErr = (error) => setErr(/plans/.test(error.message) ? "캘린더 DB 설정이 아직 안 됐어요. schema.sql의 '캘린더' 블록을 실행해 주세요" : error.message);
+
+  async function addDays_() {
+    const end = addMode === 'range' && to ? to : from;
+    if (!from || end < from) return;
+    const n = daysBetween(from, end) + 1;
+    if (n > MAX_RUN) { setErr(`기간은 ${MAX_RUN}일까지 넣을 수 있어요`); return; }
+    const have = new Set(plans.map((p) => p.day));
+    const days = Array.from({ length: n }, (_, i) => addDays(from, i)).filter((d) => !have.has(d));
+    if (!days.length) { toast('이미 넣은 날이에요'); return; }
+    const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
     setBusy(true); setErr('');
-    let error;
-    // 날짜를 지울 때: 이 위시만 붙은 일정이면 지우고, 다른 위시·장소도 붙은 일정이면 이 위시만 뺌
-    const links = plan ? planLinks(plan) : null;
-    const shared = links && links.wishIds.length + links.placeIds.length > 1;
-    if (!v && plan && shared) {
+    const { error } = await supabase.from('plans')
+      .insert(days.map((day) => ({ couple_id: coupleId, day, title, wish_id: wish.id, created_by: userId })));
+    setBusy(false);
+    if (error) { planErr(error); return; }
+    setFrom(''); setTo('');
+    onPlanChanged();
+    toast(`${runLabel({ from, to: end }, today)} 캘린더에 넣었어요 📅`);
+  }
+
+  // 묶음 빼기: 이 위시만 붙은 일정은 지우고, 다른 위시·장소도 붙은 일정은 이 위시만 뺌
+  async function removeRun(r) {
+    setBusy(true); setErr('');
+    const rows = plans.filter((p) => r.days.includes(p.day));
+    for (const p of rows) {
+      const links = planLinks(p);
+      const shared = links.wishIds.length + links.placeIds.length > 1;
       const rest = links.wishIds.filter((x) => x !== wish.id);
-      ({ error } = await supabase.from('plans').update({ wish_id: rest[0] || null, wish_ids: rest }).eq('id', plan.id));
-    } else if (!v && plan) ({ error } = await supabase.from('plans').delete().eq('id', plan.id));
-    else if (v && plan) ({ error } = await supabase.from('plans').update({ day: v }).eq('id', plan.id));
-    else if (v) {
-      const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
-      ({ error } = await supabase.from('plans')
-        .insert({ couple_id: coupleId, day: v, title, wish_id: wish.id, created_by: userId }));
+      const { error } = shared
+        ? await supabase.from('plans').update({ wish_id: rest[0] || null, wish_ids: rest }).eq('id', p.id)
+        : await supabase.from('plans').delete().eq('id', p.id);
+      if (error) { setBusy(false); planErr(error); return; }
     }
     setBusy(false);
-    if (error) {
-      setPlanDay(prev);
-      setErr(/plans/.test(error.message) ? "캘린더 DB 설정이 아직 안 됐어요. schema.sql의 '캘린더' 블록을 실행해 주세요" : error.message);
-      return;
-    }
     onPlanChanged();
-    toast(v ? `${shortYmd(v, todayYmd())}에 할 일로 캘린더에 넣었어요 📅` : '캘린더에서 뺐어요');
+    toast('캘린더에서 뺐어요');
   }
   async function changeDoneOn(v) {
     const prev = doneOn;
@@ -116,21 +137,19 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
         )}
         <div className="wish-read">{stripTags(wish.content)}</div>
         <div className="hint" style={{ margin: '6px 2px 14px' }}>{[writer, fmtDate(wish.created_at)].filter(Boolean).join(' · ')}</div>
-        {!wish.done && (
+        {/* 읽기: 날짜만 보여 줌 (넣고 빼기·해본 날 바꾸기는 '수정'에서) */}
+        {!wish.done && runs.length > 0 && (
           <div className="field wish-done-on">
-            <label htmlFor="wish-plan-day">📅 할 날 <span style={{ fontWeight: 400 }}>· 캘린더 우리 일정에 들어가요</span></label>
-            <div className="wish-plan-row">
-              <input id="wish-plan-day" className="input" type="date" value={planDay} min={todayYmd()} disabled={busy}
-                onChange={(e) => changePlanDay(e.target.value)} />
-              {planDay && <button className="btn sm" disabled={busy} onClick={() => changePlanDay('')}>빼기</button>}
+            <label>📅 할 날</label>
+            <div className="wish-runs">
+              {runs.map((r) => <span key={r.from} className="wish-run">📅 {runLabel(r, today)}</span>)}
             </div>
           </div>
         )}
-        {wish.done && (
+        {wish.done && doneOn && (
           <div className="field wish-done-on">
-            <label htmlFor="wish-done-on">✓ 해본 날</label>
-            <input id="wish-done-on" className="input" type="date" value={doneOn} max={todayYmd()} disabled={busy}
-              onChange={(e) => changeDoneOn(e.target.value)} />
+            <label>✓ 해본 날</label>
+            <div className="wish-runs"><span className="wish-run done">✓ {shortYmd(doneOn, today)}</span></div>
           </div>
         )}
         {err && <div className="error">{err}</div>}
@@ -167,6 +186,41 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
       <div style={{ height: 14 }} />
       <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={() => setAdding(true)} />
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
+      {!wish.done && (
+        <div className="field wish-done-on">
+          <label htmlFor="wish-plan-day">📅 할 날 <span style={{ fontWeight: 400 }}>· 캘린더 우리 일정에 들어가요</span></label>
+          {runs.length > 0 && (
+            <div className="wish-runs">
+              {runs.map((r) => (
+                <span key={r.from} className="wish-run">📅 {runLabel(r, today)}
+                  <button className="chip-x" aria-label="이 날 빼기" disabled={busy} onClick={() => removeRun(r)}>✕</button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="seg wish-run-mode">
+            <button className={addMode === 'one' ? 'on' : ''} onClick={() => setAddMode('one')}>하루</button>
+            <button className={addMode === 'range' ? 'on' : ''} onClick={() => setAddMode('range')}>기간</button>
+          </div>
+          <div className="wish-plan-row">
+            <input id="wish-plan-day" className="input" type="date" value={from} min={today} disabled={busy}
+              onChange={(e) => { setFrom(e.target.value); if (to && to < e.target.value) setTo(''); }} />
+            {addMode === 'range' && <>
+              <span className="wish-run-tilde">~</span>
+              <input className="input" type="date" value={to} min={from || today} disabled={busy} aria-label="끝나는 날"
+                onChange={(e) => setTo(e.target.value)} />
+            </>}
+            <button className="btn primary sm" disabled={busy || !from || (addMode === 'range' && !to)} onClick={addDays_}>추가</button>
+          </div>
+        </div>
+      )}
+      {wish.done && (
+        <div className="field wish-done-on">
+          <label htmlFor="wish-done-on">✓ 해본 날</label>
+          <input id="wish-done-on" className="input" type="date" value={doneOn} max={todayYmd()} disabled={busy}
+            onChange={(e) => changeDoneOn(e.target.value)} />
+        </div>
+      )}
       <div className="field">
         <label>연결된 티켓 {bookings.length > 0 && <span style={{ fontWeight: 400 }}>· {bookings.length}개</span>}</label>
         {bookings.length > 0 && (
@@ -216,13 +270,13 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     setLoaded(true);
   }, [toast]);
 
-  // 위시가 붙은 앞으로의 캘린더 일정 (위시 id → 가장 가까운 일정 { id, day })
+  // 위시가 붙은 앞으로의 캘린더 일정 (위시 id → 일정들, 날짜순)
   const [plans, setPlans] = useState({});
   const loadPlans = useCallback(async () => {
     // 우리 일정 하나에 위시가 여러 개 붙을 수 있어서 (wish_ids) 앞으로의 일정을 다 받아 위시마다 찾음
     const { data } = await supabase.from('plans').select('*').is('for_user', null).gte('day', todayYmd()).order('day');
     const m = {};
-    (data || []).forEach((p) => planLinks(p).wishIds.forEach((wid) => { if (!m[wid]) m[wid] = p; }));
+    (data || []).forEach((p) => planLinks(p).wishIds.forEach((wid) => { (m[wid] ||= []).push(p); })); // 위시마다 앞으로의 일정들 (날짜순)
     setPlans(m);
   }, []);
 
@@ -264,7 +318,10 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
 
   const nick = (uid) => members.find((m) => m.user_id === uid)?.nickname || '';
   const placeOf = (id) => places.find((p) => p.id === id);
-  const todo = wishes.filter((w) => !w.done);
+  // 하고 싶은 것: 할 날이 정해진 것(임박한 순)을 위로, 나머지는 원래 순서(최근에 적은 순)
+  const nextDay = (w) => plans[w.id]?.[0]?.day || '';
+  const todo = wishes.filter((w) => !w.done)
+    .sort((a, b) => (nextDay(a) && nextDay(b) ? nextDay(a).localeCompare(nextDay(b)) : nextDay(a) ? -1 : nextDay(b) ? 1 : 0));
   // 해본 것은 최근에 해본 순 (날짜 없는 예전 것은 뒤로)
   const done = wishes.filter((w) => w.done)
     .sort((a, b) => (b.done_on || '').localeCompare(a.done_on || ''));
@@ -275,6 +332,9 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const activeTag = tagCounts.some(([t]) => t === tag) ? tag : 'all';
   const shown = activeTag === 'all' ? inView : inView.filter((w) => extractTags(w.content).includes(activeTag));
   const editing = wishes.find((w) => w.id === editingId);
+  // 처음엔 PAGE개만, '더보기'로 PAGE개씩 더 (끝없이 길어지지 않게). 보기·태그를 바꾸면 처음부터
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => { setLimit(PAGE); }, [view, activeTag]);
   useEffect(() => {
     if (!focusWishId || !loaded) return;
     const w = wishes.find((x) => x.id === focusWishId);
@@ -325,7 +385,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           </div>
         )}
 
-        {shown.map((w) => {
+        {shown.slice(0, limit).map((w) => {
           const linked = (w.place_ids || []).map(placeOf).filter(Boolean);
           const instaN = (w.insta_urls || []).length;
           const bks = bookingsOf(w.id);
@@ -346,11 +406,19 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                   </span>
                 )}
                 {w.done && w.done_on && <span className="wish-done-date">{shortYmd(w.done_on, today)}</span>}
-                {!w.done && plans[w.id] && <span className="wish-plan-date">📅 {shortYmd(plans[w.id].day, today)}</span>}
+                {!w.done && plans[w.id]?.length > 0 && (() => {
+                  const rs = dayRuns(plans[w.id].map((p) => p.day));
+                  return <span className="wish-plan-date">📅 {runLabel(rs[0], today)}{rs.length > 1 ? ` 외 ${rs.length - 1}` : ''}</span>;
+                })()}
               </button>
             </div>
           );
         })}
+        {shown.length > limit && (
+          <button className="btn block list-more" onClick={() => setLimit(limit + PAGE)}>
+            더보기 <span className="list-more-n">{shown.length - limit}개 더</span>
+          </button>
+        )}
       </div>
 
       {editing && (
@@ -358,7 +426,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           writer={nick(editing.created_by)}
           coupleId={coupleId} userId={userId} onPlaceAdded={onPlaceAdded}
           bookings={bookingsOf(editing.id)} onBooking={setBookingSheet}
-          plan={plans[editing.id] || null} onPlanChanged={loadPlans}
+          plans={plans[editing.id] || []} onPlanChanged={loadPlans}
           onChanged={(m) => { setEditingId(null); load(); if (m) toast(m); }} />
       )}
       {bookingSheet && (
