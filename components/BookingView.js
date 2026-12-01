@@ -78,16 +78,14 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
   const [err, setErr] = useState('');
   const [modeTouched, setModeTouched] = useState(editing); // 방식을 직접 골랐으면 종류를 바꿔도 안 건드림
   const [showEnd, setShowEnd] = useState(false);           // 정해진 날: 끝나는 날 칸 펼치기
-  // 유효기간인데 만료일이 없는 티켓 (멤버십·평생 이용권 등)
-  const [noExpiry, setNoExpiry] = useState(editing && modeOf(booking) === 'until' && !booking.ends_on);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const until = f.mode === 'until';
-  // '만료 없음'을 켰으면 만료일은 비운 걸로 저장
-  const ends = until && noExpiry ? '' : f.ends_on;
+  // 유효기간 티켓은 만료일을 비우면 '만료 없음' (멤버십·평생 이용권 등)
+  const ends = f.ends_on;
   const badOrder = f.starts_on && ends && ends < f.starts_on;
-  const ready = f.title.trim() && (until ? (noExpiry || ends) : f.starts_on) && !badOrder;
-  const preview = { ...f, ends_on: ends };
+  const ready = f.title.trim() && (until || f.starts_on) && !badOrder;
+  const preview = f;
 
   async function save() {
     if (f.url.trim() && !safeUrl(f.url.trim())) { setErr('링크는 https:// 로 시작하는 주소만 넣을 수 있어요'); return; }
@@ -105,8 +103,8 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
       : await supabase.from('bookings').insert({ ...row, couple_id: coupleId });
     setBusy(false);
     if (error) {
-      setErr(/bookings_mode_check/i.test(error.message) && until && noExpiry
-        ? "'만료 없음'으로 저장하려면 schema.sql 맨 아래 '티켓 만료 없음' 블록을 실행해 주세요"
+      setErr(/bookings_mode_check/i.test(error.message) && until && !ends
+        ? "만료일 없이 저장하려면 schema.sql 맨 아래 '티켓 만료 없음' 블록을 실행해 주세요"
         : /relation .*bookings|could not find the table|column .*(mode|used)|bookings_kind_check|starts_on/i.test(error.message)
           ? 'DB 설정이 아직 안 됐어요. schema.sql 아래쪽 예약·티켓 블록을 실행해 주세요' : error.message);
       return;
@@ -160,16 +158,11 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
               <input className="input" type="date" value={f.starts_on} onChange={set('starts_on')} />
             </label>
             <label className="date-single">
-              <span className="date-label-row">
-                만료일
-                <button className={`chip no-expiry ${noExpiry ? 'on' : ''}`} aria-pressed={noExpiry}
-                  onClick={(e) => { e.preventDefault(); setNoExpiry(!noExpiry); }}>
-                  {noExpiry ? '✓ 만료 없음' : '만료 없음'}
-                </button>
-              </span>
-              {!noExpiry && (
+              <span>만료일 (비워 두면 만료 없음)</span>
+              <div className="date-with-x">
                 <input className="input" type="date" min={f.starts_on || undefined} value={f.ends_on} onChange={set('ends_on')} />
-              )}
+                {f.ends_on && <button className="btn sm" onClick={(e) => { e.preventDefault(); setF({ ...f, ends_on: '' }); }}>지우기</button>}
+              </div>
             </label>
           </>
         ) : (
