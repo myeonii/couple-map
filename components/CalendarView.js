@@ -174,8 +174,9 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     const openWish = (w) => onOpenWish && onOpenWish(w.id);
     const single = ps.length + ws.length === 1;
     return (
-      <div key={p.id} className="cal-plan-item ours">
+      <div key={p.id} className={`cal-plan-item ours ${p.pending ? 'pending' : ''}`}>
         <div className="t">
+          {p.pending && <span className="cal-plan-pending">💌 {p.created_by === userId ? '내 제안 · 기다리는 중' : '제안 · 달력 아래에서 답해 주세요'}</span>}
           {single
             ? <button className="cal-plan-link" onClick={() => (ws[0] ? openWish(ws[0]) : onOpenPlace(ps[0]))}>{label} ›</button>
             : <span>{label}</span>}
@@ -443,81 +444,128 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, f
 }
 
 // 티켓은 캘린더에 안 보여 줌 (위시 탭 '🎫 티켓'에서만)
-// 달력 아래 '이날 이거 어때?': 날짜(기본은 다음에 둘 다 쉬는 날, 직접 바꿀 수 있음) + 안 한 위시·가고싶은 곳 하나 추천
-function SuggestCard({ coupleId, userId, members, shiftWorkerIds, places, toast, onAdded }) {
+// 제안: "나 이날 이거 하고 싶어!" → 상대가 좋아(우리 일정으로) / 다음에(위시로). 보낸 사람은 취소만
+// plans.pending = true 인 우리 일정이 제안. created_by = 제안한 사람
+const PROPOSE_SETUP = "제안 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '제안' 블록을 실행해 주세요";
+
+function ProposeSheet({ coupleId, userId, toast, onClose, onSent }) {
   const today = todayYmd();
-  const [future, setFuture] = useState([]);  // 앞으로 120일 근무 (둘 다 쉬는 날 계산용)
+  const [day, setDay] = useState(addDays(today, 1));
+  const [title, setTitle] = useState('');
+  const [wishId, setWishId] = useState('');
   const [wishes, setWishes] = useState([]);
-  const [day, setDay] = useState('');
-  const [pick, setPick] = useState(null);    // { kind: 'wish' | 'place', id, label }
   const [busy, setBusy] = useState(false);
-  const ids = members.map((m) => m.user_id);
-
   useEffect(() => {
-    Promise.all([
-      supabase.from('shifts').select('user_id, day, kind').gte('day', today).lte('day', addDays(today, 120)),
-      supabase.from('wishes').select('id, content').eq('done', false),
-    ]).then(([s, w]) => { setFuture(s.data || []); setWishes(w.data || []); });
-  }, [today]);
-  // 처음 날짜: 내일부터 둘 다 쉬는 가장 가까운 날 (없으면 내일)
-  useEffect(() => {
-    if (day || !members.length) return;
-    setDay(nextBothOff(future, ids, shiftWorkerIds, addDays(today, 1)) || addDays(today, 1));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [future, members]);
+    supabase.from('wishes').select('id, content').eq('done', false).order('created_at', { ascending: false })
+      .then(({ data }) => setWishes(data || []));
+  }, []);
+  const wishText = (w) => stripTags(w.content).replace(/\s+/g, ' ').trim();
 
-  const pool = useMemo(() => [
-    ...wishes.map((w) => { const t = stripTags(w.content).replace(/\s+/g, ' ').trim(); return { kind: 'wish', id: w.id, text: t, label: `✍️ ${t}` }; }),
-    ...places.filter((p) => p.status !== 'visited').map((p) => ({ kind: 'place', id: p.id, text: p.name, label: `📍 ${p.name}` })),
-  ], [wishes, places]);
-  const reroll = useCallback(() => {
-    if (!pool.length) { setPick(null); return; }
-    const others = pool.length > 1 && pick ? pool.filter((x) => x.id !== pick.id) : pool;
-    setPick(others[Math.floor(Math.random() * others.length)]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, pick?.id]);
-  useEffect(() => { if (!pick && pool.length) reroll(); }, [pool, pick, reroll]);
-
-  if (!pick || !day) return null;
-  const bothOff = nextBothOff(future, ids, shiftWorkerIds, day, 1) === day;
-
-  async function add() {
+  async function send() {
+    const t = title.trim() || (wishId && wishText(wishes.find((w) => w.id === wishId) || { content: '' }));
+    if (!t || !day || busy) return;
     setBusy(true);
-    // 같은 날 같은 위시·장소가 이미 붙어 있으면 막음
-    const { data } = await supabase.from('plans').select('*').eq('day', day).is('for_user', null);
-    const used = (data || []).some((p) => {
-      const l = planLinks(p);
-      return (pick.kind === 'wish' ? l.wishIds : l.placeIds).includes(pick.id);
-    });
-    if (used) { setBusy(false); toast('이미 이날 일정에 들어 있어요'); return; }
-    const title = (pick.text || '위시').slice(0, 60);
     const { error } = await supabase.from('plans').insert({
-      couple_id: coupleId, day, title, created_by: userId,
-      place_id: pick.kind === 'place' ? pick.id : null, wish_id: pick.kind === 'wish' ? pick.id : null,
+      couple_id: coupleId, day, title: t.slice(0, 60), wish_id: wishId || null, pending: true, created_by: userId,
     });
     setBusy(false);
-    if (error) { toast(/plans/.test(error.message) ? SETUP_MSG : error.message); return; }
-    toast(`${md(day)}에 넣었어요 📅`);
-    setPick(null);
-    onAdded();
+    if (error) { toast(/pending/.test(error.message) ? PROPOSE_SETUP : error.message); return; }
+    toast('제안을 보냈어요 💌');
+    onSent();
   }
 
   return (
-    // 한 줄로 낮게 (작은 폰에서도 달력이 스크롤 없이 한 화면에): [날짜 💕] 이거 어때? 추천 [넣기] [🎲]
-    // 날짜는 글자 칩 위에 투명한 날짜칸을 겹쳐서, 누르면 폰 기본 날짜 고르기
-    <div className="cal-suggest">
-      <label className="cal-suggest-day" title="날짜 바꾸기">
-        📅 {+day.slice(5, 7)}.{+day.slice(8)}({WEEK[weekday(day)]}){bothOff ? ' 💕' : ''}
-        <input type="date" value={day} min={today} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="이날 이거 어때? 날짜" />
-      </label>
-      <span className="cal-suggest-pick"><span className="cal-suggest-q">이거 어때?</span> {pick.label}</span>
-      <button className="btn primary sm" disabled={busy} onClick={add}>넣기</button>
-      <button className="btn sm" disabled={busy || pool.length < 2} onClick={reroll} aria-label="다른 거">🎲</button>
+    <Sheet side title="💌 이날 이거 하고 싶어!" onClose={onClose}>
+      <div className="field">
+        <label>날짜</label>
+        <input className="input" type="date" value={day} min={today} onChange={(e) => setDay(e.target.value)} />
+      </div>
+      <div className="field">
+        <label>하고 싶은 것</label>
+        <input className="input" maxLength={60} placeholder="예: 한강에서 피크닉" value={title}
+          onChange={(e) => setTitle(e.target.value)} />
+        {wishes.length > 0 && (
+          <select className="input propose-wish" value={wishId} onChange={(e) => {
+            setWishId(e.target.value);
+            const w = wishes.find((x) => x.id === e.target.value);
+            if (w && !title.trim()) setTitle(wishText(w).slice(0, 60));
+          }}>
+            <option value="">✍️ 위시에서 고르기 (선택)</option>
+            {wishes.map((w) => <option key={w.id} value={w.id}>{wishText(w).slice(0, 40)}</option>)}
+          </select>
+        )}
+      </div>
+      <button className="btn primary block" disabled={busy || !day || (!title.trim() && !wishId)} onClick={send}>
+        {busy ? <span className="spinner" /> : '제안 보내기 💌'}
+      </button>
+    </Sheet>
+  );
+}
+
+// 달력 아래 한 줄: 받은 제안(좋아·위시로) > 보낸 제안(기다리는 중·취소) > 제안하기 버튼
+function ProposeBar({ coupleId, userId, members, refreshKey, toast, onChanged }) {
+  const [list, setList] = useState([]);
+  const [composing, setComposing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const today = todayYmd();
+  const nick = (id) => members.find((m) => m.user_id === id)?.nickname || '상대';
+
+  useEffect(() => {
+    supabase.from('plans').select('*').eq('pending', true).gte('day', today).order('day')
+      .then(({ data, error }) => setList(error ? [] : data || []));
+  }, [refreshKey, today]);
+
+  const incoming = list.filter((p) => p.created_by !== userId);
+  const outgoing = list.filter((p) => p.created_by === userId);
+  const short = (d) => `${+d.slice(5, 7)}.${+d.slice(8)}(${WEEK[weekday(d)]})`;
+
+  async function run(fn, msg) {
+    if (busy) return;
+    setBusy(true);
+    const { error } = await fn();
+    setBusy(false);
+    if (error) { toast(error.message); return; }
+    toast(msg);
+    onChanged();
+  }
+  const accept = (p) => run(() => supabase.from('plans').update({ pending: false }).eq('id', p.id), `${short(p.day)} 우리 일정에 넣었어요 💕`);
+  // 다음에: 위시로 옮기고 제안은 지움 (이미 위시가 붙은 제안이면 위시는 그대로)
+  const later = (p) => run(async () => {
+    if (!planLinks(p).wishIds.length) {
+      const { error } = await supabase.from('wishes').insert({ couple_id: coupleId, content: p.title, created_by: p.created_by });
+      if (error) return { error };
+    }
+    return supabase.from('plans').delete().eq('id', p.id);
+  }, '위시에 넣어 뒀어요 ✍️');
+  const cancel = (p) => run(() => supabase.from('plans').delete().eq('id', p.id), '제안을 취소했어요');
+
+  const p = incoming[0] || outgoing[0];
+  return (
+    <div className="cal-propose">
+      {incoming[0] ? (
+        <>
+          <span className="cal-propose-text">💌 <b>{nick(p.created_by)}</b> {short(p.day)} {p.title}{incoming.length > 1 ? ` 외 ${incoming.length - 1}` : ''}</span>
+          <button className="btn primary sm" disabled={busy} onClick={() => accept(p)}>좋아</button>
+          <button className="btn sm" disabled={busy} onClick={() => later(p)}>다음에</button>
+        </>
+      ) : outgoing[0] ? (
+        <>
+          <span className="cal-propose-text">💌 {short(p.day)} {p.title} <span className="cal-propose-wait">· 기다리는 중</span></span>
+          <button className="btn sm" disabled={busy} onClick={() => cancel(p)}>취소</button>
+          <button className="btn sm" onClick={() => setComposing(true)} aria-label="제안 더 하기">＋</button>
+        </>
+      ) : (
+        <button className="cal-propose-new" onClick={() => setComposing(true)}>💌 이날 이거 하고 싶어! <b>제안하기 ›</b></button>
+      )}
+      {composing && (
+        <ProposeSheet coupleId={coupleId} userId={userId} toast={toast}
+          onClose={() => setComposing(false)} onSent={() => { setComposing(false); onChanged(); }} />
+      )}
     </div>
   );
 }
 
-export default function CalendarView({ coupleId, userId, members, places, nextDate, startedOn, birthdays, toast, onOpenSettings, onOpenPlace, onOpenWish }) {
+export default function CalendarView({ coupleId, userId, members, places, nextDate, startedOn, toast, onOpenSettings, onOpenPlace, onOpenWish }) {
   const today = todayYmd();
   const [ym, setYm] = useState({ year: +today.slice(0, 4), month: +today.slice(5, 7) });
   const grid = useMemo(() => monthGrid(ym.year, ym.month), [ym]);
@@ -560,8 +608,8 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [shifts, members]);
   const plansOf = (d) => plans.filter((p) => p.day === d);
-  // 기념일: 100일 단위·주년(시작한 날 기준), 생일(설정에서 넣은 양력 생일)
-  const bdList = members.map((m) => ({ name: m.nickname || (m.user_id === userId ? '나' : '상대'), ymd: birthdays?.[m.user_id] }));
+  // 기념일: 100일 단위·주년(시작한 날 기준), 생일(members.birthday, 양력)
+  const bdList = members.map((m) => ({ name: m.nickname || (m.user_id === userId ? '나' : '상대'), ymd: m.birthday }));
   const specialsOf = (d) => specialDays(d, startedOn, bdList);
   // 응원 그림을 누르면: 앞으로 둘 다 쉬는 가장 가까운 날
   async function cheer() {
@@ -613,7 +661,10 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
           // 날짜 옆 🌴는 평일 근무하는 사람 휴가만 (교대 근무하는 사람은 근무 자리에 '휴가' 알약)
           const vacs = members.filter((m) => !shiftWorkers.includes(m) && byDay[ymd]?.[m.user_id] === 'vacation');
           // 장소만 붙이고 제목을 안 적은 우리 일정(제목 = 장소 이름)은 칸에 안 띄움. 날짜를 누르면 보임
-          const items = ps.filter((p) => !p.for_user && !p.is_date && !placeOnly(p)).map((p) => ({ k: 'plan', t: p.title }));
+          // 확정된 우리 일정 먼저, 답을 기다리는 제안(분홍 테두리)은 뒤에
+          const items = ps.filter((p) => !p.for_user && !p.is_date && !placeOnly(p))
+            .sort((a, b) => (a.pending ? 1 : 0) - (b.pending ? 1 : 0))
+            .map((p) => ({ k: p.pending ? 'plan pending' : 'plan', t: p.title })); // 칸이 좁아 💌 대신 분홍 테두리로만
           // 개인 일정: 칸에선 사람 색 점만 (.cal-personal). 내용은 날짜를 누르면
           const personal = ps.filter((p) => p.for_user).map((p) => {
             const m = members.find((x) => x.user_id === p.for_user);
@@ -640,7 +691,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
               {shiftWorkers.map((m) => <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
               {/* 우리 일정은 늘 한 줄 (여러 개면 줄 끝에 +n), 그 아래 개인 일정은 사람마다 점 하나 (꼭 보이게) */}
               {items.length > 0 && (
-                <div className="cal-bar plan one">
+                <div className={`cal-bar ${items[0].k} one`}>
                   <span className="cal-bar-t">{items[0].t}</span>
                   {items.length > 1 && <span className="cal-bar-n">+{items.length - 1}</span>}
                 </div>
@@ -657,8 +708,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
       </div>
       {/* 달력 아래 여백 (하단 탭에 마지막 줄이 가리지 않게) */}
       <div className="cal-foot">
-        <SuggestCard coupleId={coupleId} userId={userId} members={members} places={places} toast={toast} onAdded={load}
-          shiftWorkerIds={shiftWorkers.map((m) => m.user_id)} />
+        <ProposeBar coupleId={coupleId} userId={userId} members={members} refreshKey={plans} toast={toast} onChanged={load} />
       </div>
 
       {openDay && (

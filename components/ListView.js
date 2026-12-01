@@ -49,7 +49,8 @@ export const DEFAULT_FILTERS = { theme: 'all', sido: 'near', sigungu: 'all', sta
 const byVisitedRecent = (a, b) =>
   (b.visited_on || '').localeCompare(a.visited_on || '') || (b.created_at || '').localeCompare(a.created_at || '');
 
-const PAGE = 5; // 목록 한 번에 보여 줄 장소 수
+const PAGE = 5;  // 목록 처음에 보여 줄 장소 수
+const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 
 export default function ListView({ places, allPlaces, filters, setFilters, onSelect }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
@@ -67,7 +68,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   const near = wantNear && !locErr;            // 위치를 못 받으면 지역별 묶음으로 대신 보여 줌
   const [folded, setFolded] = useState(() => new Set()); // 접어 둔 지역 이름들
   const toggleFold = (k) => setFolded((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
-  // 처음엔 PAGE곳만, '더보기'로 PAGE씩 더 (끝없이 길어지지 않게). 필터를 바꾸면 처음부터
+  // 처음엔 PAGE곳만, '더보기'로 MORE씩 더 (끝없이 길어지지 않게). 필터를 바꾸면 처음부터
   const [shown, setShown] = useState(PAGE);
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShown(PAGE); }, [filterKey]);
@@ -199,7 +200,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             : entries.reduce((n, [k, items]) => n + (folded.has(k) ? 0 : items.length), 0);
           const rest = total - shown;
           return rest > 0 && (
-            <button className="btn block list-more" onClick={() => setShown(shown + PAGE)}>
+            <button className="btn block list-more" onClick={() => setShown(shown + MORE)}>
               더보기 <span className="list-more-n">{rest}곳 더</span>
             </button>
           );

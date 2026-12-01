@@ -17,7 +17,8 @@ import { extractTags, stripTags, countTags } from '@/lib/tags';
 
 // 이어지는 날 묶음 표시: 하루면 '1.1', 여러 날이면 '1.1~1.3'
 const runLabel = (r, today) => (r.from === r.to ? shortYmd(r.from, today) : `${shortYmd(r.from, today)}~${shortYmd(r.to, today)}`);
-const PAGE = 5; // 위시 목록 한 번에 보여 줄 개수
+const PAGE = 5;  // 위시 목록 처음에 보여 줄 개수
+const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 const MAX_RUN = 31; // 기간으로 한 번에 넣을 수 있는 최대 날 수
 
 function fmtDate(iso) {
@@ -332,7 +333,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const activeTag = tagCounts.some(([t]) => t === tag) ? tag : 'all';
   const shown = activeTag === 'all' ? inView : inView.filter((w) => extractTags(w.content).includes(activeTag));
   const editing = wishes.find((w) => w.id === editingId);
-  // 처음엔 PAGE개만, '더보기'로 PAGE개씩 더 (끝없이 길어지지 않게). 보기·태그를 바꾸면 처음부터
+  // 처음엔 PAGE개만, '더보기'로 MORE개씩 더 (끝없이 길어지지 않게). 보기·태그를 바꾸면 처음부터
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => { setLimit(PAGE); }, [view, activeTag]);
   useEffect(() => {
@@ -415,7 +416,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           );
         })}
         {shown.length > limit && (
-          <button className="btn block list-more" onClick={() => setLimit(limit + PAGE)}>
+          <button className="btn block list-more" onClick={() => setLimit(limit + MORE)}>
             더보기 <span className="list-more-n">{shown.length - limit}개 더</span>
           </button>
         )}

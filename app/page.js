@@ -69,7 +69,8 @@ export default function Home() {
   }, []);
 
   const loadCouple = useCallback(async () => {
-    const { data: ms } = await supabase.from('members').select('user_id, couple_id, nickname');
+    // '*': 생일(birthday) 칸이 아직 없어도 깨지지 않게 있는 칸 전부
+    const { data: ms } = await supabase.from('members').select('*');
     if (!ms || ms.length === 0) { setCouple(null); return; }
     const { data: c } = await supabase.from('couples').select('*').eq('id', ms[0].couple_id).single();
     setMembers(ms);
@@ -177,7 +178,7 @@ export default function Home() {
       })()}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
-          nextDate={couple.next_date} startedOn={couple.started_on} birthdays={couple.birthdays} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
+          nextDate={couple.next_date} startedOn={couple.started_on} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
           onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} />
       )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}

@@ -7,20 +7,23 @@ import Sheet from './Sheet';
 export function CoupleEditSheet({ couple, members = [], userId, onClose, onSaved }) {
   const [name, setName] = useState(couple.name || '');
   const [start, setStart] = useState(couple.started_on || '');
-  const [bdays, setBdays] = useState(couple.birthdays || {}); // { user_id: 'YYYY-MM-DD' } 양력
+  // 생일은 members.birthday: 각자 자기 것만 고칠 수 있음 (상대 생일은 보기만)
+  const me = members.find((m) => m.user_id === userId);
+  const [myBday, setMyBday] = useState(me?.birthday || '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   async function save() {
     setBusy(true); setErr('');
     const row = { name: name.trim() || '우리', started_on: start || null };
-    // 생일은 바꿨을 때만 같이 저장 (DB 블록 실행 전이어도 이름·시작한 날은 저장되게)
-    const clean = Object.fromEntries(Object.entries(bdays).filter(([, v]) => v));
-    if (JSON.stringify(clean) !== JSON.stringify(couple.birthdays || {})) row.birthdays = clean;
-    const { error } = await supabase.from('couples').update(row).eq('id', couple.id);
+    let { error } = await supabase.from('couples').update(row).eq('id', couple.id);
+    // 내 생일은 바꿨을 때만 (DB 블록 실행 전이어도 이름·시작한 날은 저장되게)
+    if (!error && (myBday || null) !== (me?.birthday || null)) {
+      ({ error } = await supabase.from('members').update({ birthday: myBday || null }).eq('user_id', userId));
+    }
     setBusy(false);
     if (error) {
-      setErr(/birthdays/.test(error.message)
+      setErr(/birthday/.test(error.message)
         ? "생일을 저장하려면 schema.sql 맨 아래 '생일' 블록을 실행해 주세요"
         : /started_on/.test(error.message)
           ? 'DB에 started_on 컬럼이 아직 없어요. schema.sql 맨 아래 블록을 실행해 주세요'
@@ -41,12 +44,15 @@ export function CoupleEditSheet({ couple, members = [], userId, onClose, onSaved
         <p className="hint">이 날을 1일로 세서 이름 옆에 며칠째인지 보여줘요. 100일 단위·주년은 캘린더에 🎉로 떠요</p>
       </div>
       <div className="field">
-        <label>생일 <span style={{ fontWeight: 400 }}>· 양력, 캘린더에 매년 🎂로 떠요</span></label>
-        {members.map((m) => (
+        <label>생일 <span style={{ fontWeight: 400 }}>· 양력, 캘린더에 매년 🎂로 떠요. 각자 자기 생일만 넣어요</span></label>
+        <div className="bday-row">
+          <span className="bday-who">나</span>
+          <input className="input" type="date" max={todayYmd()} value={myBday} onChange={(e) => setMyBday(e.target.value)} />
+        </div>
+        {members.filter((m) => m.user_id !== userId).map((m) => (
           <div key={m.user_id} className="bday-row">
-            <span className="bday-who">{m.user_id === userId ? '나' : m.nickname || '상대'}</span>
-            <input className="input" type="date" max={todayYmd()} value={bdays[m.user_id] || ''}
-              onChange={(e) => setBdays({ ...bdays, [m.user_id]: e.target.value })} />
+            <span className="bday-who">{m.nickname || '상대'}</span>
+            <span className="bday-other">{m.birthday ? formatYmd(m.birthday) : '아직 안 넣었어요'}</span>
           </div>
         ))}
       </div>
@@ -128,19 +134,23 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
   async function save(value) {
     setBusy(true); setErr('');
     const v = value.trim();
+    const at = new Date().toISOString();
     const { error } = await supabase.from('couples')
-      .update({ note: v || null, note_by: v ? userId : null, note_at: v ? new Date().toISOString() : null })
+      .update({ note: v || null, note_by: v ? userId : null, note_at: v ? at : null })
       .eq('id', couple.id);
-    setBusy(false);
     if (error) {
-      setErr(/note/.test(error.message) ? "DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '오늘의 한마디' 블록을 실행해 주세요" : error.message);
+      setBusy(false);
+      setErr(/note/.test(error.message) ? "DB 설정이 아직 안 됐어요. schema.sql 전체를 SQL Editor에서 실행해 주세요" : error.message);
       return;
     }
-    onSaved(v ? '포스트잇을 붙였어요 📝' : '포스트잇을 뗐어요');
+    // 히스토리에도 한 줄 (테이블이 아직 없으면 조용히 넘어감: 붙이기는 그대로 됨)
+    if (v) await supabase.from('notes').insert({ couple_id: couple.id, body: v, note_at: at, created_by: userId });
+    setBusy(false);
+    onSaved(v ? '쪽지를 붙였어요 📝' : '쪽지를 뗐어요');
   }
 
   return (
-    <Sheet title="오늘의 한마디 📝" onClose={onClose} compact>
+    <Sheet title="쪽지 📝" onClose={onClose} compact>
       {/* 입력칸 오른쪽에 붙이기 버튼, 아래 한 줄에 쓴 사람·떼기·글자 수 → 키보드 위에 작게 */}
       <div className="note-row">
         <textarea className="textarea postit-input" maxLength={NOTE_MAX} autoFocus={!REPLIES_ON || !couple.note} value={text} rows={2}
@@ -163,7 +173,57 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
         <NoteReplies couple={couple} userId={userId} members={members} replies={replies} repliesOk={repliesOk}
           onChanged={onRepliesChanged} />
       )}
+      <NoteHistory couple={couple} userId={userId} members={members} />
     </Sheet>
+  );
+}
+
+// 지난 한마디: 누르면 펼쳐서 최근 것부터 (그때 달린 답글도 같이)
+const HISTORY_LIMIT = 30;
+function NoteHistory({ couple, userId, members }) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState(null); // null = 아직 안 읽음
+  const [repliesOf, setRepliesOf] = useState({});
+  const [setupErr, setSetupErr] = useState(false);
+  const nick = (id) => (id === userId ? '나' : members.find((m) => m.user_id === id)?.nickname || '상대');
+
+  async function load() {
+    const { data, error } = await supabase.from('notes').select('*')
+      .eq('couple_id', couple.id).order('note_at', { ascending: false }).limit(HISTORY_LIMIT + 1);
+    if (error) { setSetupErr(true); setItems([]); return; }
+    // 지금 붙어 있는 한마디는 위에 따로 보이니 빼고
+    const past = (data || []).filter((h) => !(couple.note && h.note_at && new Date(h.note_at).getTime() === new Date(couple.note_at).getTime()))
+      .slice(0, HISTORY_LIMIT);
+    setItems(past);
+    if (past.length && REPLIES_ON) {
+      const { data: rs } = await supabase.from('note_replies').select('*').eq('couple_id', couple.id)
+        .in('note_at', past.map((h) => h.note_at)).order('created_at');
+      const m = {};
+      (rs || []).forEach((r) => { (m[new Date(r.note_at).getTime()] ||= []).push(r); });
+      setRepliesOf(m);
+    }
+  }
+
+  return (
+    <div className="note-history">
+      <button className="note-history-toggle" onClick={() => { if (!open && items === null) load(); setOpen(!open); }}>
+        🗂 지난 쪽지 {open ? '접기' : '보기'}
+      </button>
+      {open && (
+        setupErr ? <div className="hint">지난 쪽지를 남기려면 schema.sql 전체를 SQL Editor에서 실행해 주세요</div>
+          : items === null ? <div className="hint">불러오는 중…</div>
+            : items.length === 0 ? <div className="hint">아직 지난 쪽지가 없어요. 이제부터 붙이는 쪽지가 여기 쌓여요</div>
+              : items.map((h) => (
+                <div key={h.id} className="note-past">
+                  <div className="note-past-body">{h.body}</div>
+                  <div className="note-past-meta">{nick(h.created_by)} · {new Date(h.note_at).toLocaleDateString('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric' })}</div>
+                  {(repliesOf[new Date(h.note_at).getTime()] || []).map((r) => (
+                    <div key={r.id} className="note-past-reply"><b>{nick(r.created_by)}</b> {r.body}</div>
+                  ))}
+                </div>
+              ))
+      )}
+    </div>
   );
 }
 
@@ -237,13 +297,17 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved, onOpe
         </div>
       </div>
 
-      <button className={`postit ${couple.note ? '' : 'postit-empty'}`} onClick={() => setEditing(true)} aria-label="오늘의 한마디">
+      <button className={`postit ${couple.note ? '' : 'postit-empty'}`} onClick={() => setEditing(true)} aria-label="쪽지">
         {couple.note ? (
           <span className="postit-text">{couple.note}</span>
         ) : (
-          <span className="postit-text">📝 한마디</span>
+          <span className="postit-text">📝 쪽지</span>
         )}
         {couple.note && replies.length > 0 && <span className="postit-badge">💬 {replies.length}</span>}
+        {/* 새 쪽지: 상대가 붙였는데 내가 아직 답글을 안 달았으면 N */}
+        {couple.note && couple.note_by && couple.note_by !== userId && !replies.some((r) => r.created_by === userId) && (
+          <span className="postit-new" aria-label="새 쪽지">N</span>
+        )}
       </button>
 
       {editing && (
