@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import Sheet from './Sheet';
 import { planLinks, dayRuns, addDays, daysBetween } from '@/lib/calendar';
@@ -20,6 +20,8 @@ import { extractTags, stripTags, countTags } from '@/lib/tags';
 const runLabel = (r, today) => (r.from === r.to ? shortYmd(r.from, today) : `${shortYmd(r.from, today)}~${shortYmd(r.to, today)}`);
 const PAGE = 5;  // 위시 목록 처음에 보여 줄 개수
 const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
+// 위 입력칸·＋ 등록 창 같은 안내 (두 줄 칸에 맞게 짧게)
+const WISH_PLACEHOLDER = '하고 싶은 걸 적어요\n예: 강릉 기차여행 #여행';
 const MAX_RUN = 31; // 기간으로 한 번에 넣을 수 있는 최대 날 수
 
 function fmtDate(iso) {
@@ -256,18 +258,9 @@ function BookingChip({ b, onClick }) {
 export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher,
   bookings = [], onReloadBookings, focusWishId, onFocused, addSignal }) {
   const [bookingSheet, setBookingSheet] = useState(null);
-  // 하단 ＋ → 위쪽 위시 입력칸으로 올라가서 바로 적을 수 있게
-  const composeRef = useRef(null);
-  useAddSignal(addSignal, () => {
-    setView('todo'); setTag('all'); setEditingId(null);
-    // 입력칸은 목록 맨 위라서 스크롤 영역(.screen)을 맨 위로. scrollIntoView는 고정 제목줄에 가려져서 안 씀
-    // 필터를 푼 뒤 다시 그려진 다음에 올려야 중간에 끊기지 않음
-    requestAnimationFrame(() => {
-      const box = composeRef.current;
-      box?.closest('.screen')?.scrollTo({ top: 0, behavior: 'smooth' });
-      box?.querySelector('textarea')?.focus({ preventScroll: true });
-    });
-  });
+  // 하단 ＋ → 다른 탭처럼 아래에서 위시 등록 창 (화면 위 입력칸으로 바로 쓰는 것도 그대로)
+  const [composing, setComposing] = useState(false);
+  useAddSignal(addSignal, () => { setEditingId(null); setComposing(true); });
   const bookingsOf = (wid) => bookings.filter((b) => b.wish_id === wid);
   const [wishes, setWishes] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -305,16 +298,18 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     return () => { supabase.removeChannel(ch); };
   }, [coupleId, load, loadPlans]);
 
+  // 위 입력칸·＋ 등록 창이 같은 draft를 씀 (창에서 쓰다 닫아도 입력칸에 남음)
   async function add() {
     const content = draft.trim();
-    if (!content) return;
+    if (!content) return false;
     setBusy(true);
     const { error } = await supabase.from('wishes').insert({ couple_id: coupleId, content });
     setBusy(false);
-    if (error) { toast(error.message); return; }
+    if (error) { toast(error.message); return false; }
     setDraft('');
     setView('todo');
     load();
+    return true;
   }
 
   // 해봤어요를 누르면 오늘 날짜를 '해본 날'로 (위시를 눌러 바꿀 수 있음), 되돌리면 비움
@@ -383,13 +378,12 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       </div>
 
       <div className="list">
-        <div className="wish-compose" ref={composeRef}>
-          <AutoTextarea minRows={4} className="wish-input" value={draft} onChange={(e) => setDraft(e.target.value)}
-            placeholder={'하고 싶은 걸 자유롭게 적어요. #태그 를 붙이면 나눠 볼 수 있어요\n예: 가을에 기차 타고 강릉 가기 #여행'} />
+        <div className="wish-compose">
+          <AutoTextarea minRows={2} className="wish-input" value={draft} onChange={(e) => setDraft(e.target.value)}
+            placeholder={WISH_PLACEHOLDER} />
           <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !draft.trim()} onClick={add}>
             {busy ? <span className="spinner" /> : '위시 추가'}
           </button>
-          <p className="hint">추가한 뒤 위시를 누르면 장소와 인스타 링크를 붙일 수 있어요</p>
         </div>
 
         {loaded && shown.length === 0 && (
@@ -446,6 +440,19 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           bookings={bookingsOf(editing.id)} onBooking={setBookingSheet}
           plans={plans[editing.id] || []} onPlanChanged={loadPlans}
           onChanged={(m) => { setEditingId(null); load(); if (m) toast(m); }} />
+      )}
+      {composing && (
+        <Sheet key="wish-new" title="위시 추가" onClose={() => setComposing(false)}
+          footer={(
+            <button className="btn primary block" disabled={busy || !draft.trim()}
+              onClick={async () => { if (await add()) { setComposing(false); toast('위시를 추가했어요 ✍️'); } }}>
+              {busy ? <span className="spinner" /> : '위시 추가'}
+            </button>
+          )}>
+          {/* autoFocus: ＋를 누른 순간 page.js가 임시 칸에 키보드를 띄워 두고, 여기로 넘겨받음 (아이폰) */}
+          <AutoTextarea minRows={2} className="wish-input" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
+            placeholder={WISH_PLACEHOLDER} />
+        </Sheet>
       )}
       {bookingSheet && (
         <BookingSheet key={bookingSheet.id || 'new'} coupleId={coupleId} booking={bookingSheet} places={places}

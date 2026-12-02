@@ -204,6 +204,9 @@ export default function Home() {
         {/* ＋는 지금 탭에 맞는 추가: 지도·목록·설정은 장소, 위시는 위시(티켓이면 티켓), 캘린더는 오늘 일정 */}
         <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : '장소 추가'}
           onClick={() => {
+            // 아이폰은 누른 그 순간에 포커스해야 키보드가 올라옴 → 안 보이는 임시 칸에 먼저 포커스,
+            // 곧 뜨는 위시 등록 창 입력칸(autoFocus)이 키보드를 그대로 넘겨받음
+            if (tab === 'wish' && planMode === 'wish') document.getElementById('kb-proxy')?.focus({ preventScroll: true });
             if (tab === 'wish' || tab === 'calendar') setAddSignal((n) => n + 1);
             else setAdding({ text: '' });
           }}><span>＋</span></button>
@@ -250,6 +253,8 @@ export default function Home() {
           onSaved={() => { setEditCouple(false); loadCouple(); toast('저장했어요 💕'); }} />
       )}
       {toastMsg && <div className="toast">{toastMsg}</div>}
+      {/* 키보드 미리 띄우기용 안 보이는 칸 (＋ → 위시 등록 창) */}
+      <input id="kb-proxy" className="kb-proxy" aria-hidden="true" tabIndex={-1} />
     </div>
   );
 }

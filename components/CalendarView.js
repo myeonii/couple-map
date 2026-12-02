@@ -281,7 +281,8 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
               return (
                 <div key={m.user_id} className="cal-shift-pick">
                   <b className="who">{nick(m)}</b>
-                  <span className="cal-base">원래 <ShiftPill kind={base} small /></span>
+                  {/* '원래' 글자는 작은 폰에서 '나 휴가'가 다음 줄로 밀려서 뺌 (알약만, 읽기용 이름은 남김) */}
+                  <span className="cal-base" aria-label="원래 근무"><ShiftPill kind={base} small /></span>
                   {toggles.map((k) => (
                     <button key={k} disabled={busy} className={`cal-sub-toggle ${k === 'vacation' ? 'vac' : ''} ${cur === k ? 'on' : ''}`} aria-pressed={cur === k}
                       onClick={() => setShift(m, cur === k ? base : k)}>
@@ -370,7 +371,8 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
           <button className="btn primary sm todo-add-btn" disabled={busy || !myTitle.trim()} onClick={addPersonal}>추가</button>
         </div>
       </div>
-      <button className="btn block" onClick={() => setMode('read')}>완료</button>
+      {/* 연회색이면 창 바탕에 묻혀서 진하게 (위 '추가' 버튼의 포인트색과는 구분) */}
+      <button className="btn dark block" onClick={() => setMode('read')}>완료</button>
     </Sheet>
   );
 }
