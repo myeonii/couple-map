@@ -13,8 +13,8 @@ import { todayYmd, shortYmd } from '@/lib/dday';
 
 const DONE_ON_HINT = "해본 날을 남기려면 schema.sql 맨 아래 '위시 해본 날' 블록을 실행해 주세요";
 const noDoneOnCol = (error) => /done_on/.test(error?.message || '');
-import AutoTextarea from './AutoTextarea';
-import { extractTags, stripTags, countTags } from '@/lib/tags';
+import { extractTags, stripTags, countTags, topTags } from '@/lib/tags';
+import TagTextarea from './TagTextarea';
 
 // 이어지는 날 묶음 표시: 하루면 '1.1', 여러 날이면 '1.1~1.3'
 const runLabel = (r, today) => (r.from === r.to ? shortYmd(r.from, today) : `${shortYmd(r.from, today)}~${shortYmd(r.to, today)}`);
@@ -23,6 +23,30 @@ const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 // 위 입력칸·＋ 등록 창 같은 안내 (두 줄 칸에 맞게 짧게)
 const WISH_PLACEHOLDER = '하고 싶은 걸 적어요\n예: 강릉 기차여행 #여행';
 const MAX_RUN = 31; // 기간으로 한 번에 넣을 수 있는 최대 날 수
+const TOP_TAGS = 5;  // 필터 줄에 바로 보일 태그 수 (나머지는 '태그 전부' 창에서)
+const TAG_SEARCH_FROM = 12; // 태그가 이만큼 넘으면 '태그 전부' 창에 찾기 칸
+
+// 태그 전부 보기: 여러 줄로 개수와 함께. 많으면 위에 찾기 칸
+function TagAllSheet({ counts, active, onPick, onClose }) {
+  const [q, setQ] = useState('');
+  const list = q.trim() ? counts.filter(([t]) => t.includes(q.trim().replace(/^#/, ''))) : counts;
+  return (
+    <Sheet side title={`태그 ${counts.length}개`} onClose={onClose}>
+      {counts.length > TAG_SEARCH_FROM && (
+        <input className="input" style={{ marginBottom: 12 }} placeholder="태그 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+      )}
+      <div className="tag-all">
+        <button className={`chip ${active === 'all' ? 'on' : ''}`} onClick={() => onPick('all')}>전체</button>
+        {list.map(([t, n]) => (
+          <button key={t} className={`chip ${active === t ? 'on' : ''}`} onClick={() => onPick(t)}>
+            #{t} <span className="n">{n}</span>
+          </button>
+        ))}
+      </div>
+      {list.length === 0 && <p className="hint">'{q}' 태그가 없어요</p>}
+    </Sheet>
+  );
+}
 
 function fmtDate(iso) {
   const d = new Date(iso);
@@ -30,18 +54,23 @@ function fmtDate(iso) {
 }
 
 // 위시를 누르면 먼저 읽기 모드, '수정'을 눌러야 편집 모드
-function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings, onBooking, onOpenPlace, writer,
+// isNew(하단 ＋): 같은 편집 화면으로 새 위시. 장소·인스타·할 날은 창 안에 모아 두고 '위시 추가'에서 한꺼번에 저장
+//   티켓은 위시가 있어야 붙으니, 티켓 등록을 누르면 먼저 저장하고 onCreated(id, { booking: true })
+function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings = [], onBooking, onOpenPlace, writer,
   plans = [], onPlanChanged }) {
-  const [mode, setMode] = useState('read');
-  const [text, setText] = useState(wish.content);
-  const [placeIds, setPlaceIds] = useState(wish.place_ids || []);
-  const [insta, setInsta] = useState(wish.insta_urls || []);
-  const [doneOn, setDoneOn] = useState(wish.done_on || '');
+  const [mode, setMode] = useState(isNew ? 'edit' : 'read');
+  const [text, setText] = useState(wish?.content || '');
+  const [placeIds, setPlaceIds] = useState(wish?.place_ids || []);
+  const [insta, setInsta] = useState(wish?.insta_urls || []);
+  const [doneOn, setDoneOn] = useState(wish?.done_on || '');
+  const [newDays, setNewDays] = useState([]); // 새 위시: 저장 전 고른 할 날
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [adding, setAdding] = useState(false);
+  const say = (m) => { if (!isNew) toast(m); }; // 새 위시는 아직 저장 전이라 '저장했어요' 류 알림은 생략
 
   async function patch(fields) {
+    if (isNew) return true; // 새 위시: 화면에만 반영, 저장은 create()에서
     setBusy(true); setErr('');
     const { error } = await supabase.from('wishes')
       .update({ ...fields, updated_at: new Date().toISOString() }).eq('id', wish.id);
@@ -52,7 +81,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   // 할 날: 캘린더 우리 일정(plans)에 날짜마다 한 줄씩 (DB 칸 추가 없이 캘린더와 같이 씀)
   // 여러 날·기간 가능. 이어지는 날은 '1.1~1.3'으로 묶어서 보여 줌
   const today = todayYmd();
-  const runs = dayRuns(plans.map((p) => p.day));
+  const runs = dayRuns(isNew ? newDays : plans.map((p) => p.day));
   const [addMode, setAddMode] = useState('one'); // one: 하루 | range: 기간
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -63,9 +92,10 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     if (!from || end < from) return;
     const n = daysBetween(from, end) + 1;
     if (n > MAX_RUN) { setErr(`기간은 ${MAX_RUN}일까지 넣을 수 있어요`); return; }
-    const have = new Set(plans.map((p) => p.day));
+    const have = new Set(isNew ? newDays : plans.map((p) => p.day));
     const days = Array.from({ length: n }, (_, i) => addDays(from, i)).filter((d) => !have.has(d));
     if (!days.length) { toast('이미 넣은 날이에요'); return; }
+    if (isNew) { setNewDays([...newDays, ...days].sort()); setFrom(''); setTo(''); return; }
     const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
     setBusy(true); setErr('');
     const { error } = await supabase.from('plans')
@@ -79,6 +109,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
 
   // 묶음 빼기: 이 위시만 붙은 일정은 지우고, 다른 위시·장소도 붙은 일정은 이 위시만 뺌
   async function removeRun(r) {
+    if (isNew) { setNewDays(newDays.filter((d) => !r.days.includes(d))); return; }
     setBusy(true); setErr('');
     const rows = plans.filter((p) => r.days.includes(p.day));
     for (const p of rows) {
@@ -106,7 +137,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   }
   async function changePlaces(ids) {
     const added = ids.length > placeIds.length;
-    if (await patch({ place_ids: ids })) { setPlaceIds(ids); toast(added ? '장소를 연결했어요' : '연결을 해제했어요'); }
+    if (await patch({ place_ids: ids })) { setPlaceIds(ids); say(added ? '장소를 연결했어요' : '연결을 해제했어요'); }
   }
   // 새 장소 저장(또는 이미 있던 곳) → 목록 새로고침 → 이 위시에 연결
   async function linkNew(name, id, existed) {
@@ -120,7 +151,30 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
     }
   }
   async function changeInsta(urls) {
-    if (await patch({ insta_urls: urls })) { setInsta(urls); toast('인스타 링크를 저장했어요'); }
+    if (await patch({ insta_urls: urls })) { setInsta(urls); say('인스타 링크를 저장했어요'); }
+  }
+  // 새 위시 저장: 글·장소·인스타 → 위시 한 줄, 고른 할 날 → 캘린더 우리 일정. 만든 id를 돌려줌
+  async function create() {
+    const content = text.trim();
+    if (!content) { setErr('하고 싶은 걸 먼저 적어 주세요'); return null; }
+    setBusy(true); setErr('');
+    const row = { couple_id: coupleId, content };
+    if (placeIds.length) row.place_ids = placeIds;
+    if (insta.length) row.insta_urls = insta;
+    const { data, error } = await supabase.from('wishes').insert(row).select('id').single();
+    if (error) { setBusy(false); setErr(error.message); return null; }
+    if (newDays.length) {
+      const title = stripTags(content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
+      const { error: pe } = await supabase.from('plans')
+        .insert(newDays.map((day) => ({ couple_id: coupleId, day, title, wish_id: data.id, created_by: userId })));
+      if (pe) toast('위시는 추가했지만 할 날은 못 넣었어요. 위시를 눌러 다시 넣어 주세요');
+    }
+    setBusy(false);
+    return data.id;
+  }
+  async function createAnd(opts) {
+    const id = await create();
+    if (id) onCreated(id, opts);
   }
   async function remove() {
     if (!confirm('이 위시를 지울까요?')) return;
@@ -180,9 +234,16 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
   }
 
   return (
-    <Sheet side title="위시 수정" onClose={() => onChanged(null)}>
-      <AutoTextarea minRows={5} className="wish-input" value={text} onChange={(e) => setText(e.target.value)} />
-      {text.trim() !== wish.content && (
+    <Sheet side title={isNew ? '위시 추가' : '위시 수정'} onClose={() => onChanged(null)}
+      footer={isNew && (
+        <button className="btn primary block" disabled={busy || !text.trim()} onClick={() => createAnd()}>
+          {busy ? <span className="spinner" /> : '위시 추가'}
+        </button>
+      )}>
+      {/* 새 위시: ＋를 누른 순간 page.js가 임시 칸으로 키보드를 띄워 두고 여기 autoFocus가 넘겨받음 (아이폰) */}
+      <TagTextarea minRows={2} className="wish-input" value={text} onValue={setText} allTags={allTags}
+        autoFocus={isNew} placeholder={isNew ? WISH_PLACEHOLDER : undefined} />
+      {!isNew && text.trim() !== wish.content && (
         <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !text.trim()} onClick={save}>
           {busy ? <span className="spinner" /> : '글 저장'}
         </button>
@@ -190,7 +251,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
       <div style={{ height: 14 }} />
       <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={(q) => setAdding({ q })} />
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
-      {!wish.done && (
+      {!wish?.done && (
         <div className="field wish-done-on">
           <label htmlFor="wish-plan-day">📅 할 날 <span style={{ fontWeight: 400 }}>· 캘린더 우리 일정에 들어가요</span></label>
           {runs.length > 0 && (
@@ -218,7 +279,7 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
           </div>
         </div>
       )}
-      {wish.done && (
+      {wish?.done && (
         <div className="field wish-done-on">
           <label htmlFor="wish-done-on">✓ 해본 날</label>
           <input id="wish-done-on" className="input" type="date" value={doneOn} max={todayYmd()} disabled={busy}
@@ -232,10 +293,14 @@ function EditSheet({ wish, places, coupleId, userId, onPlaceAdded, onChanged, to
             {bookings.map((b) => <BookingChip key={b.id} b={b} onClick={() => onBooking(b)} />)}
           </div>
         )}
-        <button className="btn sm block add-new-place" disabled={busy} onClick={() => onBooking({ wish_id: wish.id })}>＋ 이 위시로 티켓 등록</button>
+        {/* 새 위시면 먼저 저장하고 티켓 창 (티켓은 위시 id가 있어야 붙음) */}
+        <button className="btn sm block add-new-place" disabled={busy || (isNew && !text.trim())}
+          onClick={() => (isNew ? createAnd({ booking: true }) : onBooking({ wish_id: wish.id }))}>
+          ＋ 이 위시로 티켓 등록{isNew ? ' (위시 먼저 저장)' : ''}
+        </button>
       </div>
       {err && <div className="error">{err}</div>}
-      <button className="btn block danger" disabled={busy} onClick={remove}>삭제</button>
+      {!isNew && <button className="btn block danger" disabled={busy} onClick={remove}>삭제</button>}
       {adding && (
         <AddSheet coupleId={coupleId} userId={userId} initialText={adding?.q || ''} onClose={() => setAdding(false)}
           onSaved={(name, id) => linkNew(name, id, false)}
@@ -266,6 +331,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState('todo');
   const [tag, setTag] = useState('all'); // 태그 칩 (#여행 등)
+  const [tagSheet, setTagSheet] = useState(false); // '태그 전부' 창
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -298,18 +364,17 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     return () => { supabase.removeChannel(ch); };
   }, [coupleId, load, loadPlans]);
 
-  // 위 입력칸·＋ 등록 창이 같은 draft를 씀 (창에서 쓰다 닫아도 입력칸에 남음)
+  // 위 입력칸에서 글만 바로 추가 (장소·날짜까지 넣으려면 하단 ＋)
   async function add() {
     const content = draft.trim();
-    if (!content) return false;
+    if (!content) return;
     setBusy(true);
     const { error } = await supabase.from('wishes').insert({ couple_id: coupleId, content });
     setBusy(false);
-    if (error) { toast(error.message); return false; }
+    if (error) { toast(error.message); return; }
     setDraft('');
     setView('todo');
     load();
-    return true;
   }
 
   // 해봤어요를 누르면 오늘 날짜를 '해본 날'로 (위시를 눌러 바꿀 수 있음), 되돌리면 비움
@@ -341,6 +406,8 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const activeTag = tagCounts.some(([t]) => t === tag) ? tag : 'all';
   const shown = activeTag === 'all' ? inView : inView.filter((w) => extractTags(w.content).includes(activeTag));
   const editing = wishes.find((w) => w.id === editingId);
+  // 태그 추천용: 하고 싶은 것·해본 것 전부에서 많이 쓴 순
+  const allTags = countTags(wishes, (w) => w.content).map(([t]) => t);
   // 처음엔 PAGE개만, '더보기'로 MORE개씩 더 (끝없이 길어지지 않게). 보기·태그를 바꾸면 처음부터
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => { setLimit(PAGE); }, [view, activeTag]);
@@ -365,21 +432,25 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
             ✓ 해본 것 <span className="n">{done.length}</span>
           </button>
         </div>
+        {/* 많이 쓴 태그 TOP_TAGS개만 줄에, 나머지는 '태그 전부' 창. 고른 태그는 줄 밖이어도 맨 앞에 */}
         {tagCounts.length > 0 && (
           <div className="chips wish-tag-chips">
             <button className={`chip ${activeTag === 'all' ? 'on' : ''}`} onClick={() => setTag('all')}>전체</button>
-            {tagCounts.map(([t, n]) => (
+            {topTags(tagCounts, activeTag, TOP_TAGS).map(([t, n]) => (
               <button key={t} className={`chip ${activeTag === t ? 'on' : ''}`} onClick={() => setTag(activeTag === t ? 'all' : t)}>
                 #{t} <span className="n">{n}</span>
               </button>
             ))}
+            {tagCounts.length > TOP_TAGS && (
+              <button className="chip tag-all-chip" onClick={() => setTagSheet(true)}>#태그 전부 <span className="n">{tagCounts.length}</span> ▾</button>
+            )}
           </div>
         )}
       </div>
 
       <div className="list">
         <div className="wish-compose">
-          <AutoTextarea minRows={2} className="wish-input" value={draft} onChange={(e) => setDraft(e.target.value)}
+          <TagTextarea minRows={2} className="wish-input" value={draft} onValue={setDraft} allTags={allTags}
             placeholder={WISH_PLACEHOLDER} />
           <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !draft.trim()} onClick={add}>
             {busy ? <span className="spinner" /> : '위시 추가'}
@@ -404,7 +475,14 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
               </button>
               {/* 한 줄 카드: 내용은 한 줄로 자르고, 붙은 장소·티켓·인스타는 개수만. 누르면 자세히(수정 창) */}
               <button className="body wish-line" onClick={() => setEditingId(w.id)}>
-                {extractTags(w.content).slice(0, 2).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
+                {(() => {
+                  // 태그는 2개까지, 넘으면 '+n'
+                  const ts = extractTags(w.content);
+                  return <>
+                    {ts.slice(0, 2).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
+                    {ts.length > 2 && <span className="wish-tag more">+{ts.length - 2}</span>}
+                  </>;
+                })()}
                 <span className="text">{stripTags(w.content).replace(/\s*\n\s*/g, ' ')}</span>
                 {(linked.length > 0 || bks.length > 0 || instaN > 0) && (
                   <span className="wish-counts">
@@ -434,25 +512,29 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       </div>
 
       {editing && (
-        <EditSheet key={editing.id} wish={editing} places={places} toast={toast} onOpenPlace={onOpenPlace}
+        <EditSheet key={editing.id} wish={editing} allTags={allTags} places={places} toast={toast} onOpenPlace={onOpenPlace}
           writer={nick(editing.created_by)}
           coupleId={coupleId} userId={userId} onPlaceAdded={onPlaceAdded}
           bookings={bookingsOf(editing.id)} onBooking={setBookingSheet}
           plans={plans[editing.id] || []} onPlanChanged={loadPlans}
           onChanged={(m) => { setEditingId(null); load(); if (m) toast(m); }} />
       )}
+      {tagSheet && (
+        <TagAllSheet key="tag-all" counts={tagCounts} active={activeTag} onClose={() => setTagSheet(false)}
+          onPick={(t) => { setTag(t); setTagSheet(false); }} />
+      )}
       {composing && (
-        <Sheet key="wish-new" title="위시 추가" onClose={() => setComposing(false)}
-          footer={(
-            <button className="btn primary block" disabled={busy || !draft.trim()}
-              onClick={async () => { if (await add()) { setComposing(false); toast('위시를 추가했어요 ✍️'); } }}>
-              {busy ? <span className="spinner" /> : '위시 추가'}
-            </button>
-          )}>
-          {/* autoFocus: ＋를 누른 순간 page.js가 임시 칸에 키보드를 띄워 두고, 여기로 넘겨받음 (아이폰) */}
-          <AutoTextarea minRows={2} className="wish-input" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
-            placeholder={WISH_PLACEHOLDER} />
-        </Sheet>
+        // 하단 ＋: 수정 화면과 같은 모양으로 새 위시 (장소·인스타·할 날·티켓까지)
+        <EditSheet key="wish-new" isNew allTags={allTags} places={places} toast={toast} onOpenPlace={onOpenPlace}
+          coupleId={coupleId} userId={userId} onPlaceAdded={onPlaceAdded}
+          onChanged={() => setComposing(false)}
+          onCreated={async (id, opts) => {
+            setComposing(false);
+            setView('todo');
+            await Promise.all([load(), loadPlans()]);
+            if (opts?.booking) { setEditingId(id); setBookingSheet({ wish_id: id }); } // 그 위시를 열고 티켓 창
+            else toast('위시를 추가했어요 ✍️');
+          }} />
       )}
       {bookingSheet && (
         <BookingSheet key={bookingSheet.id || 'new'} coupleId={coupleId} booking={bookingSheet} places={places}
