@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { todayYmd, specialDays } from '@/lib/dday';
+import useAddSignal from './useAddSignal';
+import { todayYmd, specialDays, nextDateLabel } from '@/lib/dday';
 import {
   monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind, personSlot, planLinks, nextBothOff,
 } from '@/lib/calendar';
@@ -565,7 +566,33 @@ function ProposeBar({ coupleId, userId, members, refreshKey, toast, onChanged })
   );
 }
 
-export default function CalendarView({ coupleId, userId, members, places, nextDate, startedOn, toast, onOpenSettings, onOpenPlace, onOpenWish }) {
+// 하단 ＋로 여는 날짜 고르기: 오늘·내일·다음 데이트는 한 번에, 그 밖은 날짜 칸에서 → 그날 창 열기
+function PickDaySheet({ onPick, onClose }) {
+  const today = todayYmd();
+  const [day, setDay] = useState(today);
+  // 다음 데이트: 홈과 같은 기준 (♥ 데이트 날 중 오늘 이후 가장 가까운 날). 없으면 칩을 안 보여 줌
+  const [nextDay, setNextDay] = useState(null);
+  useEffect(() => {
+    supabase.from('plans').select('day').eq('is_date', true).gte('day', today).order('day').limit(1)
+      .then(({ data }) => setNextDay(data?.[0]?.day || null));
+  }, [today]);
+  const nextLabel = nextDateLabel(nextDay, today);
+  const quick = [['오늘', today], ['내일', addDays(today, 1)]];
+  if (nextLabel) quick.push([`♥ 다음 데이트 ${nextLabel.date}`, nextDay]);
+  return (
+    <Sheet compact title="어느 날에 추가할까요?" onClose={onClose}
+      footer={<button className="btn primary block" disabled={!day} onClick={() => onPick(day)}>이날 일정 보기</button>}>
+      <div className="chips" style={{ marginBottom: 10 }}>
+        {quick.map(([label, d]) => (
+          <button key={label} className={`chip ${day === d ? 'on' : ''}`} onClick={() => onPick(d)}>{label}</button>
+        ))}
+      </div>
+      <input className="input" type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="날짜" />
+    </Sheet>
+  );
+}
+
+export default function CalendarView({ coupleId, userId, members, places, nextDate, startedOn, toast, onOpenSettings, onOpenPlace, onOpenWish, addSignal }) {
   const today = todayYmd();
   const [ym, setYm] = useState({ year: +today.slice(0, 4), month: +today.slice(5, 7) });
   const grid = useMemo(() => monthGrid(ym.year, ym.month), [ym]);
@@ -574,6 +601,14 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
   const [plans, setPlans] = useState([]);
   const [ok, setOk] = useState(true);
   const [openDay, setOpenDay] = useState(null);
+  // 하단 ＋ → 날짜 고르기 → 그날 창 (거기서 일정 추가). 달력도 그 달로 옮김
+  const [picking, setPicking] = useState(false);
+  useAddSignal(addSignal, () => { setOpenDay(null); setPicking(true); });
+  const openPicked = (d) => {
+    setPicking(false);
+    setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) });
+    setOpenDay(d);
+  };
 
   const load = useCallback(async () => {
     const [s, p] = await Promise.all([
@@ -719,6 +754,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
           nextDate={nextDate} onClose={() => setOpenDay(null)} onChanged={load}
           onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} toast={toast} />
       )}
+      {picking && <PickDaySheet onPick={openPicked} onClose={() => setPicking(false)} />}
     </div>
   );
 }

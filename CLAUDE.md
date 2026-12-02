@@ -19,6 +19,7 @@
 ## 구조
 - `app/page.js` 앱 셸: 탭(지도·목록·＋·위시·설정), 데이터 로드, 실시간 구독, 시트 열기/닫기 상태.
 - `components/`: MapView(헤더+지도 카드+핀 미니 카드), HomeHeader(타이틀·○일·다음 데이트·포스트잇), ListView(한 화면 필터·지역 묶음·내 주변), WishView, BookingView(티켓), DetailSheet, VisitSheet(별점 0.5 단위), AddSheet, Sheet(바텀시트 공통) 등.
+- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다.
 - 지도 탭 테마 필터(`mapTheme`)와 목록 탭 필터(`filters`)는 **서로 독립**.
 
 ## 겪은 함정

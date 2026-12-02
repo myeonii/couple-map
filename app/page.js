@@ -24,6 +24,7 @@ export default function Home() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 탭 전용 (기본: 내 주변)
   const [mapTheme, setMapTheme] = useState('all'); // 지도 탭 전용 (목록과 따로)
   const [adding, setAdding] = useState(null);   // null | { text }
+  const [addSignal, setAddSignal] = useState(0); // 하단 ＋: 위시·티켓·캘린더 탭에선 그 화면의 추가를 엶
   const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소
   const [bookings, setBookings] = useState([]);
   const [bookingsLoaded, setBookingsLoaded] = useState(false);
@@ -170,16 +171,16 @@ export default function Home() {
           <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
             onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher}
             bookings={bookings} onReloadBookings={loadBookings}
-            focusWishId={focusWishId} onFocused={clearFocusWish} />
+            focusWishId={focusWishId} onFocused={clearFocusWish} addSignal={addSignal} />
         ) : (
           <BookingView coupleId={couple.id} bookings={bookings} loaded={bookingsLoaded} places={places} toast={toast}
-            onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} />
+            onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} addSignal={addSignal} />
         );
       })()}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
           nextDate={couple.next_date} startedOn={couple.started_on} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
-          onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} />
+          onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} addSignal={addSignal} />
       )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
         onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
@@ -200,7 +201,12 @@ export default function Home() {
         }}>
           <TabIcon name="list" />목록
         </button>
-        <button className="tab-add" onClick={() => setAdding({ text: '' })} aria-label="장소 추가"><span>＋</span></button>
+        {/* ＋는 지금 탭에 맞는 추가: 지도·목록·설정은 장소, 위시는 위시(티켓이면 티켓), 캘린더는 오늘 일정 */}
+        <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : '장소 추가'}
+          onClick={() => {
+            if (tab === 'wish' || tab === 'calendar') setAddSignal((n) => n + 1);
+            else setAdding({ text: '' });
+          }}><span>＋</span></button>
         <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => setTab('wish')}>
           <TabIcon name="wish" />위시
         </button>

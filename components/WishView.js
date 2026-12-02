@@ -1,10 +1,11 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import Sheet from './Sheet';
 import { planLinks, dayRuns, addDays, daysBetween } from '@/lib/calendar';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
+import useAddSignal from './useAddSignal';
 import PlacePicker from './PlacePicker';
 import { BookingSheet } from './BookingView';
 import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
@@ -253,8 +254,20 @@ function BookingChip({ b, onClick }) {
 
 // focusWishId: 다른 화면(캘린더 우리 일정)에서 눌러 들어온 위시 → 불러오면 그 위시 상세를 바로 엶
 export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher,
-  bookings = [], onReloadBookings, focusWishId, onFocused }) {
+  bookings = [], onReloadBookings, focusWishId, onFocused, addSignal }) {
   const [bookingSheet, setBookingSheet] = useState(null);
+  // 하단 ＋ → 위쪽 위시 입력칸으로 올라가서 바로 적을 수 있게
+  const composeRef = useRef(null);
+  useAddSignal(addSignal, () => {
+    setView('todo'); setTag('all'); setEditingId(null);
+    // 입력칸은 목록 맨 위라서 스크롤 영역(.screen)을 맨 위로. scrollIntoView는 고정 제목줄에 가려져서 안 씀
+    // 필터를 푼 뒤 다시 그려진 다음에 올려야 중간에 끊기지 않음
+    requestAnimationFrame(() => {
+      const box = composeRef.current;
+      box?.closest('.screen')?.scrollTo({ top: 0, behavior: 'smooth' });
+      box?.querySelector('textarea')?.focus({ preventScroll: true });
+    });
+  });
   const bookingsOf = (wid) => bookings.filter((b) => b.wish_id === wid);
   const [wishes, setWishes] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -370,7 +383,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       </div>
 
       <div className="list">
-        <div className="wish-compose">
+        <div className="wish-compose" ref={composeRef}>
           <AutoTextarea minRows={4} className="wish-input" value={draft} onChange={(e) => setDraft(e.target.value)}
             placeholder={'하고 싶은 걸 자유롭게 적어요. #태그 를 붙이면 나눠 볼 수 있어요\n예: 가을에 기차 타고 강릉 가기 #여행'} />
           <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !draft.trim()} onClick={add}>
@@ -416,9 +429,12 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           );
         })}
         {shown.length > limit && (
-          // 첫 '더보기'는 MORE개 더, 두 번째는 나머지 전부
+          // 첫 '더보기'는 MORE개 더, 두 번째는 나머지 전부. 숫자는 이번에 실제로 펼쳐질 수
           <button className="btn block list-more" onClick={() => setLimit(limit > PAGE ? Infinity : limit + MORE)}>
-            {limit > PAGE ? '전부 보기' : '더보기'} <span className="list-more-n">{shown.length - limit}개 더</span>
+            <span className="list-more-label">
+              {limit > PAGE ? '전부 보기' : '더보기'}{' '}
+              <span className="list-more-n">{limit > PAGE ? shown.length - limit : Math.min(MORE, shown.length - limit)}개 더</span>
+            </span>
           </button>
         )}
       </div>

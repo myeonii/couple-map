@@ -7,6 +7,7 @@ import Sheet from './Sheet';
 import ThemeIcon from './ThemeIcon';
 import PlacePicker from './PlacePicker';
 import AutoTextarea from './AutoTextarea';
+import useAddSignal from './useAddSignal';
 
 const EMPTY = { mode: 'until', used: false, kind: 'voucher', title: '', starts_on: '', ends_on: '', start_time: '', code: '', url: '', memo: '', place_ids: [], wish_id: null };
 
@@ -280,8 +281,9 @@ function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
   );
 }
 
-export default function BookingView({ coupleId, bookings, loaded, places, onReload, onOpenPlace, toast, switcher }) {
+export default function BookingView({ coupleId, bookings, loaded, places, onReload, onOpenPlace, toast, switcher, addSignal }) {
   const [sheet, setSheet] = useState(null); // null | {} (새로) | booking
+  useAddSignal(addSignal, () => setSheet({})); // 하단 ＋ → 티켓 등록
   const [showPast, setShowPast] = useState(false);
   const today = todayYmd();
   const g = groupBookings(bookings, today);

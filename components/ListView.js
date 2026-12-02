@@ -200,9 +200,11 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             : entries.reduce((n, [k, items]) => n + (folded.has(k) ? 0 : items.length), 0);
           const rest = total - shown;
           return rest > 0 && (
-            // 첫 '더보기'는 MORE곳 더, 두 번째는 나머지 전부
+            // 첫 '더보기'는 MORE곳 더, 두 번째는 나머지 전부. 숫자는 이번에 실제로 펼쳐질 수
             <button className="btn block list-more" onClick={() => setShown(shown > PAGE ? Infinity : shown + MORE)}>
-              {shown > PAGE ? '전부 보기' : '더보기'} <span className="list-more-n">{rest}곳 더</span>
+              <span className="list-more-label">
+                {shown > PAGE ? '전부 보기' : '더보기'} <span className="list-more-n">{shown > PAGE ? rest : Math.min(MORE, rest)}곳 더</span>
+              </span>
             </button>
           );
         })()}

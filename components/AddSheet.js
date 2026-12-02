@@ -41,12 +41,14 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
     }
   }
 
-  async function pasteClipboard() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) { setText(t); find(t); }
-    } catch {
-      setErr('붙여넣기 권한이 없어요. 입력칸을 길게 눌러 붙여넣어 주세요');
+  // 링크를 붙여넣으면 칸 내용을 그 링크로 바꾸고 '찾기'를 안 눌러도 바로 찾기
+  // (카카오맵에서 링크 복사해 돌아왔을 때 원래 검색어를 지울 필요 없게)
+  function onPaste(e) {
+    const t = e.clipboardData?.getData('text') || '';
+    if (/https?:\/\//i.test(t)) {
+      e.preventDefault();
+      setText(t);
+      find(t);
     }
   }
 
@@ -101,6 +103,7 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
   // 검색 결과가 없을 때: 카카오맵에서 찾아 공유 링크 가져오기 / 이름만으로 저장
   const noResult = !!result && !busy && cands.length === 0;
   const qText = text.trim().split(/\r?\n/)[0].slice(0, 40);
+  const isUrl = /^https?:\/\//i.test(text.trim());
   async function saveNameOnly() {
     if (!qText || busy) return;
     setBusy(true); setErr('');
@@ -121,24 +124,21 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
     )}>
       {/* 링크·공유 문구·장소 이름 모두 이 한 칸에 */}
       <AutoTextarea minRows={2} placeholder={'지도 앱 공유 링크 붙여넣기 또는 장소 이름\n예) https://naver.me/xxxx · 연남동 파스타'}
-        value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="search"
+        value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} enterKeyHint="search"
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); find(); } }} />
-      <div className="row" style={{ margin: '8px 0 12px' }}>
-        <button className="btn" style={{ flex: 1 }} onClick={pasteClipboard} disabled={busy}>📋 붙여넣기</button>
-        <button className="btn primary" style={{ flex: 1 }} disabled={!text.trim() || busy} onClick={() => find()}>
-          {busy ? <span className="spinner" /> : '찾기'}
-        </button>
-      </div>
+      <button className="btn primary block" style={{ margin: '8px 0 12px' }} disabled={!text.trim() || busy} onClick={() => find()}>
+        {busy ? <span className="spinner" /> : '찾기'}
+      </button>
 
       {err && <div className="error">{err}</div>}
 
-      {noResult && /^https?:\/\//i.test(text.trim()) === false && qText && (
+      {noResult && !isUrl && qText && (
         <div className="add-none">
           <div className="add-none-title">못 찾았어요 😢 이렇게 해 볼까요?</div>
           <a className="btn sm block" href={`https://map.kakao.com/?q=${encodeURIComponent(qText)}`} target="_blank" rel="noopener noreferrer">
             🗺️ 카카오맵에서 찾아보기 ›
           </a>
-          <p className="hint">찾은 곳에서 <b>공유 → 링크 복사</b> 후 돌아와 <b>📋 붙여넣기</b>를 누르면 돼요</p>
+          <p className="hint">찾은 곳에서 <b>공유 → 링크 복사</b> 후 돌아와 입력칸에 붙여넣으면 바로 찾아요</p>
           <button className="btn sm block" disabled={busy} onClick={saveNameOnly}>📝 '{qText}' 이름만으로 저장 (지도엔 안 떠요)</button>
         </div>
       )}
@@ -159,6 +159,16 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
                 </button>
               ))}
             </div>
+            {/* 목록에 원하는 곳이 없을 때도 같은 검색어로 카카오맵에서 찾아볼 수 있게 */}
+            {!isUrl && qText && (
+              <p className="hint" style={{ marginTop: 8 }}>
+                찾는 곳이 없나요?{' '}
+                <a href={`https://map.kakao.com/?q=${encodeURIComponent(qText)}`} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, textDecoration: 'underline' }}>
+                  🗺️ 카카오맵에서 '{qText}' 찾아보기 ›
+                </a>
+                <br />찾은 곳에서 <b>공유 → 링크 복사</b> 후 입력칸에 붙여넣으면 바로 찾아요
+              </p>
+            )}
           </div>
           <div className="field">
             <label>테마</label>
