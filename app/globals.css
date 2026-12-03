@@ -903,8 +903,6 @@ a { color: inherit; text-decoration: none; }
   .card:hover, .wish:hover, .booking:hover, .cluster-row:hover { background: var(--bg2); }
   .btn:hover { filter: brightness(.96); }
 }
-/* 근무 채우기: 근무표 지우기 (채우기 아래, 덜 눈에 띄게) */
-.fill-reset { margin-top: 10px; color: #c92a2a; background: #fff5f5; }
 /* 캘린더: 다녀온 곳(방문 기록에서 자동) — 그날 창에서만 */
 .cal-plan-item.visit { width: 100%; text-align: left; background: #fff4ec; }
 .cal-visit-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -915,7 +913,6 @@ a { color: inherit; text-decoration: none; }
 /* 그날 창: 만난 날(하트)과 적어 둔 한 줄 */
 .cal-date-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff0f6; color: #c2255c; font-size: 14px; font-weight: 600; word-break: keep-all; }
 /* 날짜 메모: 그날 창 읽기 칸 + 달력 칸 날짜 옆 작은 점 */
-.cal-memo { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fffbe6; color: #5c4a00; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-.cal-memo.diary { border-left: 3px solid #fcc419; }
-.cal-memo-by { display: block; margin-top: 6px; text-align: right; font-size: 11px; color: #a08a3a; }
+.cal-memo { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg2); color: var(--text); font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.cal-memo-by { display: block; margin-top: 6px; text-align: right; font-size: 11px; color: var(--sub); }
 .cal-date-memo { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #f59f00; margin-left: 2px; vertical-align: middle; flex: none; }

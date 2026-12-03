@@ -62,9 +62,9 @@ export default function Settings({ couple, members, me, toast, onEditCouple, onL
         </div>
 
         <div className="box">
-          <div style={{ fontWeight: 600 }}>🗓️ 근무 채우기</div>
-          <div className="hint">3일 교대 근무를 모닝 첫날만 고르면 1년치 채워요. 잘못 채웠으면 거기서 지우고 다시 채우면 돼요. 바뀐 날은 캘린더에서 날짜를 눌러 고쳐요</div>
-          <button className="btn sm" style={{ marginTop: 10 }} onClick={() => setFilling(true)}>근무 채우기</button>
+          <div style={{ fontWeight: 600 }}>🗓️ 근무표</div>
+          <div className="hint">3일 교대 근무를 모닝 첫날만 고르면 그달부터 1년치 채워요.</div>
+          <button className="btn sm" style={{ marginTop: 10 }} onClick={() => setFilling(true)}>채우기</button>
         </div>
         {filling && (
           <FillSheet coupleId={couple.id} userId={me.id} members={members} toast={toast}

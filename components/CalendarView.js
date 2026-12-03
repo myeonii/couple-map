@@ -81,8 +81,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   const isShifter = (m) => (shiftWorkerIds.length ? shiftWorkerIds.includes(m.user_id) : m.user_id !== userId);
   const shifters = members.filter(isShifter);
   const weekdayers = members.filter((m) => !isShifter(m));
-  const diary = day <= todayYmd(); // 지난 날·오늘 = 일기
-  const memoLabel = diary ? '📔 일기' : '📝 메모';
+  const diary = day <= todayYmd(); // 지난 날·오늘이면 일기처럼 쓰게 예시 문구만 다르게
   const memoWriter = members.find((m) => m.user_id === memoBy);
   const memoDate = memoAt ? `${new Date(memoAt).getMonth() + 1}/${new Date(memoAt).getDate()}` : '';
 
@@ -309,8 +308,8 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         {/* 그날 있었던 일을 다 본 다음 마무리로 읽게 맨 아래 */}
         {memo && (
           <div className="field">
-            <label>{diary ? '📔 그날의 일기' : '📝 메모'}</label>
-            <div className={`cal-memo ${diary ? 'diary' : ''}`}>
+            <label>📝 메모</label>
+            <div className="cal-memo">
               {memo}
               {(memoWriter || memoDate) && (
                 <span className="cal-memo-by">{[memoWriter && nick(memoWriter), memoDate].filter(Boolean).join(' · ')}</span>
@@ -335,7 +334,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     setBusy(false);
     if (error) { toast(/day_memos/.test(error.message) ? MEMO_SETUP : error.message); return false; }
     onChanged();
-    toast(t ? (diary ? '일기를 남겼어요 📔' : '메모를 남겼어요 📝') : `${diary ? '일기' : '메모'}를 지웠어요`);
+    toast(t ? '메모를 남겼어요 📝' : '메모를 지웠어요');
     return true;
   }
 
@@ -449,13 +448,13 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       </div>
       {/* 아무 날에나 둘이 같이 쓰는 한 칸 (추억 타임라인에도 보임). 일정까지 다 적은 뒤 마무리로 쓰게 맨 아래 */}
       <div className="field">
-        <label>{memoLabel} <span style={{ fontWeight: 400 }}>· {memoText.length}/{MEMO_MAX}</span></label>
+        <label>📝 메모 <span style={{ fontWeight: 400 }}>· {memoText.length}/{MEMO_MAX}</span></label>
         <AutoTextarea minRows={diary ? 3 : 2} maxLength={MEMO_MAX} value={memoText}
           placeholder={diary ? '이날 어땠어요? 둘이 같이 써요' : '예: 7시 예약, 우산 챙기기'}
           onChange={(e) => setMemoText(e.target.value)} disabled={busy} />
         {memoText.trim() !== memo && (
           <button className="btn sm dark block" style={{ marginTop: 8 }} disabled={busy} onClick={saveMemo}>
-            {memoText.trim() ? `${diary ? '일기' : '메모'} 저장` : `${diary ? '일기' : '메모'} 지우기`}
+            {memoText.trim() ? '메모 저장' : '메모 지우기'}
           </button>
         )}
       </div>
@@ -471,9 +470,9 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
 }
 
 // 근무 채우기 (설정 화면에서 열림): 3일씩 모닝 → 비 → 야간 → 비, 모닝 첫날만 고르면 됨
-// 교대 근무하는 사람 한 명 것만. 누구 것인지 고름 (이미 근무표가 있는 사람이 기본, 없으면 상대)
-// 고른 모닝 첫날부터 1년 뒤 그 달 말까지. 손으로 고친 날(대근·휴가)은 그대로, 원래 근무 칸은 새로 덮어씀
-// (모닝 첫날을 잘못 골랐다가 다시 채워도 바로잡힘)
+// 근무표는 교대 근무하는 한 사람 것만 있음 → 고르지 않고 이미 근무표가 있는 사람, 없으면 상대로 채움
+// 고른 모닝 첫날이 든 달 1일부터 1년 뒤 그 달 말까지. 손으로 고친 날(대근·휴가)은 그대로, 원래 근무 칸은 새로 덮어씀
+// 채우기 전에 고른 달 1일부터 뒤쪽 원래 근무를 지우고 채움 → 모닝 첫날을 잘못 골랐다가 다시 채워도 바로잡힘
 const handEdited = (k) => k === 'vacation' || String(k).startsWith('sub_');
 export function FillSheet({ coupleId, userId, members, onClose, onDone, toast }) {
   const [whoId, setWhoId] = useState(members.find((m) => m.user_id !== userId)?.user_id || userId);
@@ -487,20 +486,26 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast })
   const nickOf = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const name = partner ? nickOf(partner) : '상대';
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(anchor);
-  const end = ok ? shiftMonth(+anchor.slice(0, 4), +anchor.slice(5, 7), 13) : null; // 12달 뒤 그 달 말까지
+  // 모닝 첫날이 든 달 1일부터 (그날 앞쪽 날도 같은 주기로 거꾸로 채움) 12달 뒤 그 달 말까지
+  const from = ok ? `${anchor.slice(0, 7)}-01` : null;
+  const end = ok ? shiftMonth(+anchor.slice(0, 4), +anchor.slice(5, 7), 13) : null;
   const to = end ? addDays(`${end.year}-${String(end.month).padStart(2, '0')}-01`, -1) : null;
-  const days = ok ? daysBetween(anchor, to) + 1 : 0;
+  const days = ok ? daysBetween(from, to) + 1 : 0;
   const label = (ymd) => `${+ymd.slice(2, 4)}.${+ymd.slice(5, 7)}.${+ymd.slice(8, 10)}`;
 
   async function save() {
     if (!partner || !ok || busy) return;
-    if (!confirm(`${name}의 근무를 ${label(anchor)}부터 ${label(to)}까지 채울까요?\n대근·휴가로 고친 날은 그대로 둬요.`)) return;
+    if (!confirm(`${name}의 근무를 ${label(from)}부터 ${label(to)}까지 채울까요?\n대근·휴가로 고친 날은 그대로 둬요.`)) return;
     setBusy(true);
-    const { data: had, error: e1 } = await supabase.from('shifts').select('day, kind').eq('user_id', partner.user_id).gte('day', anchor).lte('day', to);
+    const { data: had, error: e1 } = await supabase.from('shifts').select('day, kind').eq('user_id', partner.user_id).gte('day', from).lte('day', to);
     if (e1) { setBusy(false); toast(/shifts/.test(e1.message) ? SETUP_MSG : e1.message); return; }
     const keep = new Set((had || []).filter((r) => handEdited(r.kind)).map((r) => r.day));
+    // 다시 채울 때 예전에 더 멀리까지 채워 둔 원래 근무가 남지 않게, 고른 달 1일부터 뒤쪽 원래 근무는 먼저 지움 (대근·휴가는 남김)
+    const { error: e2 } = await supabase.from('shifts').delete()
+      .eq('user_id', partner.user_id).gte('day', from).not('kind', 'in', '(vacation,sub_morning,sub_night)');
+    if (e2) { setBusy(false); toast(/shifts/.test(e2.message) ? SETUP_MSG : e2.message); return; }
     const now = new Date().toISOString();
-    const rows = fillPattern('cycle', anchor, days, anchor)
+    const rows = fillPattern('cycle', from, days, anchor)
       .filter((r) => !keep.has(r.day))
       .map((r) => ({ couple_id: coupleId, user_id: partner.user_id, day: r.day, kind: r.kind, updated_at: now }));
     for (let i = 0; i < rows.length; i += 200) {
@@ -511,45 +516,21 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast })
     onDone(`${name} 근무 ${rows.length}일을 채웠어요 🗓️`);
   }
 
-  // 잘못 채운 근무표 리셋: 대근·휴가로 고친 날만 남기고 원래 근무 칸(모닝·야간·비 등)은 전부 지움
-  async function reset() {
-    if (!partner || busy) return;
-    if (!confirm(`${name}의 근무표를 지울까요?\n대근·휴가로 고친 날은 남겨요. 지운 뒤 모닝 첫날로 다시 채우면 돼요.`)) return;
-    setBusy(true);
-    const { error } = await supabase.from('shifts').delete()
-      .eq('user_id', partner.user_id).not('kind', 'in', '(vacation,sub_morning,sub_night)');
-    setBusy(false);
-    if (error) { toast(/shifts/.test(error.message) ? SETUP_MSG : error.message); return; }
-    onDone(`${name} 근무표를 지웠어요 (대근·휴가는 남김)`);
-  }
-
   return (
-    <Sheet title="근무 채우기" onClose={onClose}>
+    <Sheet title={`${name} 근무 채우기`} onClose={onClose}>
       {!partner ? (
         <p className="hint">아직 상대가 연결되지 않았어요</p>
       ) : (
         <>
-          {members.length > 1 && (
-            <div className="field">
-              <label>누구 근무</label>
-              <div className="seg">
-                {members.map((m) => (
-                  <button key={m.user_id} className={whoId === m.user_id ? 'on' : ''} disabled={busy} onClick={() => setWhoId(m.user_id)}>{nickOf(m)}</button>
-                ))}
-              </div>
-            </div>
-          )}
           <div className="field">
             <label>모닝 첫날</label>
             <input className="input" type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
-            <p className="hint">3일씩 모닝 → 비 → 야간 → 비로 채워요. 예: 9·10·11일이 모닝이면 9일 (지난 날을 고르면 그날부터)</p>
-            {ok && <p className="hint">{label(anchor)} ~ {label(to)} · 대근·휴가로 고친 날은 그대로 둬요</p>}
+            <p className="hint">· 3일씩 모닝 → 비 → 야간 → 비로 채워요. </p>
+            {ok && <p className="hint">· 대근·휴가로 고친 날은 그대로 둬요</p>}
           </div>
           <button className="btn primary block" disabled={busy || !ok} onClick={save}>
             {busy ? <span className="spinner" /> : '채우기'}
-          </button>
-          <button className="btn block fill-reset" disabled={busy} onClick={reset}>근무표 지우기 (대근·휴가는 남김)</button>
-        </>
+          </button>        </>
       )}
     </Sheet>
   );

@@ -27,17 +27,12 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
   // 해본 위시·캘린더 일정은 여기서만 써서 이 화면이 열릴 때 읽음
   const [wishes, setWishes] = useState([]);
   const [plans, setPlans] = useState([]);
-  const [memos, setMemos] = useState({}); // 날짜 → 캘린더 메모
   const today = todayYmd();
   useEffect(() => {
     supabase.from('wishes').select('id, content, done, done_on, updated_at').eq('done', true)
       .then(({ data }) => setWishes(data || []));
     supabase.from('plans').select('*').lte('day', today)
-      .then(({ data }) => setPlans(data || []));
-    // 캘린더 날짜 메모 (테이블이 아직 없으면 빈 채로)
-    supabase.from('day_memos').select('day, memo').lte('day', today)
-      .then(({ data }) => setMemos(Object.fromEntries((data || []).map((r) => [r.day, r.memo]))));
-  }, [today]);
+      .then(({ data }) => setPlans(data || []));  }, [today]);
 
   const thisYear = today.slice(0, 4);
   const all = useMemo(
@@ -82,12 +77,12 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
               <div className="mem-hero-title">{heroTitle}</div>
               {/* 만난 날 = 캘린더 하트 찍은 날 수. 숫자를 누르면 그 내용으로: 만난 날 → 캘린더, 다녀온 곳 → 목록 '다녀온 곳', 위시 → 위시 '해본 것' */}
               <div className="mem-stats">
-                <button onClick={() => onOpenCalendar()}><b>{s.days}<small>일</small></b><span>만났어요</span></button>
+                <button onClick={() => onOpenCalendar()}><b>{s.days}<small>일</small></b><span>데이트</span></button>
                 <button onClick={onOpenVisited}>
-                  <b>{s.places}<small>곳</small></b><span>다녀왔어요</span>
+                  <b>{s.places}<small>곳</small></b><span>방문</span>
                   {s.visits > s.places && <span className="mem-stat-sub">또 간 것까지 {s.visits}번</span>}
                 </button>
-                <button onClick={onOpenDoneWishes}><b>{s.wishes}<small>개</small></b><span>위시 해봤어요</span></button>
+                <button onClick={onOpenDoneWishes}><b>{s.wishes}<small>개</small></b><span>위시달성</span></button>
               </div>
               {(s.best || s.topArea) && (
                 <div className="mem-facts">
@@ -115,7 +110,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
                   <div className="mem-month-title"><span>{monthLabel(g.month, thisYear)}</span>{g.month && <span className="mem-month-n">{days.length}일</span>}</div>
                   <div className="mem-line">
                     {days.map((d) => (
-                      <Day key={d.date || 'none'} d={d} memo={d.date ? memos[d.date] : ''} onOpenCalendar={onOpenCalendar} />
+                      <Day key={d.date || 'none'} d={d} onOpenCalendar={onOpenCalendar} />
                     ))}
                   </div>
                 </section>
@@ -136,16 +131,14 @@ const isPlainDate = (p) => !p.title || p.title.trim() === '데이트';
 // 하루: 날짜는 첫 줄에만
 // 제목이 그냥 '데이트'인 하트는 따로 줄을 안 만듦 (그날 다른 기록이 없을 때만 '만났어요' 한 줄)
 // 타임라인 줄은 뭘 눌러도 그 날짜 캘린더 창으로 (날짜 없는 건 캘린더 이번 달)
-// memo: 그날 캘린더 메모가 있으면 그날 묶음 맨 아래 한 칸 (누르면 그 날짜 캘린더)
-function Day({ d, memo, onOpenCalendar }) {
+// 캘린더 날짜 메모는 타임라인에 안 띄움 (캘린더 그날 창에서만)
+function Day({ d, onOpenCalendar }) {
   const rows = d.items.filter((i) => !(i.kind === 'date' && isPlainDate(i.plan) && d.items.length > 1));
   return (
     <div className="mem-dayblock">
       {rows.map((i, n) => (
         <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} onOpenCalendar={onOpenCalendar} />
-      ))}
-      {memo && <button className="mem-memo" onClick={() => onOpenCalendar(d.date)}>{memo}</button>}
-    </div>
+      ))}    </div>
   );
 }
 

@@ -55,10 +55,3 @@ button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-wei
 .mem-dot.mem-k-date { background: #fff0f6; color: #e64980; }
 .mem-dot.mem-k-plan { background: #e7f5ff; color: #1c7ed6; }
 .mem-score { font-size: 12px; font-weight: 700; color: #e09a00; font-variant-numeric: tabular-nums; }
-/* 그날 캘린더 메모: 이름 칸과 줄 맞춰 노란 메모지처럼 (날짜 47 + 간격 10 + 동그라미 34 + 간격 10 + 왼쪽 4) */
-.mem-memo {
-  display: block; width: calc(100% - 105px); margin: 0 0 6px 105px; padding: 7px 10px; text-align: left;
-  border-radius: 10px; background: #fffbe6; color: #5c4a00; font-size: 13px; line-height: 1.5;
-  white-space: pre-wrap; word-break: break-word;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-}
