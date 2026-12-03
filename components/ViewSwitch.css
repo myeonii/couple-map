@@ -20,9 +20,6 @@
   .places-list-scroll > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 }
 
-/* 탭이 4칸 (장소 · ＋ · 위시 · 캘린더) */
-.tabbar.four { grid-template-columns: repeat(4, 1fr); }
-@media (min-width: 900px) { .tabbar.four { grid-template-columns: 1fr; } }
 .places-list-tools .fold-all:disabled { opacity: .35; }
 
 /* 목록 검색 (아랫줄 🔍 → 입력창) */

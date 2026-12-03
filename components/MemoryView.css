@@ -1,0 +1,43 @@
+/* 추억 탭 */
+.mem-wrap { padding: 0 16px; }
+
+/* '올해 우리는' 요약 카드 */
+.mem-hero {
+  padding: 16px 16px 12px; border-radius: 22px; margin-bottom: 6px;
+  background: linear-gradient(160deg, #fff1eb 0%, #fff8f4 60%, #fff 100%); border: 1px solid #ffe3d8;
+}
+.mem-hero-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.mem-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
+.mem-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.mem-stats b { font-size: 24px; font-weight: 800; color: var(--point); letter-spacing: -0.5px; line-height: 1.1; }
+.mem-stats span { font-size: 11.5px; color: var(--sub); white-space: nowrap; }
+.mem-facts { margin-top: 14px; padding-top: 8px; border-top: 1px dashed #f5cfc2; display: flex; flex-direction: column; }
+.mem-fact { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; font-size: 13.5px; text-align: left; width: 100%; }
+.mem-fact-k { color: var(--sub); flex: none; }
+.mem-fact-v { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-weight: 600; }
+.mem-fact-v em { font-style: normal; font-weight: 400; color: var(--sub); font-size: 12px; }
+.mem-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-weight: 400; margin-left: 2px; }
+
+/* 달마다 묶은 타임라인 */
+.mem-month { margin-top: 18px; }
+.mem-month-title { display: flex; align-items: baseline; gap: 6px; font-size: 16px; font-weight: 800; margin: 0 2px 6px; }
+.mem-month-n { font-size: 12px; font-weight: 600; color: var(--sub); }
+.mem-line { position: relative; }
+.mem-line::before { content: ''; position: absolute; left: 77px; top: 18px; bottom: 18px; width: 2px; background: #f1ece9; border-radius: 1px; }
+.mem-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 4px; text-align: left; border-radius: 14px; }
+.mem-item:active { background: var(--bg2); }
+.mem-day { width: 47px; flex: none; font-size: 12px; color: var(--sub); text-align: right; white-space: nowrap; letter-spacing: -0.3px; }
+.mem-dot { position: relative; z-index: 1; width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 16px; box-shadow: 0 0 0 3px #fff; }
+.mem-dot.wish { background: #f3f0ff; }
+.mem-dot.ticket { background: #fff4e6; }
+.mem-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mem-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-name.clamp { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mem-sub { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); min-width: 0; }
+.mem-review { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #55565a; }
+.mem-more { margin: 14px 0 6px; }
+
+.mem-none { text-align: center; color: var(--sub); font-size: 14px; line-height: 1.6; padding: 56px 12px; }
+.mem-none.small { padding: 28px 12px; }
+.mem-none-big { font-size: 40px; margin-bottom: 8px; }

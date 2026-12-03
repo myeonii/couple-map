@@ -14,6 +14,7 @@ import VisitSheet from '@/components/VisitSheet';
 import TabIcon from '@/components/TabIcon';
 import ViewSwitch from '@/components/ViewSwitch';
 import CalendarView from '@/components/CalendarView';
+import MemoryView from '@/components/MemoryView';
 import EasterArt from '@/components/EasterArt';
 import { groupVisits } from '@/lib/visits';
 
@@ -35,6 +36,7 @@ export default function Home() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 지역·다녀온 곳 (기본: 내 주변). 테마는 아래 mapTheme을 씀
   const [mapTheme, setMapTheme] = useState('all'); // 테마 칩(음식점·놀거리…): 지도·목록이 같이 씀
   const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
+  const [memKey, setMemKey] = useState(0); // 추억 탭을 다시 누르면 올림 → 처음 상태(올해·맨 위)로
   const [listKey, setListKey] = useState(0); // 올리면 목록을 새로 그림 (내 위치 다시 받기·맨 위로·접은 묶음 풀기)
   const [adding, setAdding] = useState(null);   // null | { text }
   // 장소 추가 창은 PC에서 오른쪽 칸이라 옆 메뉴를 누를 수 있음 → 다른 탭으로 가면 닫음 (위시 창이 탭과 함께 닫히는 것처럼)
@@ -221,6 +223,12 @@ export default function Home() {
             onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} addSignal={addSignal} />
         );
       })()}
+      {tab === 'memory' && (
+        <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings}
+          onOpenPlace={(p) => setSelectedId(p.id)}
+          onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }}
+          onOpenTickets={() => { setPlanMode('booking'); setTab('wish'); }} />
+      )}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
           nextDate={couple.next_date} startedOn={couple.started_on} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
@@ -229,7 +237,7 @@ export default function Home() {
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
         onLeft={() => { showPlaces('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
 
-      <nav className="tabbar four">
+      <nav className="tabbar">
         <button className={`tab ${tab === 'map' || tab === 'list' ? 'on' : ''}`} onClick={() => {
           setAdding(null); // 장소 추가 창이 떠 있으면 닫음 (같은 탭을 다시 눌러도)
           // 다른 탭에서 오면 마지막에 보던 쪽(지도|목록)으로. 장소 탭에서 또 누르면 보던 쪽을 처음 상태로
@@ -238,6 +246,13 @@ export default function Home() {
           else { setMapTheme('all'); resetList(); } // 테마 전체 · 내 주변 · 가고싶은 곳
         }}>
           <TabIcon name="map" />장소
+        </button>
+        <button className={`tab ${tab === 'memory' ? 'on' : ''}`} onClick={() => {
+          setAdding(null);
+          setMemKey((n) => n + 1); // 또 누르면 처음 상태로
+          setTab('memory');
+        }}>
+          <TabIcon name="memory" />추억
         </button>
         {/* ＋는 지금 탭에 맞는 추가: 지도·목록·설정은 장소, 위시는 위시(티켓이면 티켓), 캘린더는 오늘 일정 */}
         <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : '장소 추가'}
