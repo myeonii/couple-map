@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { THEMES, nearbyPlaces, nearestWant, formatDistance } from '@/lib/places';
+import { THEMES, nearbyPlaces, nearestWant, formatDistance, pinFirst } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
@@ -28,6 +28,7 @@ function loadKakao() {
 
 // 핀 묶음(클러스터): 이 축척보다 넓게 볼 때만 가까운 핀을 숫자 동그라미로 묶음
 const CLUSTER_MIN_LEVEL = 7; // 축척 7(약 1km 눈금)부터 묶음. 6 이하로 가까이 보면 다 핀으로
+const NEAR_MAX = 10;   // 위 '내 근처' 줄에 보여 줄 가고싶은 곳 수 (3km 안, 옆으로 밀어서 봄)
 const PEEK_LIFT = 25;  // 핀을 누르면 지도 가운데보다 이만큼(px) 위에 오게 (아래 미니 카드와 위 내 근처 줄 사이)
 const LIST_H = 130;    // 묶음 목록 카드 높이(대략, px). 확대할 때 이 위쪽 화면에 핀들을 맞춤
 const SIDE_W = 376;    // PC(900px 이상)에선 묶음 목록·장소 상세가 오른쪽 한 면 (너비 360 + 여백). 핀은 그 왼쪽 화면에 맞춤
@@ -363,8 +364,11 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
     .filter((p) => p && p.status !== 'visited')
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  // 내 근처 가고싶은 곳 (지금 고른 테마 안에서, 3km 안 가까운 3곳). 위치를 모르거나 없으면 줄을 안 보여줌
-  const nearWant = nearestWant(me, places, 3, 3);
+  // 내 근처 가고싶은 곳 (지금 고른 테마 안에서, 3km 안 가까운 NEAR_MAX곳). 위치를 모르거나 없으면 줄을 안 보여줌
+  // 고른 곳(미니 카드)은 맨 앞으로 + 줄을 처음으로 되감아서 바로 보이게
+  const nearWant = pinFirst(nearestWant(me, places, NEAR_MAX, 3), (x) => x.p.id === peekId);
+  const nearScroll = useRef(null);
+  useEffect(() => { nearScroll.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [peekId]);
 
   return (
     <div className="screen home-screen">
@@ -375,14 +379,17 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
         {/* 내 근처 가고싶은 곳: 지도 위쪽에 떠 있는 한 줄 */}
         {nearWant.length > 0 && (
           <div className="near-strip" aria-label="내 근처 가고싶은 곳">
+            {/* '내 근처' 이름표는 제자리, 옆 칩들만 옆으로 밀림 */}
             <span className="near-strip-label">📍 내 근처</span>
-            {nearWant.map(({ p, km }) => (
-              <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
-                <ThemeIcon theme={p.theme} size={15} />
-                <span className="near-name">{p.name}</span>
-                <span className="near-km">{formatDistance(km)}</span>
-              </button>
-            ))}
+            <div className="near-scroll" ref={nearScroll}>
+              {nearWant.map(({ p, km }) => (
+                <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
+                  <ThemeIcon theme={p.theme} size={15} />
+                  <span className="near-name">{p.name}</span>
+                  <span className="near-km">{formatDistance(km)}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}

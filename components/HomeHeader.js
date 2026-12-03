@@ -189,6 +189,7 @@ function NoteHistory({ couple, userId, members }) {
   const [loading, setLoading] = useState(false);
   const [repliesOf, setRepliesOf] = useState({}); // note_at(ms) → 답글들
   const [openId, setOpenId] = useState(null);     // 답글 펼친 쪽지
+  const [openDays, setOpenDays] = useState(() => new Set()); // 펼친 날짜 (오늘·어제는 늘 펼침)
   const [setupErr, setSetupErr] = useState(false);
   const nick = (id) => (id === userId ? '나' : members.find((m) => m.user_id === id)?.nickname || '상대');
   const key = (iso) => new Date(iso).getTime();
@@ -238,10 +239,21 @@ function NoteHistory({ couple, userId, members }) {
                   const rs = repliesOf[key(h.note_at)] || [];
                   const d = dayOf(h.note_at);
                   const showDay = i === 0 || dayOf(items[i - 1].note_at) !== d;
+                  // 오늘·어제는 펼쳐 두고, 그 전 날짜는 접어 둠 → 날짜 줄을 눌러 펼치기
+                  const recent = d === '오늘' || d === '어제';
+                  const dayOpen = recent || openDays.has(d);
+                  const n = items.filter((x) => dayOf(x.note_at) === d).length;
                   const opened = openId === h.id;
                   return (
                     <div key={h.id}>
-                      {showDay && <div className="note-month">{d}</div>}
+                      {showDay && (recent ? <div className="note-month">{d}</div> : (
+                        <button className="note-month note-day-toggle" aria-expanded={dayOpen}
+                          onClick={() => setOpenDays((s) => { const t = new Set(s); if (t.has(d)) t.delete(d); else t.add(d); return t; })}>
+                          <span>{d} <span className="note-day-n">{n}</span></span>
+                          <span className="note-day-arrow">{dayOpen ? '▾' : '▸'}</span>
+                        </button>
+                      ))}
+                      {dayOpen && <>
                       <button className={`note-past ${opened ? 'open' : ''}`} onClick={() => setOpenId(opened ? null : h.id)}
                         aria-expanded={opened}>
                         <span className="note-past-body">{h.body}</span>
@@ -250,6 +262,7 @@ function NoteHistory({ couple, userId, members }) {
                       {opened && rs.map((r) => (
                         <div key={r.id} className="note-past-reply"><b>{nick(r.created_by)}</b> {r.body}</div>
                       ))}
+                      </>}
                     </div>
                   );
                 })}

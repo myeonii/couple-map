@@ -57,3 +57,12 @@ test('내 근처 가고싶은 곳: 다녀온 곳·좌표 없는 곳 빼고 가�
   assert.equal(nearestWant(me, list, 1, 10).length, 1);
   assert.deepEqual(nearestWant(null, list), []);
 });
+
+test('고른 것을 맨 앞으로: 나머지 순서는 그대로', async () => {
+  const { pinFirst } = await import('../lib/places.js');
+  const list = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(pinFirst(list, (x) => x === 'c'), ['c', 'a', 'b', 'd']);
+  assert.deepEqual(pinFirst(list, (x) => x === 'a'), list); // 이미 맨 앞
+  assert.deepEqual(pinFirst(list, (x) => x === 'z'), list); // 없으면 그대로
+  assert.deepEqual(list, ['a', 'b', 'c', 'd']);             // 원래 배열은 안 바뀜
+});

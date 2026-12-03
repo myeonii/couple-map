@@ -199,13 +199,16 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
   if (mode === 'read') {
     const linked = placeIds.map((id) => places.find((p) => p.id === id)).filter(Boolean);
     return (
-      <Sheet side title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}>
+      // 수정 버튼은 창 아래칸(footer)에 고정: 스크롤 끝에 묻히거나 아래쪽에 가리지 않게
+      <Sheet side title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}
+        footer={<button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button>}>
         {extractTags(wish.content).length > 0 && (
           <div className="wish-tags" style={{ margin: '0 0 8px' }}>
             {extractTags(wish.content).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
           </div>
         )}
-        <div className="wish-read">{stripTags(wish.content)}</div>
+        {/* 읽기 글은 입력칸처럼 안 보이게 박스 없이. 그래도 누르면 바로 수정 화면으로 */}
+        <div className="wish-read" role="button" tabIndex={0} onClick={() => setMode('edit')}>{stripTags(wish.content)}</div>
         <div className="hint" style={{ margin: '6px 2px 14px' }}>{[writer, fmtDate(wish.created_at)].filter(Boolean).join(' · ')}</div>
         {/* 읽기: 날짜만 보여 줌 (넣고 빼기·해본 날 바꾸기는 '수정'에서) */}
         {!wish.done && runs.length > 0 && (
@@ -225,7 +228,7 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
         {savedMemo && (
           <div className="field">
             <label>메모</label>
-            <div className="wish-memo">{savedMemo}</div>
+            <div className="wish-memo" role="button" tabIndex={0} onClick={() => setMode('edit')}>{savedMemo}</div>
           </div>
         )}
         {err && <div className="error">{err}</div>}
@@ -246,7 +249,6 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
           </div>
         )}
         {insta.length > 0 && <InstaLinks urls={insta} readOnly />}
-        <button className="btn dark block" style={{ marginTop: 8 }} onClick={() => setMode('edit')}>✏️ 수정</button>
       </Sheet>
     );
   }
@@ -440,7 +442,11 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => { setLimit(PAGE); }, [view, activeTag]);
   // 위시 탭을 다시 누르면 처음 상태로: 하고 싶은 것 · 태그 전체 · 처음 개수
-  useAddSignal(resetSignal, () => { setView('todo'); setTag('all'); setLimit(PAGE); setTagSheet(false); });
+  // 열린 창(위시·새 위시·티켓)도 닫음
+  useAddSignal(resetSignal, () => {
+    setView('todo'); setTag('all'); setLimit(PAGE); setTagSheet(false);
+    setEditingId(null); setComposing(false); setBookingSheet(null);
+  });
   useEffect(() => {
     if (!focusWishId || !loaded) return;
     const w = wishes.find((x) => x.id === focusWishId);

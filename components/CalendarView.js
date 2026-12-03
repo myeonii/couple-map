@@ -243,7 +243,9 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     ];
     const empty = together.length === 0 && personal.length === 0;
     return (
-      <Sheet side title={head} onClose={onClose}>
+      // 수정 버튼은 창 아래칸(footer)에 고정 (위시 상세와 같이)
+      <Sheet side title={head} onClose={onClose}
+        footer={<button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button>}>
         {notes}
         {shiftSummary.length > 0 && <div className="cal-read-shifts">{shiftSummary}</div>}
         {together.length > 0 && (
@@ -259,7 +261,6 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
           </div>
         )}
         {empty && <p className="hint cal-read-empty">아직 이날 일정이 없어요</p>}
-        <button className="btn dark block" style={{ marginTop: 6 }} onClick={() => setMode('edit')}>✏️ 수정</button>
       </Sheet>
     );
   }
@@ -365,7 +366,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
               <button key={m.user_id} className={`${personCls(members, m.user_id)} ${myWho === m.user_id ? 'on' : ''}`} onClick={() => setMyWho(m.user_id)}>{nick(m)}</button>
             ))}
           </div>
-          <input className="input" maxLength={60} placeholder="예: 회식, 병원, 친구 약속" value={myTitle}
+          <input className="input" maxLength={60} placeholder="예: 회식, 병원, 지동약속" value={myTitle}
             onChange={(e) => setMyTitle(e.target.value)} enterKeyHint="done"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPersonal(); } }} />
           <button className="btn primary sm todo-add-btn" disabled={busy || !myTitle.trim()} onClick={addPersonal}>추가</button>
@@ -451,6 +452,8 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, f
 // plans.pending = true 인 우리 일정이 제안. created_by = 제안한 사람
 const PROPOSE_SETUP = "제안 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '제안' 블록을 실행해 주세요";
 
+const PROPOSE_WISHES = 6; // 제안 창에 처음 보여 줄 위시 칩 수 (최근 적은 순)
+
 function ProposeSheet({ coupleId, userId, toast, onClose, onSent }) {
   const today = todayYmd();
   const [day, setDay] = useState(addDays(today, 1));
@@ -463,9 +466,12 @@ function ProposeSheet({ coupleId, userId, toast, onClose, onSent }) {
       .then(({ data }) => setWishes(data || []));
   }, []);
   const wishText = (w) => stripTags(w.content).replace(/\s+/g, ' ').trim();
+  // 둘 중 하나만: 위시를 고르면 그 위시가 입력칸 자리를 대신함 (제목·연결이 늘 같은 위시) / 칸에 적으면 새로 제안
+  const picked = wishes.find((w) => w.id === wishId);
+  const [allWishes, setAllWishes] = useState(false); // 위시 칩 전부 펼치기
 
   async function send() {
-    const t = title.trim() || (wishId && wishText(wishes.find((w) => w.id === wishId) || { content: '' }));
+    const t = picked ? wishText(picked) : title.trim();
     if (!t || !day || busy) return;
     setBusy(true);
     const { error } = await supabase.from('plans').insert({
@@ -485,20 +491,30 @@ function ProposeSheet({ coupleId, userId, toast, onClose, onSent }) {
       </div>
       <div className="field">
         <label>하고 싶은 것</label>
-        <input className="input" maxLength={60} placeholder="예: 한강에서 피크닉" value={title}
-          onChange={(e) => setTitle(e.target.value)} />
-        {wishes.length > 0 && (
-          <select className="input propose-wish" value={wishId} onChange={(e) => {
-            setWishId(e.target.value);
-            const w = wishes.find((x) => x.id === e.target.value);
-            if (w && !title.trim()) setTitle(wishText(w).slice(0, 60));
-          }}>
-            <option value="">✍️ 위시에서 고르기 (선택)</option>
-            {wishes.map((w) => <option key={w.id} value={w.id}>{wishText(w).slice(0, 40)}</option>)}
-          </select>
+        {picked ? (
+          <div className="input propose-picked">
+            <span className="propose-picked-text">✍️ {wishText(picked)}</span>
+            <button className="chip-x" aria-label="위시 고르기 풀기" onClick={() => setWishId('')}>✕</button>
+          </div>
+        ) : (
+          <input className="input" maxLength={60} placeholder="예: 한강에서 피크닉" value={title}
+            onChange={(e) => setTitle(e.target.value)} />
         )}
       </div>
-      <button className="btn primary block" disabled={busy || !day || (!title.trim() && !wishId)} onClick={send}>
+      {!picked && wishes.length > 0 && (
+        <div className="field">
+          <label>위시에서 고르기</label>
+          <div className="propose-wishes">
+            {wishes.slice(0, allWishes ? undefined : PROPOSE_WISHES).map((w) => (
+              <button key={w.id} className="chip" onClick={() => setWishId(w.id)}>{wishText(w).slice(0, 24)}</button>
+            ))}
+            {!allWishes && wishes.length > PROPOSE_WISHES && (
+              <button className="chip tag-all-chip" onClick={() => setAllWishes(true)}>더보기 <span className="n">{wishes.length - PROPOSE_WISHES}</span></button>
+            )}
+          </div>
+        </div>
+      )}
+      <button className="btn primary block" disabled={busy || !day || (!picked && !title.trim())} onClick={send}>
         {busy ? <span className="spinner" /> : '제안 보내기 💌'}
       </button>
     </Sheet>
@@ -595,7 +611,7 @@ function PickDaySheet({ onPick, onClose }) {
   );
 }
 
-export default function CalendarView({ coupleId, userId, members, places, nextDate, startedOn, toast, onOpenSettings, onOpenPlace, onOpenWish, addSignal }) {
+export default function CalendarView({ coupleId, userId, members, places, nextDate, startedOn, toast, onOpenSettings, onOpenPlace, onOpenWish, addSignal, resetSignal }) {
   const today = todayYmd();
   const [ym, setYm] = useState({ year: +today.slice(0, 4), month: +today.slice(5, 7) });
   const grid = useMemo(() => monthGrid(ym.year, ym.month), [ym]);
@@ -607,6 +623,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
   // 하단 ＋ → 날짜 고르기 → 그날 창 (거기서 일정 추가). 달력도 그 달로 옮김
   const [picking, setPicking] = useState(false);
   useAddSignal(addSignal, () => { setOpenDay(null); setPicking(true); });
+  useAddSignal(resetSignal, () => { setOpenDay(null); setPicking(false); }); // 캘린더 탭을 다시 누르면 창 닫기
   const openPicked = (d) => {
     setPicking(false);
     setSlide(''); setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) });

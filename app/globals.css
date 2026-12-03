@@ -159,6 +159,10 @@ a { color: inherit; text-decoration: none; }
 .note-history-toggle { font-size: 13px; font-weight: 700; color: var(--sub); padding: 2px 0; }
 .note-history .hint { margin: 8px 0 0; }
 .note-month { margin: 12px 2px 4px; font-size: 12px; font-weight: 700; color: var(--sub); }
+/* 접힌 날짜 줄 (그제 이전): 눌러서 펼치기. 줄 전체가 눌리게 넓게 */
+.note-day-toggle { width: calc(100% - 4px); display: flex; justify-content: space-between; align-items: center; padding: 6px 0; margin-top: 6px; margin-bottom: 0; border-top: 1px dashed var(--line); text-align: left; }
+.note-day-n { margin-left: 4px; font-weight: 600; opacity: .7; }
+.note-day-arrow { font-size: 11px; }
 .note-past { width: 100%; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 9px 11px; border-radius: 12px; background: #fffbe6; text-align: left; }
 .note-past.open { background: #fff3bf; align-items: flex-start; }
 .note-past.open .note-past-body { white-space: normal; word-break: break-all; } /* 펼치면 글 전체 */
@@ -198,11 +202,21 @@ a { color: inherit; text-decoration: none; }
 .home-chips .chip { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
 .home-chips .chip.on { background: var(--text); }
 /* 지도 카드 위에 떠 있는 '내 근처 가고싶은 곳' 한 줄 (옆으로 넘김) */
+/* 줄 뒤에 연한 반투명 띠(살짝 흐림)를 깔아 지도 위에서도 칩이 잘 보이게. '내 근처' 이름표는 고정, 칩만 옆으로 밀림 */
 .near-strip {
-  position: absolute; left: 0; right: 0; top: 10px; z-index: 6; display: flex; align-items: center; gap: 6px;
-  overflow-x: auto; padding: 0 10px; scrollbar-width: none;
+  position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 6px;
+  padding: 6px 0 6px 10px;
+  background: rgba(255,255,255,.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border-bottom: 1px solid rgba(0,0,0,.05);
 }
-.near-strip::-webkit-scrollbar { display: none; }
+.near-scroll {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  padding: 4px 10px 4px 0; /* 칩 그림자가 덜 잘리게 위아래 여유 */
+  /* 오른쪽 끝을 살짝 흐리게 → 옆으로 더 있다는 느낌 */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.near-scroll::-webkit-scrollbar { display: none; }
 .near-strip-label {
   flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 16px;
   background: var(--text); color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.15);
@@ -350,6 +364,9 @@ a { color: inherit; text-decoration: none; }
 .link-more { display: block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--point); padding: 2px 0; }
 .date-with-x { display: flex; gap: 6px; align-items: center; }
 .date-with-x .input { flex: 1; }
+/* 지우기·빼기 버튼: .btn.sm(40px)이 옆 날짜칸보다 낮아 어긋나던 것 → 날짜칸 높이에 맞추고 줄어들지 않게 (위시 '추가' 버튼과 같은 방식) */
+.date-with-x { align-items: stretch; }
+.date-with-x .btn.sm { height: auto; flex: none; }
 .date-preview { margin: 10px 2px 0; font-size: 13px; font-weight: 600; color: var(--text); }
 .booking {
   display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 14px;
@@ -411,6 +428,14 @@ a { color: inherit; text-decoration: none; }
 .sheet .sheet-body.has-footer { padding-bottom: 12px; }
 .sheet-footer { flex: none; padding: 10px 20px calc(14px + var(--safe-b)); border-top: 1px solid var(--line); background: #fff; }
 .sheet .x, .detail-panel .x { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 16px; }
+/* 폰: ＋로 여는 창(side: 위시·장소 추가·캘린더)은 하단 탭 바로 위에서 멈춤 → 탭을 가리지 않고 눌러서 옮겨 갈 수 있음.
+   어두운 막도 탭 위까지만. 홈 바 여백은 탭 막대가 이미 챙기니 본문·footer에선 뺌 (PC는 아래 미디어쿼리에서 오른쪽 칸) */
+.backdrop.side { bottom: calc(var(--tab-h) + var(--safe-b)); }
+.sheet.side { bottom: calc(var(--tab-h) + var(--safe-b)); max-height: calc(92dvh - var(--tab-h) - var(--safe-b)); box-shadow: 0 -4px 20px rgba(0,0,0,.1); }
+.sheet.side .sheet-body { padding-bottom: 24px; }
+.sheet.side.compact .sheet-body { padding-bottom: 14px; }
+.sheet.side .sheet-body.has-footer { padding-bottom: 12px; }
+.sheet.side .sheet-footer { padding-bottom: 12px; }
 @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -599,7 +624,12 @@ a { color: inherit; text-decoration: none; }
 .cal-propose .btn:not(.primary) { background: #fff; }
 .cal-propose-new { flex: 1; text-align: left; font-size: 13.5px; color: var(--text); }
 .cal-propose-new b { color: #c2255c; margin-left: 4px; }
-.propose-wish { margin-top: 8px; }
+/* 제안 창: 위시 칩(여러 줄) → 고르면 입력칸 자리에 고른 위시 + ✕ */
+.propose-wishes { display: flex; flex-wrap: wrap; gap: 6px; }
+.propose-wishes .chip { height: 32px; padding: 0 12px; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.propose-picked { display: flex; align-items: center; gap: 8px; background: #eef2ff; border-color: #c5d0fa; }
+.propose-picked-text { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.propose-picked .chip-x { width: 22px; height: 22px; border-radius: 50%; background: rgba(59,91,219,.14); color: #3b5bdb; font-size: 11px; flex: none; }
 /* 답을 기다리는 제안: 달력 칸은 점선 막대, 날짜 창은 점선 틀 */
 .cal-bar.plan.pending { background: #fff; color: #c2255c; box-shadow: inset 0 0 0 1px #f783ac; }
 .cal-plan-item.ours.pending { background: #fff; outline: 1.5px dashed #f783ac; outline-offset: -1.5px; }
@@ -720,8 +750,9 @@ a { color: inherit; text-decoration: none; }
 .wish-plan-row:has(.wish-run-tilde), .wish-done-on .wish-plan-row { align-items: stretch; }
 .wish-plan-row .btn.sm { height: auto; flex: none; } /* 추가 버튼을 옆 날짜칸 높이에 맞춤 */
 .wish-plan-row .input[type=date] { padding: 10px; }
-.wish-read { white-space: pre-wrap; word-break: break-word; font-size: 16px; line-height: 1.7; padding: 14px 16px; border-radius: 14px; background: var(--bg2); }
-.wish-memo { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; color: var(--sub); padding: 10px 14px; border-radius: 12px; background: var(--bg2); }
+/* 읽기 화면 글: 입력칸(회색 둥근 박스)처럼 보이면 자꾸 눌러서 고치려 함 → 박스 없이 그냥 글. 누르면 수정 화면 */
+.wish-read { white-space: pre-wrap; word-break: break-word; font-size: 18px; font-weight: 600; line-height: 1.6; padding: 2px 2px 0; cursor: pointer; }
+.wish-memo { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.65; padding: 0 2px; cursor: pointer; }
 
 /* 날짜 창 읽기 모드 */
 .cal-read-shifts { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; }

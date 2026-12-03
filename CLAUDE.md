@@ -35,7 +35,7 @@
   - DetailSheet(장소 상세: 읽기/수정 분리), VisitSheet(방문 기록 추가·수정), AddSheet(장소 추가, 카카오맵 링크·붙여넣기 해석), CourseSheet(핀 카드 '🧭 코스': 근처 식사→카페→놀거리 잇기)
   - Settings(커플 정보·비밀번호·나가기), Auth, Sheet(바텀시트 공통), InstaLinks, ThemeIcon, TabIcon, useAddSignal
 - `lib/` 순수 함수(각각 `tests/*.test.mjs` 있음): places(거리·테마), visits(방문 요약), calendar(달력·공휴일·근무 패턴), course(코스·도보 시간), booking, dday, insta, share, tags. supabase.js는 클라이언트.
-- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸으로 떠서 메뉴를 가리지 않는다(장소 추가는 다른 탭으로 가면 닫힘).
+- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
 - 탭을 다시 누르면 초기화: 지도는 테마 '전체'+내 위치로, 목록은 `DEFAULT_FILTERS`로, 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
 - 지도 탭 테마 필터(`mapTheme`)와 목록 탭 필터(`filters`)는 **서로 독립**.
 

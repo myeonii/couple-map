@@ -47,7 +47,8 @@ export default function Home() {
   const [visiting, setVisiting] = useState(null); // 방문 기록 시트: { placeId, visit } (visit 없으면 새로 쌓기)
   const openVisit = useCallback((p, visit = null) => setVisiting({ placeId: p.id, visit }), []);
   const [closeSignal, setCloseSignal] = useState(0);   // 올리면 지도 미니 카드까지 닫힘
-  const [wishReset, setWishReset] = useState(0);       // 위시 탭을 누르면 올림: 해본 것·태그 고른 것 풀기
+  const [wishReset, setWishReset] = useState(0);       // 위시 탭을 누르면 올림: 해본 것·태그 고른 것 풀고 열린 창 닫기
+  const [calReset, setCalReset] = useState(0);         // 캘린더 탭을 누르면 올림: 열린 창 닫기
   const [resetSignal, setResetSignal] = useState(0);   // 지도 탭을 누르면 올림: 미니 카드 닫고 내 위치 새로
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
@@ -203,7 +204,7 @@ export default function Home() {
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
           nextDate={couple.next_date} startedOn={couple.started_on} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
-          onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} addSignal={addSignal} />
+          onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} addSignal={addSignal} resetSignal={calReset} />
       )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
         onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
@@ -213,6 +214,7 @@ export default function Home() {
           // 지도 탭을 누르면 테마 '전체' + 내 위치 새로 받아서 그리로
           setMapTheme('all');
           setResetSignal((n) => n + 1);
+          setAdding(null); // 장소 추가 창이 떠 있으면 닫음 (같은 탭을 다시 눌러도)
           setTab('map');
         }}>
           <TabIcon name="map" />지도
@@ -220,6 +222,7 @@ export default function Home() {
         <button className={`tab ${tab === 'list' ? 'on' : ''}`} onClick={() => {
           // 목록 탭을 누르면 항상 처음 상태로: 테마 전체 · 내 주변 · 상태 전체
           setFilters(DEFAULT_FILTERS);
+          setAdding(null);
           setTab('list');
         }}>
           <TabIcon name="list" />목록
@@ -239,7 +242,10 @@ export default function Home() {
           <TabIcon name="wish" />위시
         </button>
         {/* 설정은 캘린더 화면 오른쪽 위 ⚙️에서 */}
-        <button className={`tab ${tab === 'calendar' || tab === 'settings' ? 'on' : ''}`} onClick={() => setTab('calendar')}>
+        <button className={`tab ${tab === 'calendar' || tab === 'settings' ? 'on' : ''}`} onClick={() => {
+          setCalReset((n) => n + 1); // 같은 탭을 다시 누르면 열린 창(날짜 고르기·그날 창) 닫기
+          setTab('calendar');
+        }}>
           <TabIcon name="calendar" />캘린더
         </button>
       </nav>

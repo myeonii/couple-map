@@ -78,7 +78,10 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [modeTouched, setModeTouched] = useState(editing); // 방식을 직접 골랐으면 종류를 바꿔도 안 건드림
-  const [showEnd, setShowEnd] = useState(false);           // 정해진 날: 끝나는 날 칸 펼치기
+  // 정해진 날: 위시 '할 날'과 같은 [하루|기간]. 끝나는 날이 이미 있으면 '기간'으로 열림
+  const [range, setRange] = useState(!!booking?.ends_on && booking?.mode === 'date');
+  // 유효기간 → 정해진 날로 바꿀 때 만료일이 남아 있으면 '기간'으로 보여 줌 (끝나는 날이 숨은 채 저장되지 않게)
+  useEffect(() => { if (f.mode === 'date' && f.ends_on) setRange(true); /* eslint-disable-next-line */ }, [f.mode]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const until = f.mode === 'until';
@@ -147,7 +150,7 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
         <input className="input" placeholder={until ? '예: 에버랜드 자유이용권, 스타벅스 기프티콘' : '예: 뮤지컬 위키드, KTX 부산행'} value={f.title} onChange={set('title')} />
       </div>
       <div className="field">
-        <label>언제 써요?</label>
+        <label>쓸 날</label>
         <div className="seg" style={{ marginBottom: 10 }}>
           <button className={until ? 'on' : ''} onClick={() => { setModeTouched(true); setF({ ...f, mode: 'until' }); }}>기간 안에 아무 때나</button>
           <button className={!until ? 'on' : ''} onClick={() => { setModeTouched(true); setF({ ...f, mode: 'date' }); }}>정해진 날</button>
@@ -168,25 +171,23 @@ export function BookingSheet({ coupleId, booking, places, onClose, onSaved }) {
           </>
         ) : (
           <>
-            <label className="date-single" style={{ marginTop: 0 }}>
-              <span>날짜</span>
-              <input className="input" type="date" value={f.starts_on} onChange={set('starts_on')} />
-            </label>
+            {/* 위시 '할 날'과 같은 모양: 작은 [하루|기간] + '시작 ~ 끝' 한 줄 (숙소·여행은 기간) */}
+            <div className="seg wish-run-mode">
+              <button className={!range ? 'on' : ''} onClick={() => { setRange(false); setF({ ...f, ends_on: '' }); }}>하루</button>
+              <button className={range ? 'on' : ''} onClick={() => setRange(true)}>기간</button>
+            </div>
+            <div className="wish-plan-row">
+              <input className="input" type="date" value={f.starts_on} aria-label={range ? '시작하는 날' : '날짜'}
+                onChange={(e) => setF({ ...f, starts_on: e.target.value, ends_on: f.ends_on && f.ends_on < e.target.value ? '' : f.ends_on })} />
+              {range && <>
+                <span className="wish-run-tilde">~</span>
+                <input className="input" type="date" min={f.starts_on || undefined} value={f.ends_on} aria-label="끝나는 날" onChange={set('ends_on')} />
+              </>}
+            </div>
             <label className="date-single">
               <span>시간 (선택)</span>
               <input className="input" type="time" value={f.start_time} onChange={set('start_time')} />
             </label>
-            {showEnd || f.ends_on ? (
-              <label className="date-single">
-                <span>끝나는 날</span>
-                <div className="date-with-x">
-                  <input className="input" type="date" min={f.starts_on || undefined} value={f.ends_on} onChange={set('ends_on')} />
-                  <button className="btn sm" onClick={() => { setShowEnd(false); setF({ ...f, ends_on: '' }); }}>빼기</button>
-                </div>
-              </label>
-            ) : (
-              <button className="link-more" onClick={() => setShowEnd(true)}>＋ 여러 날이에요 (숙소·여행)</button>
-            )}
           </>
         )}
         {badOrder && <p className="hint" style={{ color: '#e5484d' }}>끝나는 날이 시작일보다 앞이에요</p>}
