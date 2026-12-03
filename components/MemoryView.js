@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel, pickMemory, memoryLine } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel, pickMemory, memoryLine, buildReport } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
@@ -56,13 +56,23 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
     return { text: memoryLine(i, today), action: { label: '그날 보기', onClick: () => onOpenCalendar(i.date) } };
   };
 
-  const heroTitle =year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
+  const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
+  const rep = useMemo(() => (report ? buildReport(items) : null), [report, items]);
+  const heroTitle = year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
   const yearChips = [...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
 
   return (
     <div className="screen">
       <div className="topbar">
-        <h1 className="title-with-art">추억 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickRecall} /></h1>
+        {/* 오른쪽 '우리 리포트': 누르면 아래가 타임라인 ↔ 대시보드로 바뀜 (연도 칩은 그대로 같이 씀) */}
+        <div className="plan-head mem-head">
+          <h1 className="title-with-art">추억 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickRecall} /></h1>
+          {all.length > 0 && (
+            <button className={`mem-report-btn ${report ? 'on' : ''}`} aria-pressed={report} onClick={() => setReport(!report)}>
+              {report ? '📔 타임라인' : '📊 우리 리포트'}
+            </button>
+          )}
+        </div>
         {years.length > 0 && (
           <div className="chips">
             {yearChips.map(([k, l]) => (
@@ -79,6 +89,8 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
             아직 쌓인 추억이 없어요<br />
             캘린더에 데이트 날을 찍거나 ＋로 다녀온 곳을 남기면 여기 모여요
           </div>
+        ) : rep ? (
+          <Report r={rep} title={heroTitle} onOpenPlace={onOpenPlace} onOpenCalendar={onOpenCalendar} />
         ) : (
           <>
             <div className="mem-hero">
@@ -197,5 +209,138 @@ function Item({ i, day, onOpenCalendar }) {
       <span className="mem-dot mem-k-ticket"><TabIcon name="ticket" /></span>
       <span className="mem-body"><span className="mem-name">{i.ticket.title}</span></span>
     </button>
+  );
+}
+
+const MONTH_SHORT = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+const fmtDay = (ymd) => (ymd ? `${+ymd.slice(5, 7)}월 ${+ymd.slice(8, 10)}일` : '');
+
+// 막대 그래프 한 줄 (달마다·요일): 제일 많은 칸은 진하게
+function Bars({ values, labels, peak }) {
+  const max = Math.max(1, ...values);
+  return (
+    <div className="rep-bars" style={{ gridTemplateColumns: `repeat(${values.length}, 1fr)` }}>
+      {values.map((v, i) => (
+        <div key={i} className={`rep-bar ${i === peak && v ? 'peak' : ''}`}>
+          <span className="rep-bar-n">{v || ''}</span>
+          <span className="rep-bar-fill" style={{ height: `${Math.max(v ? 8 : 3, (v / max) * 100)}%` }} />
+          <span className="rep-bar-l">{labels[i]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// '우리 리포트': 고른 해의 숫자를 카드로 (계산은 lib/memories.js buildReport)
+// 별점·단골 줄은 누르면 장소 상세, 처음 줄은 그날 캘린더
+function Report({ r, title, onOpenPlace, onOpenCalendar }) {
+  if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
+  return (
+    <div className="rep">
+      <div className="rep-card rep-hero">
+        <div className="rep-hero-k">{title} 🐰</div>
+        <div className="rep-hero-v"><b>{r.days}</b>일 함께했어요</div>
+        <div className="rep-hero-sub">
+          {[r.met && `💕 데이트 ${r.met}일`, r.places && `📍 ${r.places}곳`, r.wishes && `✍️ 위시 ${r.wishes}개`, r.tickets && `🎫 티켓 ${r.tickets}장`]
+            .filter(Boolean).join(' · ')}
+        </div>
+      </div>
+
+      {r.days > 0 && (
+        <div className="rep-card">
+          <div className="rep-k">📅 달마다</div>
+          <Bars values={r.months} labels={MONTH_SHORT} peak={r.peakMonth ? r.peakMonth - 1 : -1} />
+          {r.peakMonth && <p className="rep-line">제일 자주 만난 달은 <b>{r.peakMonth}월</b>이에요</p>}
+        </div>
+      )}
+
+      {r.days > 0 && (
+        <div className="rep-card">
+          <div className="rep-k">🗓️ 요일</div>
+          <Bars values={r.weekdays} labels={WEEK} peak={r.topWeekday ?? -1} />
+          {r.topWeekday != null && <p className="rep-line">우리는 <b>{WEEK[r.topWeekday]}요일파</b> 🙌</p>}
+        </div>
+      )}
+
+      {r.themes.length > 0 && (
+        <div className="rep-card">
+          <div className="rep-k">🍽️ 우리 취향</div>
+          <div className="rep-stack">
+            {r.themes.map((t) => (
+              <span key={t.key} style={{ flexGrow: t.count, background: (THEMES[t.key] || THEMES.etc).color }} />
+            ))}
+          </div>
+          <div className="rep-legend">
+            {r.themes.map((t) => (
+              <span key={t.key}><i style={{ background: (THEMES[t.key] || THEMES.etc).color }} />{(THEMES[t.key] || THEMES.etc).label} {Math.round(t.ratio * 100)}%</span>
+            ))}
+          </div>
+          {r.foods.length > 0 && (
+            <p className="rep-line">
+              최애 음식은 <b>{r.taste}</b>{r.foods.length > 1 && <> · 그다음 {r.foods.slice(1).map((f) => f.label).join(', ')}</>}
+            </p>
+          )}
+        </div>
+      )}
+
+      {r.bestRated.length > 0 && (
+        <div className="rep-card">
+          <div className="rep-k">⭐ 별점 TOP {r.avgRating != null && <em>평균 {r.avgRating.toFixed(1)}</em>}</div>
+          {r.bestRated.map((b, i) => (
+            <button key={b.place.id} className="rep-row" onClick={() => onOpenPlace(b.place)}>
+              <span className="rep-rank">{i + 1}</span>
+              <span className="rep-name">{b.place.name}</span>
+              <span className="rep-val"><Stars value={b.rating} size={11} /> {b.rating.toFixed(1)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {r.regulars.length > 0 && (
+        <div className="rep-card">
+          <div className="rep-k">🔁 우리 단골</div>
+          {r.regulars.map((x, i) => (
+            <button key={x.place.id} className="rep-row" onClick={() => onOpenPlace(x.place)}>
+              <span className="rep-rank">{i + 1}</span>
+              <span className="rep-name">{x.place.name}</span>
+              <span className="rep-val">{x.count}번</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {r.areas.length > 0 && (
+        <div className="rep-card">
+          <div className="rep-k">📍 자주 간 동네</div>
+          {r.areas.map((a, i) => (
+            <div key={a.key} className="rep-row">
+              <span className="rep-rank">{i + 1}</span>
+              <span className="rep-name">{a.key}</span>
+              <span className="rep-val">{a.count}번</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {(r.firstVisit || r.firstWish) && (
+        <div className="rep-card">
+          <div className="rep-k">🌱 이 기간의 처음</div>
+          {r.firstVisit && (
+            <button className="rep-row" onClick={() => onOpenCalendar(r.firstVisit.date)}>
+              <span className="rep-tag">처음 간 곳</span>
+              <span className="rep-name">{r.firstVisit.place.name}</span>
+              <span className="rep-val">{fmtDay(r.firstVisit.date)}</span>
+            </button>
+          )}
+          {r.firstWish && (
+            <button className="rep-row" onClick={() => onOpenCalendar(r.firstWish.date)}>
+              <span className="rep-tag">처음 해본 위시</span>
+              <span className="rep-name">{wishLine(r.firstWish.wish.content)}</span>
+              <span className="rep-val">{fmtDay(r.firstWish.date)}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

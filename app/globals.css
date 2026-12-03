@@ -205,6 +205,11 @@ a { color: inherit; text-decoration: none; }
 .home-chips { margin: 0 !important; padding: 8px 18px 10px !important; flex: none; }
 .home-chips .chip { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
 .home-chips .chip.on { background: var(--text); }
+/* 테마 칩: '전체'는 왼쪽 고정, 나머지만 옆으로 밀림 (오른쪽 끝까지 이어지게 여백만큼 바깥으로) */
+.theme-chips-row { display: flex; align-items: center; gap: 8px; padding: 2px 0 8px; }
+.theme-chips-row > .chip { flex: none; }
+.theme-chips-row .theme-chips-scroll { flex: 1; min-width: 0; margin: -4px -18px -6px 0; padding: 4px 18px 6px 0; }
+.home-chips .theme-chips-scroll { margin: -4px -18px -6px 0 !important; padding: 4px 18px 6px 0 !important; }
 /* 음식점 종류 칩: 음식점 칩 바로 옆에 작게 (연한 주황 테두리, 고르면 음식점 색) */
 .chip.food-kind { align-self: center; height: 28px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; flex: none; }
 .home-chips .chip.food-kind { background: #fff4f0; color: #c4461f; box-shadow: inset 0 0 0 1px #ffc9b5; }
@@ -241,9 +246,11 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg2); box-shadow: 0 6px 24px rgba(0,0,0,.08); border: 1px solid rgba(0,0,0,.04);
 }
 .map-card .fab-loc { bottom: 14px; right: 14px; }
-.pin.on .bubble { transform: rotate(-45deg) scale(1.22); box-shadow: 0 0 0 4px rgba(29,29,31,.85), 0 4px 10px rgba(0,0,0,.3); }
+/* 고른 핀: 핀 전체를 '뾰족한 끝'(핀 아래 끝에서 3px 아래)을 기준으로 키움 → 끝이 실제 자리에 그대로
+   (예전엔 동그라미 가운데 기준으로 키워서 끝이 아래로 밀리고 위로는 이름표를 덮었음) */
+.pin.on { z-index: 3; position: relative; transform: scale(1.18); transform-origin: 50% calc(100% + 3px); }
+.pin.on .bubble { box-shadow: 0 0 0 3px rgba(29,29,31,.85), 0 4px 10px rgba(0,0,0,.3); }
 .pin.on .label { background: var(--text); color: #fff; }
-.pin.on { z-index: 3; position: relative; }
 /* 멀리 볼 때(.map.far, 묶음이 생기는 축척): 안 묶인 핀은 이름표 빼고 숫자 묶음처럼 흰 테두리 동그라미로.
    핀은 아래 끝이 좌표라서, 동그라미 가운데가 좌표에 오게 (반지름 11 + 핀 아래 여백 4)만큼 내림 */
 .map.far .pin:not(.on) { transform: translateY(15px); }
@@ -553,7 +560,6 @@ a { color: inherit; text-decoration: none; }
 .list-filter-row .region-select span { overflow: hidden; text-overflow: ellipsis; }
 /* 지역 칩 줄 오른쪽: 모두 접기/펼치기(한 버튼) + 다녀온 곳 칩 */
 .filter-right { display: flex; flex: none; align-items: center; gap: 10px; margin-left: auto; padding-left: 4px; }
-.fold-all { font-size: 12px; color: var(--sub); padding: 2px 0; white-space: nowrap; }
 .visited-toggle { height: 36px; padding: 0 12px; border-radius: 18px; background: var(--bg2); font-size: 14px; white-space: nowrap; }
 .visited-toggle .n { font-size: 12px; opacity: .6; }
 .visited-toggle.on { background: #2f9e5b; color: #fff; }
@@ -856,7 +862,8 @@ a { color: inherit; text-decoration: none; }
   /* 지도 화면: 지도를 넓게, 아래 여백 */
   .home-screen { padding-bottom: 24px; }
   .home-head { padding-left: 28px; padding-right: 28px; }
-  .home-chips { padding-left: 28px !important; padding-right: 28px !important; }  .map-card { margin: 0 28px; }
+  .home-chips { padding-left: 28px !important; padding-right: 28px !important; }
+  .home-chips .theme-chips-scroll { margin-right: -28px !important; padding-right: 28px !important; }  .map-card { margin: 0 28px; }
   .map-card .peek-card { right: auto; width: 420px; }
   /* 묶음 목록·장소 상세: 지도 오른쪽 한 면에 세로로 길게 */
   .map-card .side-panel {

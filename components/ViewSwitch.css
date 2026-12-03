@@ -14,20 +14,21 @@
 .places-list-filter { padding: 0 16px; }
 .places-list-filter .list-filter-row { margin-bottom: 0; }
 .places-list-filter .region-select { flex: 0 1 auto; }
-.places-list-tools { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 18px 0 20px; height: 40px; margin-bottom: -6px; }
+/* 맨 위 검색창 줄 (늘 펴 둠) → 그 아래 지역·다녀온 곳·모두 접기 줄 */
+.places-list-tools { display: flex; align-items: center; padding: 0 16px 8px; }
 @media (min-width: 900px) {
   .places-list-scroll > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 }
 
-.places-list-tools .fold-all:disabled { opacity: .35; }
+/* 모두 접기·펼치기: 필터 줄 맨 끝 작은 아이콘 */
+.fold-all-ico { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); color: var(--text); display: grid; place-items: center; }
+.fold-all-ico:disabled { opacity: .35; }
 
-/* 목록 검색 (아랫줄 🔍 → 입력창) */
+/* 목록 검색 (맨 위, 늘 펴 둠) */
 .places-list-filter.dim { opacity: .4; transition: opacity .15s; }
-.places-tools-left { display: flex; align-items: center; gap: 14px; padding-bottom: 8px; }
-.place-search-open { font-size: 13px; color: var(--text); padding: 2px 0; white-space: nowrap; }
-.places-list-tools .fold-all { font-size: 13px; }
+.places-list-filter { padding-bottom: 6px; }
 .place-search {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 10px 4px 0;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 38px; margin: 0;
   padding: 0 4px 0 12px; border-radius: 18px; background: var(--bg2);
 }
 .place-search-ico { font-size: 14px; flex: none; }

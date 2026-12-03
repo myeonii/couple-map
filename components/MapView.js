@@ -144,31 +144,22 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
         // 아래에 이 묶음의 장소 목록 띄우기
         setPeekId(null);
         setClusterIds(ms.map((m) => ovIds.current.get(m)).filter(Boolean));
-        // 묶인 핀들이 '목록 위쪽 남은 화면'에 다 들어오는 축척을 계산
-        // (한 단계 확대할 때마다 2배). 핀들이 넓게 퍼져 있으면 작은 묶음들로 나뉘어 보임
-        const proj = map.getProjection();
-        const pts = ms.map((m) => proj.containerPointFromCoords(m.getPosition()));
-        const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-        const dx = Math.max(Math.max(...xs) - Math.min(...xs), 1);
-        const dy = Math.max(Math.max(...ys) - Math.min(...ys), 1);
-        const W = el.current.clientWidth, H = el.current.clientHeight;
-        const wide = isWide(); // PC: 목록이 오른쪽 / 폰: 목록이 아래
-        const listW = wide ? SIDE_W : 0, listH = wide ? 0 : LIST_H;
-        const availW = Math.max(W - listW - 90, 100);
-        const availH = Math.max(H - listH - 90, 80); // 목록 카드 + 핀 이름표 높이만큼 빼고
+        // 묶인 핀들이 '목록 위쪽(폰) / 목록 왼쪽(PC) 남은 화면'에 다 들어오게 지도 범위를 맞춤
+        // (예전엔 확대 기준점을 계산해서 한 번에 확대했는데, 축척에 따라 계산이 틀어져 엉뚱한 곳으로 확대됐음)
         const lv = map.getLevel();
-        const steps = Math.floor(Math.log2(Math.min(availW / dx, availH / dy)));
-        // 최소 한 단계는 확대, 핀이 붙어 있어도 축척 4보다 더 들어가지는 않음
-        const target = Math.max(CLUSTER_ZOOM_MIN, Math.min(lv - steps, lv - 1));
-        // 한 번에 부드럽게: 확대 기준점(anchor)을 잘 골라서, 확대가 끝나면 핀들 가운데가
-        // 목록 위쪽 화면 가운데(s)에 오게 함. 기준점은 화면에서 제자리에 있고 나머지는 k배로 멀어지니
-        //   a + k(c - a) = s  →  a = (k·c - s) / (k - 1)
-        const k = 2 ** (lv - target);
-        const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
-        const sx = (W - listW) / 2, sy = (H - listH) / 2 + 25; // 핀은 좌표보다 위로 그려지니 살짝 아래
-        const anchor = proj.coordsFromContainerPoint(
-          new kakao.maps.Point((k * cx - sx) / (k - 1), (k * cy - sy) / (k - 1)));
-        map.setLevel(target, { anchor, animate: { duration: 250 } });
+        const wide = isWide(); // PC: 목록이 오른쪽 / 폰: 목록이 아래
+        const bounds = new kakao.maps.LatLngBounds();
+        ms.forEach((m) => bounds.extend(m.getPosition()));
+        // 여백: 위 = 내 근처 줄 + 핀 이름표, 아래 = 목록 카드(폰), 오른쪽 = 목록 칸(PC)
+        map.setBounds(bounds, 90, wide ? SIDE_W + 40 : 40, wide ? 40 : LIST_H + 50, 40);
+        // 핀이 붙어 있어도 축척 4보다 더 들어가지는 않고, 묶음이 풀리게 최소 한 단계는 확대
+        // (묶음은 축척 CLUSTER_MIN_LEVEL(7) 이상에서만 생기니 lv - 1 ≥ 6 > CLUSTER_ZOOM_MIN)
+        const after = map.getLevel();
+        if (after < CLUSTER_ZOOM_MIN || after >= lv) {
+          const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
+          const mid = new kakao.maps.LatLng((sw.getLat() + ne.getLat()) / 2, (sw.getLng() + ne.getLng()) / 2);
+          map.setLevel(Math.min(Math.max(after, CLUSTER_ZOOM_MIN), lv - 1), { anchor: mid });
+        }
       });
       draw(false);
       setReady(true);
@@ -300,8 +291,8 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
     return ll;
   }
 
-  // 테마 칩을 눌렀을 때: 내 위치와 근처의 그 테마 장소들이 한 화면에 보이게
-  // 위치를 못 받으면 예전처럼 그 테마 핀 전체가 보이게
+  // 테마·음식점 종류 칩을 눌렀을 때: 내 위치와 근처(5km)의 그 장소들이 한 화면에 보이게
+  // 근처에 없거나 위치를 못 받으면 그 칩의 핀 전체가 보이게
   function focusNearby() {
     const kakao = window.kakao;
     const map = mapRef.current;
@@ -310,11 +301,13 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
     const fit = (me) => {
       if (seq !== nearSeq.current || !mapRef.current) return; // 그 사이 다른 칩·이동이 있었으면 무시
       if (!me) { draw(true); return; }
-      const near = nearbyPlaces(me, placesRef.current);
+      // 5km 안에 고른 칩의 장소가 있으면 내 위치 + 그곳들로, 하나도 없으면 그 칩 장소 전체가 보이게
+      // (예전엔 근처에 없으면 먼 곳 3개까지 끌어와 전국이 보이거나, 내 위치만 덩그러니 보였음)
+      const near = nearbyPlaces(me, placesRef.current, { min: 0 });
+      if (near.length === 0) { draw(true); return; }
       const bounds = new kakao.maps.LatLngBounds();
       bounds.extend(new kakao.maps.LatLng(me.lat, me.lng));
       near.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
-      if (near.length === 0) { map.setCenter(new kakao.maps.LatLng(me.lat, me.lng)); return; }
       map.setBounds(bounds, 60, 40, 40, 40);
       if (map.getLevel() < 4) map.setLevel(4); // 너무 확대되지 않게
     };

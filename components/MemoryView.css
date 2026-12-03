@@ -55,3 +55,45 @@ button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-wei
 .mem-dot.mem-k-date { background: #fff0f6; color: #e64980; }
 .mem-dot.mem-k-plan { background: #e7f5ff; color: #1c7ed6; }
 .mem-score { font-size: 12px; font-weight: 700; color: #e09a00; font-variant-numeric: tabular-nums; }
+
+/* 헤더 오른쪽 '우리 리포트' 칩 */
+.mem-head { margin-bottom: 12px; }
+.mem-report-btn {
+  flex: none; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  background: linear-gradient(135deg, #fff1eb, #ffe3ec); color: #c2255c; box-shadow: inset 0 0 0 1px #ffd0dc;
+}
+.mem-report-btn.on { background: var(--text); color: #fff; box-shadow: none; }
+
+/* 우리 리포트 대시보드 */
+.rep { display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+.rep-card { padding: 14px 16px; border-radius: 20px; background: #fff; border: 1px solid #f1ece9; }
+.rep-k { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.rep-k em { font-style: normal; font-size: 12px; font-weight: 600; color: #e09a00; }
+.rep-line { margin: 10px 0 0; font-size: 13.5px; color: #55565a; }
+.rep-line b { color: var(--text); }
+
+.rep-hero { background: linear-gradient(160deg, #fff1eb 0%, #ffeef4 55%, #fff 100%); border-color: #ffe3d8; padding: 18px 16px; }
+.rep-hero-k { font-size: 14px; font-weight: 700; color: #c2255c; }
+.rep-hero-v { margin-top: 6px; font-size: 17px; font-weight: 700; }
+.rep-hero-v b { font-size: 36px; font-weight: 800; color: var(--point); letter-spacing: -1px; margin-right: 2px; }
+.rep-hero-sub { margin-top: 6px; font-size: 13px; color: var(--sub); }
+
+.rep-bars { display: grid; gap: 4px; height: 96px; align-items: end; }
+.rep-bar { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; }
+.rep-bar-n { font-size: 10.5px; color: var(--sub); font-variant-numeric: tabular-nums; min-height: 13px; }
+.rep-bar-fill { width: 100%; max-width: 22px; border-radius: 6px 6px 3px 3px; background: #ffd8cb; }
+.rep-bar.peak .rep-bar-fill { background: var(--point); }
+.rep-bar.peak .rep-bar-n { color: var(--point); font-weight: 700; }
+.rep-bar-l { font-size: 11px; color: var(--sub); }
+
+.rep-stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; }
+.rep-stack span { flex-basis: 0; min-width: 4px; }
+.rep-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 12.5px; color: #55565a; }
+.rep-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+
+.rep-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; text-align: left; font-size: 14px; border-radius: 10px; }
+button.rep-row:active { background: var(--bg2); }
+.rep-rank { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #fff1eb; color: var(--point); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.rep-tag { flex: none; font-size: 12px; color: var(--sub); min-width: 74px; }
+.rep-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-val { flex: none; font-size: 12.5px; color: var(--sub); display: inline-flex; align-items: center; gap: 4px; }

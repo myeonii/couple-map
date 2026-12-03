@@ -65,12 +65,10 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   // 처음엔 PAGE곳만, '더보기'로 MORE씩 더 (끝없이 길어지지 않게). 필터를 바꾸면 처음부터
   const [shown, setShown] = useState(PAGE);
   // 검색: 🔍를 누르면 아랫줄이 입력창으로. 찾는 동안은 지역·다녀온 곳 필터 무시 (테마 칩만 따름)
-  const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState('');
   const results = q.trim()
     ? searchPlaces(filters.theme === 'all' ? allPlaces : allPlaces.filter((p) => p.theme === filters.theme), q)
     : null;
-  const closeSearch = () => { setQ(''); setSearchOpen(false); };
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShown(PAGE); }, [filterKey]);
 
@@ -114,12 +112,17 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   const empty = visited ? visitedList.length === 0 : near ? (me && nearList.length === 0) : entries.length === 0;
   const allFolded = entries.length > 0 && entries.every(([k]) => folded.has(k));
 
-  // 지역 묶음 모두 접기/펼치기 (header가 있는 화면에선 필터 줄이 좁아서 아랫줄로)
-  // 아랫줄에선 늘 보이게 두고, 묶음이 없을 때(내 주변·다녀온 곳·한 지역뿐)는 흐리게
+  // 지역 묶음 모두 접기/펼치기: 필터 줄 맨 끝 작은 아이콘 (다 접혀 있으면 펼치기 ⌄, 아니면 접기 ⌃)
+  // 늘 보이게 두고, 묶음이 없을 때(내 주변·다녀온 곳·한 지역뿐)는 흐리게
   const canFold = !near && !visited && entries.length > 1;
-  const foldBtn = (header || canFold) && (
-    <button className="fold-all" disabled={!canFold} onClick={() => setFolded(allFolded ? new Set() : new Set(entries.map(([k]) => k)))}>
-      {allFolded ? '모두 펼치기' : '모두 접기'}
+  const foldBtn = (
+    <button className="fold-all-ico" disabled={!canFold} aria-label={allFolded ? '모두 펼치기' : '모두 접기'} title={allFolded ? '모두 펼치기' : '모두 접기'}
+      onClick={() => setFolded(allFolded ? new Set() : new Set(entries.map(([k]) => k)))}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {allFolded
+          ? <><path d="M7 4l5 5 5-5" /><path d="M7 15l5 5 5-5" /></>
+          : <><path d="M7 9l5-5 5 5" /><path d="M7 20l5-5 5 5" /></>}
+      </svg>
     </button>
   );
   const filterRow = (
@@ -140,11 +143,11 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             </SelectChip>
           )}
           <div className="filter-right">
-            {!header && foldBtn}
             <button className={`visited-toggle ${visited ? 'on' : ''}`} aria-pressed={visited}
               onClick={() => set({ status: visited ? 'want' : 'visited' })}>
               ✓ 다녀온 곳 <span className="n">{visitedCount}</span>
             </button>
+            {foldBtn}
           </div>
         </div>
   );
@@ -219,23 +222,17 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
       <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme: theme === filters.theme ? 'all' : theme })} className="home-chips" sub={subChips /* 음식점 옆에 한식·술집… */} />
       {viewSwitch}
       <div className="places-list-scroll">
-        <div className={`places-list-filter ${results ? 'dim' : ''}`}>{filterRow}</div>
-        {/* 얇은 아랫줄: 🔍·모두 접기 (🔍를 누르면 입력창으로 펼쳐짐) */}
+        {/* 맨 위 검색창은 늘 펴 둠 (✕는 글자만 지움). 찾는 동안 아래 필터 줄은 흐리게 (지역·다녀온 곳 무시) */}
         <div className="places-list-tools">
-          {searchOpen ? (
-            <div className="place-search">
-              <span className="place-search-ico" aria-hidden="true">🔍</span>
-              <input autoFocus type="search" enterKeyHint="search" value={q} placeholder="이름·주소·메모로 찾기"
-                onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                aria-label="장소 찾기" />
-              <button className="place-search-x" onClick={closeSearch} aria-label="검색 닫기">✕</button>
-            </div>
-          ) : (
-            <div className="places-tools-left">
-              <button className="place-search-open" onClick={() => setSearchOpen(true)}>🔍 찾기</button>
-              {foldBtn}
-            </div>
-          )}        </div>
+          <div className="place-search">
+            <span className="place-search-ico" aria-hidden="true">🔍</span>
+            <input type="search" enterKeyHint="search" value={q} placeholder="이름·주소·메모로 찾기"
+              onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              aria-label="장소 찾기" />
+            {q && <button className="place-search-x" onClick={() => setQ('')} aria-label="검색어 지우기">✕</button>}
+          </div>
+        </div>
+        <div className={`places-list-filter ${results ? 'dim' : ''}`}>{filterRow}</div>
         {results ? (
           <div className="list">
             {results.length > 0 ? (

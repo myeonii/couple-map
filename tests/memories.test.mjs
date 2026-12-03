@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visitsOrLegacy, buildTimeline, groupByDay, planCoversPlace, visitsOnDay, timelineYears, inYear, groupByMonth, summarize, monthLabel, pickMemory, memoryLine } from '../lib/memories.js';
+import { visitsOrLegacy, buildTimeline, groupByDay, planCoversPlace, visitsOnDay, timelineYears, inYear, groupByMonth, summarize, monthLabel, pickMemory, memoryLine, buildReport } from '../lib/memories.js';
 
 const places = [
   { id: 'p1', name: '성수 감자탕', theme: 'food', region_sido: '서울', region_sigungu: '성동구', status: 'visited', visited_on: '2026-11-02', rating: 4.5, review: '맛있다', created_at: '2026-01-01T00:00:00Z' },
@@ -155,4 +155,48 @@ test('추억 꺼내기 문구: 날짜 표현과 종류별 한 줄 (위시 태그
   assert.equal(memoryLine({ kind: 'visit', date: '2026-05-01', place: { name: '라멘집' }, review: '국물 최고' }, t), '5월 1일, 📍 라멘집 갔던 거 기억나요? "국물 최고"');
   assert.equal(memoryLine({ kind: 'wish', date: '2025-04-02', wish: { content: '캠핑 #여행' } }, t), '2025년 4월 2일, ✍️ 캠핑 해 봤어요');
   assert.equal(memoryLine({ kind: 'plan', date: '2026-11-30', plan: { title: '집들이' } }, t), '11월 30일, 🗓️ 집들이 했던 날이에요');
+});
+
+test('우리 리포트: 함께한 날·달·요일·취향·단골·별점', () => {
+  const a = { id: 'a', name: '국밥집', theme: 'food', category: '음식점 > 한식 > 국밥', region_sido: '서울', region_sigungu: '마포구' };
+  const b = { id: 'b', name: '연남 포차', theme: 'food', category: '음식점 > 술집', region_sido: '서울', region_sigungu: '마포구' };
+  const c = { id: 'c', name: '카페', theme: 'cafe', region_sido: '서울', region_sigungu: '종로구' };
+  const items = [
+    { kind: 'visit', date: '2026-05-02', place: a, rating: 4.5 }, // 토
+    { kind: 'visit', date: '2026-05-09', place: a, rating: 3.5 }, // 토
+    { kind: 'visit', date: '2026-05-09', place: c, rating: 5 },
+    { kind: 'visit', date: '2026-03-01', place: b },              // 일
+    { kind: 'date', date: '2026-05-09', plan: { title: '데이트' } },
+    { kind: 'wish', date: '2026-04-01', approx: true, wish: { id: 'w1', content: '캠핑' } },
+    { kind: 'wish', date: '2026-06-06', wish: { id: 'w2', content: '불꽃놀이' } },
+    { kind: 'ticket', date: '2026-07-01', ticket: { title: '공연' } },
+  ];
+  const r = buildReport(items);
+  assert.equal(r.days, 4); // 5/2, 5/9, 3/1, 6/6 (짐작한 위시·티켓 날은 빼고)
+  assert.equal(r.met, 1);
+  assert.equal(r.places, 3);
+  assert.equal(r.visits, 4);
+  assert.equal(r.peakMonth, 5);
+  assert.equal(r.topWeekday, 6);
+  assert.equal(r.themes[0].key, 'food');
+  assert.equal(r.themes[0].ratio, 0.75);
+  assert.equal(r.taste, '한식');
+  assert.deepEqual(r.areas[0], { key: '서울 마포구', count: 3 });
+  assert.equal(r.regulars[0].place.id, 'a');
+  assert.equal(r.regulars[0].count, 2);
+  assert.equal(r.bestRated[0].place.id, 'c');
+  assert.equal(r.bestRated[1].rating, 4); // 국밥집 4.5·3.5 평균
+  assert.equal(r.avgRating, 4.3);
+  assert.equal(r.firstVisit.place.id, 'b');
+  assert.equal(r.firstWish.wish.id, 'w2');
+});
+
+test('우리 리포트: 기록이 없으면 0과 빈 값', () => {
+  const r = buildReport([]);
+  assert.equal(r.days, 0);
+  assert.equal(r.peakMonth, null);
+  assert.equal(r.topWeekday, null);
+  assert.equal(r.taste, null);
+  assert.equal(r.avgRating, null);
+  assert.deepEqual(r.regulars, []);
 });
