@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { THEMES, distanceKm, formatDistance } from '@/lib/places';
+import { THEMES, distanceKm, formatDistance, searchPlaces } from '@/lib/places';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon from './ThemeIcon';
@@ -71,6 +71,13 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   const toggleFold = (k) => setFolded((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   // 처음엔 PAGE곳만, '더보기'로 MORE씩 더 (끝없이 길어지지 않게). 필터를 바꾸면 처음부터
   const [shown, setShown] = useState(PAGE);
+  // 검색: 🔍를 누르면 아랫줄이 입력창으로. 찾는 동안은 지역·다녀온 곳 필터 무시 (테마 칩만 따름)
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const results = q.trim()
+    ? searchPlaces(filters.theme === 'all' ? allPlaces : allPlaces.filter((p) => p.theme === filters.theme), q)
+    : null;
+  const closeSearch = () => { setQ(''); setSearchOpen(false); };
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShown(PAGE); }, [filterKey]);
 
@@ -219,13 +226,45 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
       <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme: theme === filters.theme ? 'all' : theme })} className="home-chips" />
       {viewSwitch}
       <div className="places-list-scroll">
-        <div className="places-list-filter">{filterRow}</div>
-        {/* 얇은 아랫줄: 왼쪽 모두 접기, 오른쪽 토끼(목록 위에 앉아 있는 느낌) */}
+        <div className={`places-list-filter ${results ? 'dim' : ''}`}>{filterRow}</div>
+        {/* 얇은 아랫줄: 왼쪽 🔍·모두 접기(🔍를 누르면 입력창으로 펼쳐짐), 오른쪽 토끼(목록 위에 앉아 있는 느낌) */}
         <div className="places-list-tools">
-          <span>{foldBtn}</span>
+          {searchOpen ? (
+            <div className="place-search">
+              <span className="place-search-ico" aria-hidden="true">🔍</span>
+              <input autoFocus type="search" enterKeyHint="search" value={q} placeholder="이름·주소·메모로 찾기"
+                onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                aria-label="장소 찾기" />
+              <button className="place-search-x" onClick={closeSearch} aria-label="검색 닫기">✕</button>
+            </div>
+          ) : (
+            <div className="places-tools-left">
+              <button className="place-search-open" onClick={() => setSearchOpen(true)}>🔍 찾기</button>
+              {foldBtn}
+            </div>
+          )}
           <EasterArt bouncy className="list-art places-rabbit" src="/rabbit.png" width={30} height={43} onTap={pickToday} />
         </div>
-        {listBody}
+        {results ? (
+          <div className="list">
+            {results.length > 0 ? (
+              <section>
+                <div className="group-title"><span>🔍 찾은 곳</span><span>{results.length}</span></div>
+                {results.map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
+              </section>
+            ) : (
+              <div className="empty">
+                <div className="big">🔍</div>
+                &lsquo;{q.trim()}&rsquo;에 맞는 곳이 없어요
+                {filters.theme !== 'all' && (
+                  <div><button className="btn sm" style={{ marginTop: 12 }} onClick={() => set({ theme: 'all' })}>
+                    {(THEMES[filters.theme] || THEMES.etc).label} 말고 전체에서 찾기
+                  </button></div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : listBody}
       </div>
     </div>
   );

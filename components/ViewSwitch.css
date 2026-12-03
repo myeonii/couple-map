@@ -24,3 +24,20 @@
 .tabbar.four { grid-template-columns: repeat(4, 1fr); }
 @media (min-width: 900px) { .tabbar.four { grid-template-columns: 1fr; } }
 .places-list-tools .fold-all:disabled { opacity: .35; }
+
+/* 목록 검색 (아랫줄 🔍 → 입력창) */
+.places-list-filter.dim { opacity: .4; transition: opacity .15s; }
+.places-tools-left { display: flex; align-items: center; gap: 14px; padding-bottom: 8px; }
+.place-search-open { font-size: 13px; color: var(--text); padding: 2px 0; white-space: nowrap; }
+.places-list-tools .fold-all { font-size: 13px; }
+.place-search {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 10px 4px 0;
+  padding: 0 4px 0 12px; border-radius: 18px; background: var(--bg2);
+}
+.place-search-ico { font-size: 14px; flex: none; }
+.place-search input {
+  flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 16px; padding: 0; /* 16px: iOS 확대 안 되게 */
+  -webkit-appearance: none; appearance: none;
+}
+.place-search input::-webkit-search-cancel-button { display: none; }
+.place-search-x { flex: none; width: 28px; height: 28px; border-radius: 50%; font-size: 13px; color: var(--sub); }

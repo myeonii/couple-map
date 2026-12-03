@@ -35,6 +35,7 @@ export default function Home() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 지역·다녀온 곳 (기본: 내 주변). 테마는 아래 mapTheme을 씀
   const [mapTheme, setMapTheme] = useState('all'); // 테마 칩(음식점·놀거리…): 지도·목록이 같이 씀
   const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
+  const [listKey, setListKey] = useState(0); // 올리면 목록을 새로 그림 (내 위치 다시 받기·맨 위로·접은 묶음 풀기)
   const [adding, setAdding] = useState(null);   // null | { text }
   // 장소 추가 창은 PC에서 오른쪽 칸이라 옆 메뉴를 누를 수 있음 → 다른 탭으로 가면 닫음 (위시 창이 탭과 함께 닫히는 것처럼)
   const prevTab = useRef(tab);
@@ -160,7 +161,15 @@ export default function Home() {
     <HomeHeader couple={couple} members={members} userId={session.user.id}
       onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={() => setTab('calendar')} />
   );
-  const viewSwitch = (tab === 'map' || tab === 'list') && <ViewSwitch value={tab} onChange={(v) => { setAdding(null); showPlaces(v); }} />;
+  // [목록]을 누르면(지도에서 와도, 목록에서 또 눌러도) 내 주변으로 새로고침. 테마 칩은 지도와 같이 쓰니 그대로
+  // [지도]를 목록에서 또 누르면 내 위치로
+  const resetList = () => { setFilters(DEFAULT_FILTERS); setListKey((n) => n + 1); };
+  const viewSwitch = (tab === 'map' || tab === 'list') && <ViewSwitch value={tab} onChange={(v) => {
+    setAdding(null);
+    if (v === 'list') resetList();
+    else if (tab === 'map') setResetSignal((n) => n + 1);
+    showPlaces(v);
+  }} />;
 
   if (session === undefined || (session && couple === undefined)) {
     return <div className="center"><span className="spinner dark" /></div>;
@@ -179,7 +188,7 @@ export default function Home() {
           header={placesHeader} />
       )}
       {tab === 'list' && (
-        <ListView places={filtered} allPlaces={places} filters={listFilters} setFilters={setListFilters} viewSwitch={viewSwitch} header={placesHeader}
+        <ListView key={`list-${listKey}`} places={filtered} allPlaces={places} filters={listFilters} setFilters={setListFilters} viewSwitch={viewSwitch} header={placesHeader}
           onSelect={(p) => {
             // 목록에서 누르면 지도로 가서 그 장소에 미니 카드. 좌표가 없으면 상세 화면
             if (p.lat == null) { setSelectedId(p.id); return; }
@@ -226,7 +235,7 @@ export default function Home() {
           // 다른 탭에서 오면 마지막에 보던 쪽(지도|목록)으로. 장소 탭에서 또 누르면 보던 쪽을 처음 상태로
           if (tab !== 'map' && tab !== 'list') { setTab(placeView); return; }
           if (tab === 'map') { setMapTheme('all'); setResetSignal((n) => n + 1); } // 테마 '전체' + 내 위치로
-          else { setMapTheme('all'); setFilters(DEFAULT_FILTERS); } // 테마 전체 · 내 주변 · 가고싶은 곳
+          else { setMapTheme('all'); resetList(); } // 테마 전체 · 내 주변 · 가고싶은 곳
         }}>
           <TabIcon name="map" />장소
         </button>
