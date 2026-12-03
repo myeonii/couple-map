@@ -3,7 +3,7 @@ import {
   isAllowedHost, extractUrl, sourceOf, extractPlaceId, parseShareText,
   cleanOgTitle, readMeta, addressScore, parseKakaoPlacePage,
 } from '@/lib/share';
-import { guessTheme, splitRegion } from '@/lib/places';
+import { guessTheme, splitRegion, kakaoDocToCandidate } from '@/lib/places';
 
 export const runtime = 'nodejs';
 
@@ -72,22 +72,7 @@ async function kakaoKeyword(query) {
   });
   if (!res.ok) throw new Error(`카카오 검색 실패 (${res.status})`);
   const data = await res.json();
-  return (data.documents || []).map((d) => {
-    const address = d.road_address_name || d.address_name || '';
-    const { sido, sigungu } = splitRegion(d.address_name || address);
-    return {
-      kakaoId: d.id,
-      name: d.place_name,
-      address,
-      lat: Number(d.y),
-      lng: Number(d.x),
-      category: d.category_name,
-      theme: guessTheme(d.category_name, d.category_group_code),
-      sido,
-      sigungu,
-      placeUrl: d.place_url,
-    };
-  });
+  return (data.documents || []).map(kakaoDocToCandidate);
 }
 
 export async function POST(req) {
