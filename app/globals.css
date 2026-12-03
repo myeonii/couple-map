@@ -160,9 +160,13 @@ a { color: inherit; text-decoration: none; }
 .note-history .hint { margin: 8px 0 0; }
 .note-month { margin: 12px 2px 4px; font-size: 12px; font-weight: 700; color: var(--sub); }
 /* 접힌 날짜 줄 (그제 이전): 눌러서 펼치기. 줄 전체가 눌리게 넓게 */
-.note-day-toggle { width: calc(100% - 4px); display: flex; justify-content: space-between; align-items: center; padding: 6px 0; margin-top: 6px; margin-bottom: 0; border-top: 1px dashed var(--line); text-align: left; }
-.note-day-n { margin-left: 4px; font-weight: 600; opacity: .7; }
-.note-day-arrow { font-size: 11px; }
+.note-day-toggle { width: calc(100% - 4px); display: flex; align-items: center; gap: 6px; padding: 8px 0 6px; margin-top: 6px; margin-bottom: 0; border-top: 1px dashed var(--line); text-align: left; }
+.note-day-label { color: var(--text); font-size: 13px; }
+.note-day-n { font-weight: 600; opacity: .7; }
+/* 날짜 앞 화살표: 접혀 있으면 옆(▸), 펼치면 아래(▾). 동그란 바탕으로 눈에 띄게 */
+.note-day-arrow { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--bg2); color: var(--text);
+  display: grid; place-items: center; font-size: 12px; line-height: 1; transform: rotate(-90deg); transition: transform .15s; }
+.note-day-arrow.open { transform: none; }
 .note-past { width: 100%; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 9px 11px; border-radius: 12px; background: #fffbe6; text-align: left; }
 .note-past.open { background: #fff3bf; align-items: flex-start; }
 .note-past.open .note-past-body { white-space: normal; word-break: break-all; } /* 펼치면 글 전체 */
@@ -171,7 +175,7 @@ a { color: inherit; text-decoration: none; }
 .note-past-meta b { color: var(--text); font-weight: 600; margin-left: 2px; }
 .note-past-reply { margin: 4px 0 0 14px; padding-left: 8px; border-left: 2px solid #ffe066; font-size: 13px; word-break: break-all; }
 .note-past-reply b { color: var(--sub); font-weight: 600; margin-right: 2px; }
-.note-more { margin-top: 10px; }
+.note-more { display: block; width: 100%; margin-top: 10px; padding: 8px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--sub); text-align: center; }
 .note-replies-title { font-size: 13px; font-weight: 700; color: var(--sub); margin-bottom: 6px; }
 .note-reply { display: flex; align-items: baseline; gap: 6px; padding: 7px 10px; margin-bottom: 4px; border-radius: 12px; background: var(--bg2); font-size: 14px; }
 .note-reply.mine { background: #fff8d6; }
@@ -430,8 +434,10 @@ a { color: inherit; text-decoration: none; }
 .sheet .x, .detail-panel .x { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 16px; }
 /* 폰: ＋로 여는 창(side: 위시·장소 추가·캘린더)은 하단 탭 바로 위에서 멈춤 → 탭을 가리지 않고 눌러서 옮겨 갈 수 있음.
    어두운 막도 탭 위까지만. 홈 바 여백은 탭 막대가 이미 챙기니 본문·footer에선 뺌 (PC는 아래 미디어쿼리에서 오른쪽 칸) */
-.backdrop.side { bottom: calc(var(--tab-h) + var(--safe-b)); }
-.sheet.side { bottom: calc(var(--tab-h) + var(--safe-b)); max-height: calc(92dvh - var(--tab-h) - var(--safe-b)); box-shadow: 0 -4px 20px rgba(0,0,0,.1); }
+/* z-index는 탭바(20)보다 아래: 올라오는 동안에도 탭바 뒤에서 나와 '탭바 위에서 올라오는' 모양 (위시 ＋와 똑같이).
+   탭바보다 위면 화면 맨 밑에서 탭바를 덮으며 올라옴 */
+.backdrop.side { bottom: calc(var(--tab-h) + var(--safe-b)); z-index: 18; }
+.sheet.side { z-index: 19; bottom: calc(var(--tab-h) + var(--safe-b)); max-height: calc(92dvh - var(--tab-h) - var(--safe-b)); box-shadow: 0 -4px 20px rgba(0,0,0,.1); }
 .sheet.side .sheet-body { padding-bottom: 24px; }
 .sheet.side.compact .sheet-body { padding-bottom: 14px; }
 .sheet.side .sheet-body.has-footer { padding-bottom: 12px; }
@@ -752,7 +758,8 @@ a { color: inherit; text-decoration: none; }
 .wish-plan-row .input[type=date] { padding: 10px; }
 /* 읽기 화면 글: 입력칸(회색 둥근 박스)처럼 보이면 자꾸 눌러서 고치려 함 → 박스 없이 그냥 글. 누르면 수정 화면 */
 .wish-read { white-space: pre-wrap; word-break: break-word; font-size: 18px; font-weight: 600; line-height: 1.6; padding: 2px 2px 0; cursor: pointer; }
-.wish-memo { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.65; padding: 0 2px; cursor: pointer; }
+/* 메모는 회색 바탕 유지 (글 본문과 구분되게) */
+.wish-memo { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; color: var(--sub); padding: 10px 14px; border-radius: 12px; background: var(--bg2); cursor: pointer; }
 
 /* 날짜 창 읽기 모드 */
 .cal-read-shifts { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; }

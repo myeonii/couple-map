@@ -178,10 +178,10 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
   );
 }
 
-// 지난 쪽지: 최근 FIRST개 → '더보기'로 MORE개씩 DB에서 이어서 불러옴 (쌓여도 한 번에 다 안 읽음)
+// 지난 쪽지: 최근 NOTES_FIRST개를 한 번에 → 더 쌓였으면 맨 아래 '이전 날짜 더 불러오기'로 NOTES_MORE개씩 (날짜별로 접혀 있어 넉넉히 읽어도 짧음)
 // 날짜마다 묶고, 한 줄씩. 답글은 💬 개수만, 줄을 누르면 글 전체·답글 펼침
-const NOTES_FIRST = 5;
-const NOTES_MORE = 10;
+const NOTES_FIRST = 60;
+const NOTES_MORE = 60;
 function NoteHistory({ couple, userId, members }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);   // null = 아직 안 읽음
@@ -249,8 +249,10 @@ function NoteHistory({ couple, userId, members }) {
                       {showDay && (recent ? <div className="note-month">{d}</div> : (
                         <button className="note-month note-day-toggle" aria-expanded={dayOpen}
                           onClick={() => setOpenDays((s) => { const t = new Set(s); if (t.has(d)) t.delete(d); else t.add(d); return t; })}>
-                          <span>{d} <span className="note-day-n">{n}</span></span>
-                          <span className="note-day-arrow">{dayOpen ? '▾' : '▸'}</span>
+                          {/* 화살표는 날짜 앞에: 접힘 ▸(옆) → 펼침 ▾(아래)로 돌아감 */}
+                          <span className={`note-day-arrow ${dayOpen ? 'open' : ''}`} aria-hidden="true">▾</span>
+                          <span className="note-day-label">{d}</span>
+                          <span className="note-day-n">{n}개</span>
                         </button>
                       ))}
                       {dayOpen && <>
@@ -267,8 +269,9 @@ function NoteHistory({ couple, userId, members }) {
                   );
                 })}
                 {hasMore && (
-                  <button className="btn sm block note-more" disabled={loading} onClick={loadMore}>
-                    {loading ? <span className="spinner dark" /> : '더보기'}
+                  // 접힌 날짜 줄과 헷갈리지 않게 큰 '더보기' 버튼 대신 작은 글자 줄
+                  <button className="note-more" disabled={loading} onClick={loadMore}>
+                    {loading ? '불러오는 중…' : '↓ 이전 날짜 더 불러오기'}
                   </button>
                 )}
               </>
