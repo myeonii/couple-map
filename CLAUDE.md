@@ -27,7 +27,7 @@
 - `app/page.js` 앱 셸: 탭(장소·추억·＋·위시·캘린더. 장소 탭 안에서 위쪽 [지도|목록] `ViewSwitch`로 `tab`을 map↔list로 바꾸고 마지막 쪽은 `placeView`에 기억), 데이터 로드(places·visits 등), 실시간 구독, 시트 열기/닫기 상태. 설정은 탭이 아니라 캘린더 화면 오른쪽 위 ⚙️에서 연다(`tab === 'settings'`).
 - 위시 탭 안에 `planMode`(wish | booking)로 위시·티켓을 오간다.
 - `components/`
-  - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄.
+  - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄. 테마·음식점 종류 칩을 누르면 내 근처 그 장소들로 화면 맞춤(`chipKey`). 내 근처 줄은 칩과 상관없이 전체 장소에서, 칩에 가려진 곳을 누르면 칩을 풀고 이동(`onFocusHidden`).
   - HomeHeader(타이틀·○일·다음 데이트·포스트잇), EasterArt(제목 옆 그림: 두 번 누르면 말풍선, 5번 빠르게 누르면 하트 비)
   - ListView(한 화면 필터·지역 묶음·내 주변·🔍 찾기: 찾는 동안 지역·다녀온 곳 무시, 테마만 따름), Filters, ViewSwitch(장소 탭 [지도|목록])
   - WishView, BookingView(티켓), PlacePicker(위시·일정에 장소 연결), TagTextarea·AutoTextarea

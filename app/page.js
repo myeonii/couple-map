@@ -203,7 +203,8 @@ export default function Home() {
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null}
-          closeSignal={closeSignal} resetSignal={resetSignal} viewSwitch={viewSwitch} subChips={foodChips}
+          closeSignal={closeSignal} resetSignal={resetSignal} viewSwitch={viewSwitch} subChips={foodChips} foodSub={foodSub}
+          onFocusHidden={(p) => { setMapTheme('all'); setFocusId(p.id); }}
           header={placesHeader} />
       )}
       {tab === 'list' && (

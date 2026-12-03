@@ -216,8 +216,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   if (header) return (
     <div className="screen home-screen">
       {header}
-      <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme: theme === filters.theme ? 'all' : theme })} className="home-chips" />
-      {subChips /* 음식점일 때 한식·술집… */}
+      <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme: theme === filters.theme ? 'all' : theme })} className="home-chips" sub={subChips /* 음식점 옆에 한식·술집… */} />
       {viewSwitch}
       <div className="places-list-scroll">
         <div className={`places-list-filter ${results ? 'dim' : ''}`}>{filterRow}</div>

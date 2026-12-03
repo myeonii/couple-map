@@ -47,7 +47,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, subChips, visitsOf = () => [], visitsReady = false }) {
+export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, subChips, foodSub = 'all', onFocusHidden, visitsOf = () => [], visitsReady = false }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -192,16 +192,18 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 장소가 바뀌면 마커만 다시 그림. 테마 칩을 직접 눌렀을 때만 내 근처 그 테마 장소들로 화면 맞춤
+  // 장소가 바뀌면 마커만 다시 그림. 테마 칩·음식점 종류 칩을 직접 눌렀을 때만 내 근처 그 장소들로 화면 맞춤
   // (저장 직후·목록에서 고른 곳으로 이동하느라 테마가 바뀐 경우는 제외)
-  const lastTheme = useRef(theme);
+  const chipKey = `${theme}|${foodSub}`;
+  const lastChip = useRef(chipKey);
   useEffect(() => {
-    const themeChanged = lastTheme.current !== theme;
-    lastTheme.current = theme;
+    const chipChanged = lastChip.current !== chipKey;
+    lastChip.current = chipKey;
+    if (chipChanged) { setPeekId(null); setClusterIds(null); }
     draw(false);
-    if (themeChanged && !focusRef.current) focusNearby();
+    if (chipChanged && !focusRef.current) focusNearby();
     /* eslint-disable-next-line */
-  }, [places, theme]);
+  }, [places, chipKey]);
 
   // 방금 저장한 곳·목록에서 고른 곳으로 이동하고 미니 카드 띄우기 (마커 다시 그린 뒤에 실행되도록 위 효과 다음에 둠)
   useEffect(() => {
@@ -368,15 +370,15 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
 
   // 내 근처 가고싶은 곳 (지금 고른 테마 안에서, 3km 안 가까운 NEAR_MAX곳). 위치를 모르거나 없으면 줄을 안 보여줌
   // 고른 곳(미니 카드)은 맨 앞으로 + 줄을 처음으로 되감아서 바로 보이게
-  const nearWant = pinFirst(nearestWant(me, places, NEAR_MAX, 3), (x) => x.p.id === peekId);
+  // 내 근처 줄은 칩과 상관없이 늘 전체 장소에서 (칩으로 거르면 근처에 없을 때 줄이 통째로 사라져서)
+  const nearWant = pinFirst(nearestWant(me, allPlaces, NEAR_MAX, 3), (x) => x.p.id === peekId);
   const nearScroll = useRef(null);
   useEffect(() => { nearScroll.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [peekId]);
 
   return (
     <div className="screen home-screen">
       {header}
-      <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
-      {subChips /* 음식점일 때 한식·술집… */}
+      <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" sub={subChips /* 음식점 옆에 한식·술집… */} />
       {viewSwitch}
       <div className="map-card">
         <div ref={el} className="map" />
@@ -387,7 +389,9 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
             <span className="near-strip-label">📍 내 근처</span>
             <div className="near-scroll" ref={nearScroll}>
               {nearWant.map(({ p, km }) => (
-                <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
+                // 지금 칩에 걸러져 핀이 없는 곳이면 칩을 풀고 그곳으로 (page의 focusId 흐름)
+                <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`}
+                  onClick={() => (places.some((x) => x.id === p.id) ? goTo(p) : onFocusHidden?.(p))}>
                   <ThemeIcon theme={p.theme} size={15} />
                   <span className="near-name">{p.name}</span>
                   <span className="near-km">{formatDistance(km)}</span>
