@@ -15,8 +15,8 @@
 - 앱에는 anon 키만 있어서 DDL을 실행할 수 없다. **사용자가 Supabase SQL Editor에서 직접 실행**해야 하니, 새 블록을 만들면 반드시 실행해 달라고 알려줄 것.
 - DB 칸이 아직 없을 때를 대비해, 저장 실패 시 "schema.sql 맨 아래 'OO' 블록을 실행해 주세요" 같은 안내를 띄우는 패턴을 쓰고 있다.
 - RLS: 모든 테이블은 `couple_id = my_couple_id()`로 내 커플 데이터만. 새 테이블도 같은 정책을 붙일 것.
-- 테이블: couples, members(생일 포함), places, wishes, bookings(티켓), notes·note_replies(포스트잇 쪽지·답장), shifts(근무), plans(일정·`pending` 제안), visits(방문 기록).
-- 맨 아래에 이미 붙은 블록: '제안'(plans.pending), '방문 기록 쌓기'(visits 테이블 + 예전 places의 별점·리뷰를 첫 방문 기록으로 옮기기), '위시 메모'(wishes.memo).
+- 테이블: couples, members(생일 포함), places, wishes, bookings(티켓), notes·note_replies(포스트잇 쪽지·답장), shifts(근무), plans(일정·`pending` 제안), visits(방문 기록), day_memos(캘린더 날짜 메모, 커플·날짜당 한 칸).
+- 맨 아래에 이미 붙은 블록: '제안'(plans.pending), '방문 기록 쌓기'(visits 테이블 + 예전 places의 별점·리뷰를 첫 방문 기록으로 옮기기), '위시 메모'(wishes.memo), '별점 0.1 단위', '캘린더 메모'(day_memos).
 
 ## 방문 기록 (visits)
 - 같은 장소를 또 가면 visits에 한 줄씩 쌓인다(날짜·별점 0.1 단위(별 반쪽 누르기 + −·＋로 0.1씩)·한줄평 100자).
@@ -32,11 +32,11 @@
   - ListView(한 화면 필터·지역 묶음·내 주변·🔍 찾기: 찾는 동안 지역·다녀온 곳 무시, 테마만 따름), Filters, ViewSwitch(장소 탭 [지도|목록])
   - WishView, BookingView(티켓), PlacePicker(위시·일정에 장소 연결), TagTextarea·AutoTextarea
   - MemoryView(추억 탭: 연도 칩·'올해 우리는' 요약(만난 날=캘린더 하트 찍은 날 수·다녀온 곳·해본 위시, 누르면 캘린더·목록 다녀온 곳·위시 해본 것으로)·달마다, 하루씩 묶은 타임라인(줄을 누르면 모두 그 날짜 캘린더 창). 캘린더 지난 데이트 날(하트)·같이 한 일정·다녀온 기록·해본 위시·다 쓴 티켓을 모음, 계산은 `lib/memories.js`), VisitPickSheet(추억 ＋: 내 근처 저장한 곳 → 방문 기록)
-  - CalendarView: 달력(좌우로 밀어 달 넘김), 공휴일, 둘의 근무(모닝·야간·비·휴가·대근), 일정·제안, 둘 다 쉬는 날, 다녀온 곳(visits를 읽어 날짜를 눌렀을 때 그날 창에만 — 칸엔 안 띄움, plans에 따로 저장 안 함), `focusDay`(추억에서 날짜 누르면 그날 창)
+  - CalendarView: 달력(좌우로 밀어 달 넘김), 공휴일, 상대 근무(모닝·야간·비·휴가·대근 — 내 근무는 칸·그날 창에 안 띄움, '둘 다 쉬는 날' 계산엔 씀. 근무 채우기는 상대 3일 교대만: 모닝 첫날부터 1년치, 대근·휴가로 고친 날은 남기고 원래 근무만 덮어씀 / '근무표 지우기'도 대근·휴가는 남김), 일정·제안, 둘 다 쉬는 날, 다녀온 곳(visits를 읽어 날짜를 눌렀을 때 그날 창에만 — 칸엔 안 띄움, plans에 따로 저장 안 함), `focusDay`(추억에서 날짜 누르면 그날 창), 날짜 메모(day_memos: 그날 창 수정에서 쓰고 읽기에 노란 칸, 칸엔 날짜 옆 점, 추억 타임라인 그날 아래에도)
   - DetailSheet(장소 상세: 읽기/수정 분리), VisitSheet(방문 기록 추가·수정), AddSheet(장소 추가, 카카오맵 링크·붙여넣기 해석), CourseSheet(핀 카드 '🧭 코스': 근처 식사→카페→놀거리 잇기)
   - Settings(커플 정보·비밀번호·나가기), Auth, Sheet(바텀시트 공통), InstaLinks, ThemeIcon, TabIcon, useAddSignal
 - `lib/` 순수 함수(각각 `tests/*.test.mjs` 있음): places(거리·테마·목록 검색 `searchPlaces`), memories(추억 타임라인·요약), visits(방문 요약), calendar(달력·공휴일·근무 패턴), course(코스·도보 시간), booking, dday, insta, share, tags. supabase.js는 클라이언트.
-- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 추억은 '추억 남기기'(VisitPickSheet: [다녀온 곳: 저장한 곳 고르기 → VisitSheet, 없으면 AddSheet `thenVisit` → 저장 뒤 VisitSheet | 해본 위시: 하고 싶은 것 골라 done·done_on, 없으면 해본 걸로 새로 | 만난 날: 그날 is_date 하트 넣기·한 줄 바꾸기]), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
+- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 추억은 '추억 남기기'(VisitPickSheet: [다녀온 곳: 저장한 곳 고르기 → VisitSheet, 없으면 AddSheet `thenVisit` → 저장 뒤 VisitSheet | 해본 위시: 하고 싶은 것 골라 done·done_on, 없으면 해본 걸로 새로 | 만난 날: 그날 is_date 하트 넣기 + 적은 건 day_memos에 이어 붙이기]), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
 - 탭을 다시 누르면 초기화: 장소 탭은 보던 쪽만(지도는 테마 '전체'+내 위치로, 목록은 테마 전체+`DEFAULT_FILTERS`로). 다른 탭에서 오면 초기화 없이 `placeView`로. 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
 - 테마 칩(`mapTheme`)은 지도·목록이 **같이 쓴다**(목록엔 `listFilters`로 theme만 끼워 넘김). 지역·다녀온 곳(`filters`)은 목록 전용.
 

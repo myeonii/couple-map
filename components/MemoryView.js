@@ -27,12 +27,16 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
   // 해본 위시·캘린더 일정은 여기서만 써서 이 화면이 열릴 때 읽음
   const [wishes, setWishes] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [memos, setMemos] = useState({}); // 날짜 → 캘린더 메모
   const today = todayYmd();
   useEffect(() => {
     supabase.from('wishes').select('id, content, done, done_on, updated_at').eq('done', true)
       .then(({ data }) => setWishes(data || []));
     supabase.from('plans').select('*').lte('day', today)
       .then(({ data }) => setPlans(data || []));
+    // 캘린더 날짜 메모 (테이블이 아직 없으면 빈 채로)
+    supabase.from('day_memos').select('day, memo').lte('day', today)
+      .then(({ data }) => setMemos(Object.fromEntries((data || []).map((r) => [r.day, r.memo]))));
   }, [today]);
 
   const thisYear = today.slice(0, 4);
@@ -111,7 +115,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
                   <div className="mem-month-title"><span>{monthLabel(g.month, thisYear)}</span>{g.month && <span className="mem-month-n">{days.length}일</span>}</div>
                   <div className="mem-line">
                     {days.map((d) => (
-                      <Day key={d.date || 'none'} d={d} onOpenCalendar={onOpenCalendar} />
+                      <Day key={d.date || 'none'} d={d} memo={d.date ? memos[d.date] : ''} onOpenCalendar={onOpenCalendar} />
                     ))}
                   </div>
                 </section>
@@ -132,13 +136,15 @@ const isPlainDate = (p) => !p.title || p.title.trim() === '데이트';
 // 하루: 날짜는 첫 줄에만
 // 제목이 그냥 '데이트'인 하트는 따로 줄을 안 만듦 (그날 다른 기록이 없을 때만 '만났어요' 한 줄)
 // 타임라인 줄은 뭘 눌러도 그 날짜 캘린더 창으로 (날짜 없는 건 캘린더 이번 달)
-function Day({ d, onOpenCalendar }) {
+// memo: 그날 캘린더 메모가 있으면 그날 묶음 맨 아래 한 칸 (누르면 그 날짜 캘린더)
+function Day({ d, memo, onOpenCalendar }) {
   const rows = d.items.filter((i) => !(i.kind === 'date' && isPlainDate(i.plan) && d.items.length > 1));
   return (
     <div className="mem-dayblock">
       {rows.map((i, n) => (
         <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} onOpenCalendar={onOpenCalendar} />
       ))}
+      {memo && <button className="mem-memo" onClick={() => onOpenCalendar(d.date)}>{memo}</button>}
     </div>
   );
 }

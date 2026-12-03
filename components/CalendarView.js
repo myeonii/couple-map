@@ -9,12 +9,15 @@ import {
 import Sheet from './Sheet';
 import { stripTags, wishLine } from '@/lib/tags';
 import EasterArt from './EasterArt';
+import AutoTextarea from './AutoTextarea';
 import { Stars } from './VisitSheet';
-import { visitsOnDay } from '@/lib/memories';
+import { visitsOnDay, planCoversPlace } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const SETUP_MSG = "캘린더 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더' 블록을 실행해 주세요";
+const MEMO_SETUP = "메모 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더 메모' 블록을 실행해 주세요";
+const MEMO_MAX = 500; // 날짜 메모 글자 수 (day_memos.memo 제한과 같게)
 // '직접 고르기'에서 고를 수 있는 것: 모닝·야간·비는 근무표 고정 패턴이라 빼고 휴가·대근만
 const FREE_PICK = ['vacation', 'sub_morning', 'sub_night'];
 
@@ -36,13 +39,15 @@ const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(
 
 // 날짜를 누르면: 그날 근무 고치기 + "이때 이거 하자" 계획
 // dayVisits: 그날 다녀온 곳 [{ visit, place }] (방문 기록을 읽어서 보여 줌. 일정으로 따로 저장하지 않음)
-function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate, specials = [], dayVisits = [],
+// memo: 그날 메모 (day_memos, 아무 날에나 한 칸)
+function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate, specials = [], dayVisits = [], memo = '',
   onClose, onChanged, onOpenPlace, onOpenWish, toast }) {
   const [title, setTitle] = useState('');
   const [placeIds, setPlaceIds] = useState([]); // 우리 일정에 붙일 장소들
   const [wishIds, setWishIds] = useState([]);   // 우리 일정에 붙일 위시들
   const [myTitle, setMyTitle] = useState('');      // 개인 일정
   const [myWho, setMyWho] = useState(userId);
+  const [memoText, setMemoText] = useState(memo); // 그날 메모 (수정 화면)
   const [wishes, setWishes] = useState([]);
   const [busy, setBusy] = useState(false);
   // 위시 붙이기용: 창을 열 때 위시 목록 (아직 안 한 것 먼저)
@@ -245,22 +250,30 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         <span key={m.user_id} className="cal-read-shift"><b>{nick(m)}</b><ShiftPill kind="vacation" small /></span>
       )),
     ];
-    const empty = together.length === 0 && personal.length === 0 && dayVisits.length === 0;
-    // 만난 날(하트)에 적어 둔 한 줄 (추억 남기기 '만난 날'에서 적은 것). 기본 제목 '데이트'면 안 보여 줌
+    // 예전에 하트 제목으로 적어 둔 한 줄 (기본 제목 '데이트'면 안 보여 줌). 이제는 메모 칸에 씀
     const dateNote = datePlan && datePlan.title && datePlan.title.trim() !== '데이트' ? datePlan.title : '';
+    // 우리 일정 중 그날 다 다녀온 건 '다녀온 곳'(별점·한줄평)에만 보여 줌 (수정 화면에선 그대로 보여서 지울 수 있음)
+    const visitedIds = new Set(dayVisits.map(({ place }) => place.id));
+    const done = (p) => {
+      const { placeIds: ids, wishIds: ws } = planLinks(p);
+      if (ws.length) return false; // 위시도 붙은 일정은 남김
+      if (ids.length) return ids.every((id) => visitedIds.has(id));
+      return dayVisits.some(({ place }) => planCoversPlace(p, place)); // 장소 없이 이름만 적은 일정
+    };
+    const togetherLeft = together.filter((p) => p.pending || !done(p));
+    const empty = togetherLeft.length === 0 && personal.length === 0 && dayVisits.length === 0 && !memo && !dateNote;
     return (
       // 수정 버튼은 창 아래칸(footer)에 고정 (위시 상세와 같이)
       <Sheet side title={head} onClose={onClose}
         footer={<button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button>}>
         {notes}
-        {isDateDay && (
-          <div className="cal-date-note">💕 {dateNote || '우리 만난 날이에요'}</div>
-        )}
+        {dateNote && <div className="cal-date-note">💕 {dateNote}</div>}
+        {memo && <div className="cal-memo">{memo}</div>}
         {shiftSummary.length > 0 && <div className="cal-read-shifts">{shiftSummary}</div>}
-        {together.length > 0 && (
+        {togetherLeft.length > 0 && (
           <div className="field">
             <label>우리 일정</label>
-            {together.map((p) => planRow(p, false))}
+            {togetherLeft.map((p) => planRow(p, false))}
           </div>
         )}
         {dayVisits.length > 0 && (
@@ -289,14 +302,40 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
             {personalGroups(false)}
           </div>
         )}
-        {empty && !isDateDay && <p className="hint cal-read-empty">아직 이날 일정이 없어요</p>}
+        {empty && <p className="hint cal-read-empty">아직 이날 일정이 없어요</p>}
       </Sheet>
     );
+  }
+
+  // 그날 메모 저장: 적으면 넣거나 고치고, 비우면 지움
+  async function saveMemo() {
+    const t = memoText.trim().slice(0, MEMO_MAX);
+    if (busy || t === memo) return;
+    setBusy(true);
+    const { error } = t
+      ? await supabase.from('day_memos').upsert({ couple_id: coupleId, day, memo: t, updated_by: userId, updated_at: new Date().toISOString() })
+      : await supabase.from('day_memos').delete().eq('couple_id', coupleId).eq('day', day);
+    setBusy(false);
+    if (error) { toast(/day_memos/.test(error.message) ? MEMO_SETUP : error.message); return; }
+    onChanged();
+    toast(t ? '메모를 남겼어요 📝' : '메모를 지웠어요');
   }
 
   return (
     <Sheet side title={head} onClose={onClose}>
       {bothOff && <div className="cal-both-note">💕 둘 다 쉬는 날이에요</div>}
+
+      {/* 아무 날에나 둘이 같이 쓰는 메모 한 칸 (추억 타임라인에도 보임) */}
+      <div className="field">
+        <label>📝 메모 <span style={{ fontWeight: 400 }}>· {memoText.length}/{MEMO_MAX}</span></label>
+        <AutoTextarea minRows={2} maxLength={MEMO_MAX} placeholder="예: 집에서 배달 시켜 먹고 영화 봤어요" value={memoText}
+          onChange={(e) => setMemoText(e.target.value)} disabled={busy} />
+        {memoText.trim() !== memo && (
+          <button className="btn sm dark block" style={{ marginTop: 8 }} disabled={busy} onClick={saveMemo}>
+            {memoText.trim() ? '메모 저장' : '메모 지우기'}
+          </button>
+        )}
+      </div>
 
       <div className="field">
         {/* 한 줄: 교대 근무하는 사람은 모닝·야간·비·휴가 고르기, 평일 근무하는 사람은 '휴가' 켜고 끄기만 */}
@@ -408,92 +447,71 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   );
 }
 
-// 근무를 패턴으로 몇 달치 한 번에 채우기 (설정 화면에서 열림)
-export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, from }) {
-  const [who, setWho] = useState(members.find((m) => m.user_id !== userId)?.user_id || userId);
-  const [pattern, setPattern] = useState(who === userId ? 'weekday' : 'cycle');
+// 상대 근무 채우기 (설정 화면에서 열림): 3일씩 모닝 → 비 → 야간 → 비, 모닝 첫날만 고르면 됨
+// 내 근무는 캘린더에 안 띄우니 채우지 않음
+// 고른 모닝 첫날부터 1년 뒤 그 달 말까지. 손으로 고친 날(대근·휴가)은 그대로, 원래 근무 칸은 새로 덮어씀
+// (모닝 첫날을 잘못 골랐다가 다시 채워도 바로잡힘)
+const handEdited = (k) => k === 'vacation' || String(k).startsWith('sub_');
+export function FillSheet({ coupleId, userId, members, onClose, onDone, toast }) {
+  const partner = members.find((m) => m.user_id !== userId);
   const [anchor, setAnchor] = useState(todayYmd());
-  const [months, setMonths] = useState(6);
-  // 시작 달: 기본은 넘겨받은 달(이번 달). 지난 달로 바꾸면 과거 근무도 채움
-  const [startYm, setStartYm] = useState(from.slice(0, 7));
-  const [keep, setKeep] = useState(true); // 이미 넣은 날(대근·휴가 등)은 그대로 두기
   const [busy, setBusy] = useState(false);
-  const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
-  const start = /^\d{4}-\d{2}$/.test(startYm) ? `${startYm}-01` : from;
-  const end = shiftMonth(+start.slice(0, 4), +start.slice(5, 7), months); // months달 뒤 1일의 전날까지
-  const to = addDays(`${end.year}-${String(end.month).padStart(2, '0')}-01`, -1);
-  const days = daysBetween(start, to) + 1;
-  const ymLabel = (ymd) => `${+ymd.slice(2, 4)}.${+ymd.slice(5, 7)}.${+ymd.slice(8, 10)}`;
+  const name = partner?.nickname || '상대';
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(anchor);
+  const end = ok ? shiftMonth(+anchor.slice(0, 4), +anchor.slice(5, 7), 13) : null; // 12달 뒤 그 달 말까지
+  const to = end ? addDays(`${end.year}-${String(end.month).padStart(2, '0')}-01`, -1) : null;
+  const days = ok ? daysBetween(anchor, to) + 1 : 0;
+  const label = (ymd) => `${+ymd.slice(2, 4)}.${+ymd.slice(5, 7)}.${+ymd.slice(8, 10)}`;
 
   async function save() {
-    if (pattern === 'cycle' && !anchor) return;
-    if (!confirm(`${nick(members.find((m) => m.user_id === who))}의 근무를 ${ymLabel(start)}부터 ${ymLabel(to)}까지 ${days}일 채울까요?\n${keep ? '이미 넣은 날은 그대로 둬요.' : '이미 넣은 날도 덮어써요.'}`)) return;
+    if (!partner || !ok || busy) return;
+    if (!confirm(`${name}의 근무를 ${label(anchor)}부터 ${label(to)}까지 채울까요?\n대근·휴가로 고친 날은 그대로 둬요.`)) return;
     setBusy(true);
+    const { data: had, error: e1 } = await supabase.from('shifts').select('day, kind').eq('user_id', partner.user_id).gte('day', anchor).lte('day', to);
+    if (e1) { setBusy(false); toast(/shifts/.test(e1.message) ? SETUP_MSG : e1.message); return; }
+    const keep = new Set((had || []).filter((r) => handEdited(r.kind)).map((r) => r.day));
     const now = new Date().toISOString();
-    let rows = fillPattern(pattern, start, days, anchor).map((r) => ({ couple_id: coupleId, user_id: who, day: r.day, kind: r.kind, updated_at: now }));
-    if (keep) {
-      const { data: had, error } = await supabase.from('shifts').select('day').eq('user_id', who).gte('day', start).lte('day', to);
-      if (error) { setBusy(false); toast(/shifts/.test(error.message) ? SETUP_MSG : error.message); return; }
-      const taken = new Set((had || []).map((r) => r.day));
-      rows = rows.filter((r) => !taken.has(r.day));
-      if (!rows.length) { setBusy(false); onDone('그 기간은 이미 다 채워져 있어요'); return; }
-    }
+    const rows = fillPattern('cycle', anchor, days, anchor)
+      .filter((r) => !keep.has(r.day))
+      .map((r) => ({ couple_id: coupleId, user_id: partner.user_id, day: r.day, kind: r.kind, updated_at: now }));
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await supabase.from('shifts').upsert(rows.slice(i, i + 200));
       if (error) { setBusy(false); toast(/shifts/.test(error.message) ? SETUP_MSG : error.message); return; }
     }
     setBusy(false);
-    onDone(`${rows.length}일 근무를 채웠어요 🗓️`);
+    onDone(`${name} 근무 ${rows.length}일을 채웠어요 🗓️`);
+  }
+
+  // 잘못 채운 근무표 리셋: 대근·휴가로 고친 날만 남기고 원래 근무 칸(모닝·야간·비 등)은 전부 지움
+  async function reset() {
+    if (!partner || busy) return;
+    if (!confirm(`${name}의 근무표를 지울까요?\n대근·휴가로 고친 날은 남겨요. 지운 뒤 모닝 첫날로 다시 채우면 돼요.`)) return;
+    setBusy(true);
+    const { error } = await supabase.from('shifts').delete()
+      .eq('user_id', partner.user_id).not('kind', 'in', '(vacation,sub_morning,sub_night)');
+    setBusy(false);
+    if (error) { toast(/shifts/.test(error.message) ? SETUP_MSG : error.message); return; }
+    onDone(`${name} 근무표를 지웠어요 (대근·휴가는 남김)`);
   }
 
   return (
-    <Sheet title="근무 채우기" onClose={onClose}>
-      <div className="field">
-        <label>누구 근무</label>
-        <div className="seg">
-          {members.map((m) => (
-            <button key={m.user_id} className={who === m.user_id ? 'on' : ''}
-              onClick={() => { setWho(m.user_id); setPattern(m.user_id === userId ? 'weekday' : 'cycle'); }}>{nick(m)}</button>
-          ))}
-        </div>
-      </div>
-      <div className="field">
-        <label>패턴</label>
-        <button className={`cand ${pattern === 'cycle' ? 'on' : ''}`} onClick={() => setPattern('cycle')}>
-          <span className="radio" />
-          <span><div className="name">3일씩 모닝 → 비 → 야간 → 비</div><div className="meta">12일마다 반복</div></span>
-        </button>
-        <button className={`cand ${pattern === 'weekday' ? 'on' : ''}`} onClick={() => setPattern('weekday')}>
-          <span className="radio" />
-          <span><div className="name">평일 근무 · 주말·공휴일 쉼</div><div className="meta">대체공휴일 포함</div></span>
-        </button>
-      </div>
-      {pattern === 'cycle' && (
-        <div className="field">
-          <label>모닝 첫날 (아무 주기나 하나)</label>
-          <input className="input" type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
-          <p className="hint">예: 9일·10일·11일이 모닝이면 9일</p>
-        </div>
+    <Sheet title={`${name} 근무 채우기`} onClose={onClose}>
+      {!partner ? (
+        <p className="hint">아직 상대가 연결되지 않았어요</p>
+      ) : (
+        <>
+          <div className="field">
+            <label>모닝 첫날</label>
+            <input className="input" type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
+            <p className="hint">3일씩 모닝 → 비 → 야간 → 비로 채워요. 예: 9·10·11일이 모닝이면 9일 (지난 날을 고르면 그날부터)</p>
+            {ok && <p className="hint">{label(anchor)} ~ {label(to)} · 대근·휴가로 고친 날은 그대로 둬요</p>}
+          </div>
+          <button className="btn primary block" disabled={busy || !ok} onClick={save}>
+            {busy ? <span className="spinner" /> : '채우기'}
+          </button>
+          <button className="btn block fill-reset" disabled={busy} onClick={reset}>근무표 지우기 (대근·휴가는 남김)</button>
+        </>
       )}
-      <div className="field">
-        <label>어느 달부터</label>
-        {/* 지난 달을 고르면 과거 근무도 채워요 (추억·둘 다 쉬는 날 계산에도 쓰임) */}
-        <input className="input" type="month" value={startYm} onChange={(e) => setStartYm(e.target.value)} />
-      </div>
-      <div className="field">
-        <label>기간</label>
-        <div className="seg">
-          {[1, 3, 6, 12].map((n) => <button key={n} className={months === n ? 'on' : ''} onClick={() => setMonths(n)}>{n}개월</button>)}
-        </div>
-        <p className="hint">{ymLabel(start)} ~ {ymLabel(to)} · {days}일 · 하루씩 바뀐 날은 날짜를 눌러 고치면 돼요</p>
-      </div>
-      <label className="fill-keep">
-        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-        이미 넣은 날은 그대로 두기 <span className="hint" style={{ margin: 0 }}>(대근·휴가 고친 날 지킴)</span>
-      </label>
-      <button className="btn primary block" disabled={busy || (pattern === 'cycle' && !anchor)} onClick={save}>
-        {busy ? <span className="spinner" /> : '채우기'}
-      </button>
     </Sheet>
   );
 }
@@ -670,6 +688,7 @@ export default function CalendarView({ coupleId, userId, members, places, visits
   const first = grid[0].ymd, last = grid[grid.length - 1].ymd;
   const [shifts, setShifts] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [memos, setMemos] = useState({}); // 날짜 → 메모
   const [ok, setOk] = useState(true);
   const [openDay, setOpenDay] = useState(null);
   // 하단 ＋ → 날짜 고르기 → 그날 창 (거기서 일정 추가). 달력도 그 달로 옮김
@@ -693,14 +712,16 @@ export default function CalendarView({ coupleId, userId, members, places, visits
   const loadSeq = useRef(0);
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
-    const [s, p] = await Promise.all([
+    const [s, p, mm] = await Promise.all([
       supabase.from('shifts').select('user_id, day, kind').gte('day', first).lte('day', last),
       supabase.from('plans').select('*').gte('day', first).lte('day', last).order('created_at'),
+      supabase.from('day_memos').select('day, memo').gte('day', first).lte('day', last),
     ]);
     if (seq !== loadSeq.current) return;
     setOk(!s.error && !p.error);
     setShifts(s.data || []);
     setPlans(p.data || []);
+    setMemos(Object.fromEntries((mm.data || []).map((r) => [r.day, r.memo]))); // 메모 테이블이 아직 없으면 빈 채로
   }, [first, last]);
 
   useEffect(() => { load(); }, [load]);
@@ -708,6 +729,7 @@ export default function CalendarView({ coupleId, userId, members, places, visits
     const ch = supabase.channel(`calendar-${coupleId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'shifts', filter: `couple_id=eq.${coupleId}` }, () => load())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `couple_id=eq.${coupleId}` }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'day_memos', filter: `couple_id=eq.${coupleId}` }, () => load())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [coupleId, load]);
@@ -720,6 +742,8 @@ export default function CalendarView({ coupleId, userId, members, places, visits
   }, [shifts]);
   // 칸에는 교대 근무(모닝·야간이 있는 사람)만 크게 보여 줌. 평일 근무하는 사람은 '둘 다 쉼' 표시에만 씀
   const shiftWorkers = members.filter((m) => shifts.some((s) => s.user_id === m.user_id && ['morning', 'night', 'sub_morning', 'sub_night'].includes(s.kind)));
+  // 칸·그날 창엔 상대 근무만 (내 근무는 내가 알아서 안 띄움). '둘 다 쉬는 날' 계산엔 그대로 다 씀
+  const shownWorkers = shiftWorkers.filter((m) => m.user_id !== userId);
   // 교대 근무하는 사람마다 근무표에서 찾은 패턴 기준일 → 날짜별 '원래 근무'
   const anchors = useMemo(() => Object.fromEntries(shiftWorkers.map((m) =>
     [m.user_id, inferCycleAnchor(shifts.filter((s) => s.user_id === m.user_id).sort((a, b) => a.day.localeCompare(b.day)))])),
@@ -813,6 +837,8 @@ export default function CalendarView({ coupleId, userId, members, places, visits
                 {vacs.length > 0 && (
                   <span className="cal-date-vac" aria-label={`${vacs.map(nickOf).join('·')} 휴가`}>🌴</span>
                 )}
+                {/* 메모가 있는 날: 날짜 옆 작은 점 (내용은 날짜를 누르면) */}
+                {memos[ymd] && <span className="cal-date-memo" aria-label="메모 있음" />}
                 {/* 기념일이 있으면 공휴일 이름 자리에 (공휴일은 날짜 창에서) */}
                 {(() => {
                   const sp = specialsOf(ymd);
@@ -821,7 +847,7 @@ export default function CalendarView({ coupleId, userId, members, places, visits
                 })()}
               </div>
               {/* 교대 근무하는 사람은 휴가도 근무 자리에 초록 '휴가' 알약으로 */}
-              {shiftWorkers.map((m) => <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
+              {shownWorkers.map((m) => <ShiftPill key={m.user_id} kind={byDay[ymd]?.[m.user_id]} />)}
               {/* 우리 일정은 늘 한 줄 (여러 개면 줄 끝에 +n), 그 아래 개인 일정은 사람마다 점 하나 (꼭 보이게) */}
               {items.length > 0 && (
                 <div className={`cal-bar ${items[0].k} one`}>
@@ -846,10 +872,10 @@ export default function CalendarView({ coupleId, userId, members, places, visits
 
       {openDay && (
         <DaySheet key={`day-${openDay}`} day={openDay} coupleId={coupleId} userId={userId} members={members}
-          shiftWorkerIds={shiftWorkers.map((m) => m.user_id)}
+          shiftWorkerIds={shownWorkers.map((m) => m.user_id)}
           baseOf={Object.fromEntries(Object.entries(anchors).map(([u, a]) => [u, a ? cycleKind(a, openDay) : null]))}
           shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} specials={specialsOf(openDay)}
-          dayVisits={visitsOnDay(visits, places, openDay)}
+          dayVisits={visitsOnDay(visits, places, openDay)} memo={memos[openDay] || ''}
           nextDate={nextDate} onClose={() => setOpenDay(null)} onChanged={load}
           onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} toast={toast} />
       )}

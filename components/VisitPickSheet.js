@@ -7,6 +7,7 @@ import { THEMES, searchPlaces, distanceKm, formatDistance } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
 import { wishLine } from '@/lib/tags';
 import { saveLastPos, readLastPos } from './lastPos';
+import AutoTextarea from './AutoTextarea';
 import { supabase } from '@/lib/supabase';
 import './VisitPickSheet.css';
 
@@ -166,32 +167,43 @@ function DatePart({ coupleId, userId, onSaved }) {
 
   async function save() {
     setBusy(true); setErr('');
-    const t = title.trim().slice(0, 60);
-    // 그날 이미 하트가 있으면 한 줄만 바꾸고, 없으면 새 하트 (하루에 하트는 하나)
+    const t = title.trim().slice(0, 500);
+    // 그날 하트가 없으면 새로 (하루에 하트는 하나). 적은 내용은 캘린더 그날 메모(day_memos)로
     const { data: had, error: e1 } = await supabase.from('plans').select('id').eq('day', day).eq('is_date', true).limit(1);
     if (e1) { setBusy(false); setErr(/is_date/.test(e1.message) ? DATE_HINT : e1.message); return; }
-    const { error } = had?.length
-      ? await supabase.from('plans').update({ title: t || '데이트' }).eq('id', had[0].id)
-      : await supabase.from('plans').insert({ couple_id: coupleId, day, title: t || '데이트', is_date: true, created_by: userId });
-    if (error) { setBusy(false); setErr(/is_date/.test(error.message) ? DATE_HINT : error.message); return; }
+    if (!had?.length) {
+      const { error } = await supabase.from('plans').insert({ couple_id: coupleId, day, title: '데이트', is_date: true, created_by: userId });
+      if (error) { setBusy(false); setErr(/is_date/.test(error.message) ? DATE_HINT : error.message); return; }
+    }
+    if (t) {
+      // 그날 캘린더 메모가 이미 있으면 덮어쓰지 않고 아래에 이어 붙임
+      const { data: old } = await supabase.from('day_memos').select('memo').eq('day', day).maybeSingle();
+      const memo = old?.memo && !old.memo.includes(t) ? `${old.memo}\n${t}`.slice(0, 500) : t;
+      const { error } = await supabase.from('day_memos')
+        .upsert({ couple_id: coupleId, day, memo, updated_by: userId, updated_at: new Date().toISOString() });
+      // 메모 테이블이 아직 없으면 예전처럼 하트 제목에 (60자까지)
+      if (error && /day_memos/.test(error.message)) {
+        await supabase.from('plans').update({ title: t.slice(0, 60) }).eq('day', day).eq('is_date', true);
+      } else if (error) { setBusy(false); setErr(error.message); return; }
+    }
     // 오늘을 만난 날로 찍었으면 홈 '다음 데이트'도 다시 맞춤 (오늘 이후 가장 가까운 하트)
     if (!had?.length && day === todayYmd()) {
       const { data } = await supabase.from('plans').select('day').eq('is_date', true).gte('day', day).order('day').limit(1);
       await supabase.from('couples').update({ next_date: data?.[0]?.day || null }).eq('id', coupleId);
     }
     setBusy(false);
-    onSaved(had?.length ? '만난 날 내용을 바꿨어요 💕' : '만난 날로 남겼어요 💕');
+    onSaved(had?.length ? (t ? '그날 메모를 남겼어요 📝' : '이미 만난 날이에요 💕') : '만난 날로 남겼어요 💕');
   }
 
   return (
     <>
       <DayField label="언제 만났어요?" value={day} onChange={setDay} />
       <div className="field">
-        <label>뭐 했어요? <span style={{ fontWeight: 400 }}>· 안 적어도 돼요</span></label>
-        <input className="input" maxLength={60} placeholder="예: 집에서 배달 시켜 먹고 영화 봤어요" value={title}
+        <label>📝 메모 <span style={{ fontWeight: 400 }}>· 안 적어도 돼요</span></label>
+        <AutoTextarea minRows={2} maxLength={500} placeholder="예: 집에서 배달 시켜 먹고 영화 봤어요" value={title}
           onChange={(e) => setTitle(e.target.value)} disabled={busy} />
       </div>
-      <p className="hint">캘린더 그날에 하트(데이트 날)가 찍히고, 추억 &lsquo;만났어요&rsquo;에 세져요</p>
+      <p className="hint">캘린더 그날에 하트(데이트 날)가 찍히고, 메모는 그날 캘린더 메모로 들어가요</p>
       <button className="btn primary block" disabled={busy} onClick={save}>{busy ? <span className="spinner" /> : '💕 만난 날로 남기기'}</button>
       {err && <div className="error">{err}</div>}
     </>

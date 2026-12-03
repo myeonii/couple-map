@@ -468,3 +468,24 @@ alter table public.places add constraint places_rating_check
 alter table public.visits drop constraint if exists visits_rating_check;
 alter table public.visits add constraint visits_rating_check
   check (rating is null or rating between 0.1 and 5);
+
+-- =========================================================
+-- 캘린더 메모 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   날짜마다 둘이 같이 쓰는 메모 한 칸 (그날 창에서 쓰고, 추억 타임라인에도 보임)
+-- =========================================================
+create table if not exists public.day_memos (
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  day         date not null,
+  memo        text not null check (char_length(memo) between 1 and 500),
+  updated_by  uuid default auth.uid() references auth.users(id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  primary key (couple_id, day)
+);
+
+alter table public.day_memos enable row level security;
+drop policy if exists day_memos_all on public.day_memos;
+create policy day_memos_all on public.day_memos
+  for all using (couple_id = public.my_couple_id())
+  with check (couple_id = public.my_couple_id());
+
+do $$ begin alter publication supabase_realtime add table public.day_memos; exception when others then null; end $$;
