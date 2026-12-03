@@ -223,10 +223,13 @@ a { color: inherit; text-decoration: none; }
 .pin.on .bubble { transform: rotate(-45deg) scale(1.22); box-shadow: 0 0 0 4px rgba(29,29,31,.85), 0 4px 10px rgba(0,0,0,.3); }
 .pin.on .label { background: var(--text); color: #fff; }
 .pin.on { z-index: 3; position: relative; }
-/* 멀리 볼 때(.map.far): 고르지 않은 핀은 이름표 빼고 작은 점으로. 크기를 줄여서(확대·축소 효과 X) 핀 끝 위치는 그대로 */
+/* 멀리 볼 때(.map.far, 묶음이 생기는 축척): 안 묶인 핀은 이름표 빼고 숫자 묶음처럼 흰 테두리 동그라미로.
+   핀은 아래 끝이 좌표라서, 동그라미 가운데가 좌표에 오게 (반지름 11 + 핀 아래 여백 4)만큼 내림 */
+.map.far .pin:not(.on) { transform: translateY(15px); }
 .map.far .pin:not(.on) .label { display: none; }
-.map.far .pin:not(.on) .bubble { width: 24px; height: 24px; border-width: 1.5px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
-.map.far .pin:not(.on) .bubble svg { width: 13px; height: 13px; }
+.map.far .pin:not(.on) .bubble { width: 22px; height: 22px; border-radius: 50%; transform: none; border-width: 2px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.map.far .pin:not(.on) .bubble span { transform: none; }
+.map.far .pin:not(.on) .bubble svg { width: 12px; height: 12px; }
 /* 별: 회색 별 위에 노란 별을 width%만큼 덮어서 반 별 표현 */
 .stars { display: inline-flex; gap: 1px; }
 .star { position: relative; display: inline-block; color: #e2e2de; line-height: 1; }
@@ -394,7 +397,8 @@ a { color: inherit; text-decoration: none; }
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; background: #fff;
   border-radius: 22px 22px 0 0; max-height: 92dvh; display: flex; flex-direction: column;
-  padding-bottom: var(--safe-b); animation: up .25s cubic-bezier(.2,.8,.2,1);
+  /* 아래 홈 바 여백(--safe-b)은 본문·footer 칸이 각자 넣음. 여기서 또 넣으면 두 번 겹쳐 맨 아래가 휑해짐 */
+  animation: up .25s cubic-bezier(.2,.8,.2,1);
 }
 .sheet .handle { width: 40px; height: 5px; border-radius: 3px; background: #d9d9d6; margin: 10px auto 4px; flex: none; }
 .sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 10px; flex: none; }
@@ -402,7 +406,7 @@ a { color: inherit; text-decoration: none; }
 /* 맨 아래 버튼(삭제 등)이 폰 브라우저 도구 막대·홈 표시줄에 가리지 않게 아래 여백을 넉넉히 */
 .sheet .sheet-body { overflow-y: auto; padding: 0 20px calc(48px + var(--safe-b)); overscroll-behavior: contain; }
 .sheet.compact .sheet-head { padding: 2px 20px 8px; }
-.sheet.compact .sheet-body { padding-bottom: calc(20px + var(--safe-b)); }
+.sheet.compact .sheet-body { padding-bottom: calc(14px + var(--safe-b)); }
 /* 창 아래칸(저장 버튼 등): 본문은 그 위에서만 스크롤 */
 .sheet .sheet-body.has-footer { padding-bottom: 12px; }
 .sheet-footer { flex: none; padding: 10px 20px calc(14px + var(--safe-b)); border-top: 1px solid var(--line); background: #fff; }
@@ -605,7 +609,6 @@ a { color: inherit; text-decoration: none; }
 .list-more-n { color: var(--sub); font-weight: 500; font-size: 13px; margin-left: 2px; }
 /* '더보기'와 작은 '○개 더'를 한 줄로 묶어 글자 밑선을 맞춤 (따로 가운데 정렬하면 작은 글자가 위로 떠 보임) */
 /* ＋ → 위시 등록 창: 아이폰 키보드를 미리 띄우는 안 보이는 칸 (16px: 포커스 때 화면 확대 막기) */
-.kb-proxy { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; border: 0; padding: 0; pointer-events: none; }
 .list-more-label { display: inline-block; line-height: 1; padding-top: 2px; }
 
 /* 캘린더는 스크롤 없이 한 화면: 달력 줄 높이를 남은 높이에 맞춰 나눔 (작은 폰도) */
@@ -718,6 +721,7 @@ a { color: inherit; text-decoration: none; }
 .wish-plan-row .btn.sm { height: auto; flex: none; } /* 추가 버튼을 옆 날짜칸 높이에 맞춤 */
 .wish-plan-row .input[type=date] { padding: 10px; }
 .wish-read { white-space: pre-wrap; word-break: break-word; font-size: 16px; line-height: 1.7; padding: 14px 16px; border-radius: 14px; background: var(--bg2); }
+.wish-memo { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; color: var(--sub); padding: 10px 14px; border-radius: 12px; background: var(--bg2); }
 
 /* 날짜 창 읽기 모드 */
 .cal-read-shifts { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; }

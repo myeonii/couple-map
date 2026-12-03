@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Login, CoupleSetup } from '@/components/Auth';
 import MapView from '@/components/MapView';
@@ -34,6 +34,9 @@ export default function Home() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 탭 전용 (기본: 내 주변)
   const [mapTheme, setMapTheme] = useState('all'); // 지도 탭 전용 (목록과 따로)
   const [adding, setAdding] = useState(null);   // null | { text }
+  // 장소 추가 창은 PC에서 오른쪽 칸이라 옆 메뉴를 누를 수 있음 → 다른 탭으로 가면 닫음 (위시 창이 탭과 함께 닫히는 것처럼)
+  const prevTab = useRef(tab);
+  useEffect(() => { if (prevTab.current !== tab) { prevTab.current = tab; setAdding(null); } }, [tab]);
   const [addSignal, setAddSignal] = useState(0); // 하단 ＋: 위시·티켓·캘린더 탭에선 그 화면의 추가를 엶
   const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소
   const [bookings, setBookings] = useState([]);
@@ -44,6 +47,7 @@ export default function Home() {
   const [visiting, setVisiting] = useState(null); // 방문 기록 시트: { placeId, visit } (visit 없으면 새로 쌓기)
   const openVisit = useCallback((p, visit = null) => setVisiting({ placeId: p.id, visit }), []);
   const [closeSignal, setCloseSignal] = useState(0);   // 올리면 지도 미니 카드까지 닫힘
+  const [wishReset, setWishReset] = useState(0);       // 위시 탭을 누르면 올림: 해본 것·태그 고른 것 풀기
   const [resetSignal, setResetSignal] = useState(0);   // 지도 탭을 누르면 올림: 미니 카드 닫고 내 위치 새로
   const [toastMsg, setToastMsg] = useState('');
   const [editCouple, setEditCouple] = useState(false);
@@ -190,7 +194,7 @@ export default function Home() {
           <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
             onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher}
             bookings={bookings} onReloadBookings={loadBookings}
-            focusWishId={focusWishId} onFocused={clearFocusWish} addSignal={addSignal} />
+            focusWishId={focusWishId} onFocused={clearFocusWish} addSignal={addSignal} resetSignal={wishReset} />
         ) : (
           <BookingView coupleId={couple.id} bookings={bookings} loaded={bookingsLoaded} places={places} toast={toast}
             onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} addSignal={addSignal} />
@@ -223,13 +227,15 @@ export default function Home() {
         {/* ＋는 지금 탭에 맞는 추가: 지도·목록·설정은 장소, 위시는 위시(티켓이면 티켓), 캘린더는 오늘 일정 */}
         <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : '장소 추가'}
           onClick={() => {
-            // 아이폰은 누른 그 순간에 포커스해야 키보드가 올라옴 → 안 보이는 임시 칸에 먼저 포커스,
-            // 곧 뜨는 위시 등록 창 입력칸(autoFocus)이 키보드를 그대로 넘겨받음
-            if (tab === 'wish' && planMode === 'wish') document.getElementById('kb-proxy')?.focus({ preventScroll: true });
             if (tab === 'wish' || tab === 'calendar') setAddSignal((n) => n + 1);
             else setAdding({ text: '' });
           }}><span>＋</span></button>
-        <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => setTab('wish')}>
+        <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => {
+          // 위시 탭을 누르면 처음 상태로: 티켓 말고 위시 · 하고 싶은 것 · 태그 전체
+          setPlanMode('wish');
+          setWishReset((n) => n + 1);
+          setTab('wish');
+        }}>
           <TabIcon name="wish" />위시
         </button>
         {/* 설정은 캘린더 화면 오른쪽 위 ⚙️에서 */}
@@ -239,7 +245,7 @@ export default function Home() {
       </nav>
 
       {adding && (
-        <AddSheet coupleId={couple.id} userId={session.user.id} initialText={adding.text}
+        <AddSheet side coupleId={couple.id} userId={session.user.id} initialText={adding.text}
           onClose={() => setAdding(null)}
           onSaved={async (name, id) => {
             setAdding(null);
@@ -280,8 +286,6 @@ export default function Home() {
           onSaved={() => { setEditCouple(false); loadCouple(); toast('저장했어요 💕'); }} />
       )}
       {toastMsg && <div className="toast">{toastMsg}</div>}
-      {/* 키보드 미리 띄우기용 안 보이는 칸 (＋ → 위시 등록 창) */}
-      <input id="kb-proxy" className="kb-proxy" aria-hidden="true" tabIndex={-1} />
     </div>
   );
 }

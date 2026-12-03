@@ -451,3 +451,9 @@ from public.places p
 where p.status = 'visited'
   and (p.visited_on is not null or p.rating is not null or p.review is not null)
   and not exists (select 1 from public.visits v where v.place_id = p.id);
+
+-- =========================================================
+-- 위시 메모 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   위시마다 따로 적어 두는 메모 (장소 메모·티켓 메모와 같은 칸)
+-- =========================================================
+alter table public.wishes add column if not exists memo text;

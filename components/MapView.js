@@ -181,9 +181,12 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
       showMyLocation({ level: START_LEVEL, silent: true, move: !focusRef.current });
     }).catch((e) => setErr(e?.message || '지도 로딩 실패'));
     // 카드 크기가 바뀌면(화면 회전, 주소창 등) 지도 다시 맞추기
+    // PC에서 오른쪽 칸(장소 추가 등)이 열려 지도 폭만 바뀔 때도 → 지도 칸 자체 크기를 지켜봄
     const onResize = () => mapRef.current?.relayout();
     window.addEventListener('resize', onResize);
-    return () => { alive = false; window.removeEventListener('resize', onResize); };
+    const ro = typeof ResizeObserver !== 'undefined' && el.current ? new ResizeObserver(onResize) : null;
+    if (ro) ro.observe(el.current);
+    return () => { alive = false; window.removeEventListener('resize', onResize); ro?.disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

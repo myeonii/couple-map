@@ -13,8 +13,12 @@ import { todayYmd, shortYmd } from '@/lib/dday';
 
 const DONE_ON_HINT = "해본 날을 남기려면 schema.sql 맨 아래 '위시 해본 날' 블록을 실행해 주세요";
 const noDoneOnCol = (error) => /done_on/.test(error?.message || '');
+const MEMO_HINT = "메모를 남기려면 schema.sql 맨 아래 '위시 메모' 블록을 실행해 주세요";
+const noMemoCol = (error) => /memo/.test(error?.message || '');
+const MEMO_PLACEHOLDER = '준비물, 예산, 가고 싶은 시기 등';
 import { extractTags, stripTags, countTags, topTags } from '@/lib/tags';
 import TagTextarea from './TagTextarea';
+import AutoTextarea from './AutoTextarea';
 
 // 이어지는 날 묶음 표시: 하루면 '1.1', 여러 날이면 '1.1~1.3'
 const runLabel = (r, today) => (r.from === r.to ? shortYmd(r.from, today) : `${shortYmd(r.from, today)}~${shortYmd(r.to, today)}`);
@@ -53,8 +57,8 @@ function fmtDate(iso) {
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
 }
 
-// 위시를 누르면 먼저 읽기 모드, '수정'을 눌러야 편집 모드
-// isNew(하단 ＋): 같은 편집 화면으로 새 위시. 장소·인스타·할 날은 창 안에 모아 두고 '위시 추가'에서 한꺼번에 저장
+// 위시를 누르면 먼저 읽기 모드, '수정'을 눌러야 수정 모드
+// isNew(하단 ＋): 같은 수정 화면으로 새 위시. 장소·인스타·할 날은 창 안에 모아 두고 '위시 추가'에서 한꺼번에 저장
 //   티켓은 위시가 있어야 붙으니, 티켓 등록을 누르면 먼저 저장하고 onCreated(id, { booking: true })
 function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings = [], onBooking, onOpenPlace, writer,
   plans = [], onPlanChanged }) {
@@ -63,6 +67,8 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
   const [placeIds, setPlaceIds] = useState(wish?.place_ids || []);
   const [insta, setInsta] = useState(wish?.insta_urls || []);
   const [doneOn, setDoneOn] = useState(wish?.done_on || '');
+  const [memo, setMemo] = useState(wish?.memo || '');
+  const [savedMemo, setSavedMemo] = useState(wish?.memo || ''); // 저장된 메모 (다르면 '저장' 버튼)
   const [newDays, setNewDays] = useState([]); // 새 위시: 저장 전 고른 할 날
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -75,7 +81,7 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     const { error } = await supabase.from('wishes')
       .update({ ...fields, updated_at: new Date().toISOString() }).eq('id', wish.id);
     setBusy(false);
-    if (error) setErr(noDoneOnCol(error) ? DONE_ON_HINT : error.message);
+    if (error) setErr(noDoneOnCol(error) ? DONE_ON_HINT : noMemoCol(error) ? MEMO_HINT : error.message);
     return !error;
   }
   // 할 날: 캘린더 우리 일정(plans)에 날짜마다 한 줄씩 (DB 칸 추가 없이 캘린더와 같이 씀)
@@ -135,6 +141,11 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
   async function save() {
     if (await patch({ content: text.trim() })) onChanged('수정했어요');
   }
+  // 메모: 장소 상세처럼 '메모' 제목 줄 오른쪽 '저장' 버튼으로 (창은 그대로 열어 둠)
+  async function saveMemo() {
+    const v = memo.trim();
+    if (await patch({ memo: v || null })) { setMemo(v); setSavedMemo(v); toast('메모를 저장했어요'); }
+  }
   async function changePlaces(ids) {
     const added = ids.length > placeIds.length;
     if (await patch({ place_ids: ids })) { setPlaceIds(ids); say(added ? '장소를 연결했어요' : '연결을 해제했어요'); }
@@ -161,8 +172,9 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     const row = { couple_id: coupleId, content };
     if (placeIds.length) row.place_ids = placeIds;
     if (insta.length) row.insta_urls = insta;
+    if (memo.trim()) row.memo = memo.trim();
     const { data, error } = await supabase.from('wishes').insert(row).select('id').single();
-    if (error) { setBusy(false); setErr(error.message); return null; }
+    if (error) { setBusy(false); setErr(noMemoCol(error) ? MEMO_HINT : error.message); return null; }
     if (newDays.length) {
       const title = stripTags(content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
       const { error: pe } = await supabase.from('plans')
@@ -198,7 +210,7 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
         {/* 읽기: 날짜만 보여 줌 (넣고 빼기·해본 날 바꾸기는 '수정'에서) */}
         {!wish.done && runs.length > 0 && (
           <div className="field wish-done-on">
-            <label>📅 할 날</label>
+            <label>할 날</label>
             <div className="wish-runs">
               {runs.map((r) => <span key={r.from} className="wish-run">📅 {runLabel(r, today)}</span>)}
             </div>
@@ -208,6 +220,12 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
           <div className="field wish-done-on">
             <label>✓ 해본 날</label>
             <div className="wish-runs"><span className="wish-run done">✓ {shortYmd(doneOn, today)}</span></div>
+          </div>
+        )}
+        {savedMemo && (
+          <div className="field">
+            <label>메모</label>
+            <div className="wish-memo">{savedMemo}</div>
           </div>
         )}
         {err && <div className="error">{err}</div>}
@@ -240,9 +258,9 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
           {busy ? <span className="spinner" /> : '위시 추가'}
         </button>
       )}>
-      {/* 새 위시: ＋를 누른 순간 page.js가 임시 칸으로 키보드를 띄워 두고 여기 autoFocus가 넘겨받음 (아이폰) */}
+      {/* 키보드는 칸을 눌렀을 때만 (＋로 창이 열릴 때 저절로 올라오지 않게) */}
       <TagTextarea minRows={2} className="wish-input" value={text} onValue={setText} allTags={allTags}
-        autoFocus={isNew} placeholder={isNew ? WISH_PLACEHOLDER : undefined} />
+        placeholder={isNew ? WISH_PLACEHOLDER : undefined} />
       {!isNew && text.trim() !== wish.content && (
         <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !text.trim()} onClick={save}>
           {busy ? <span className="spinner" /> : '글 저장'}
@@ -250,10 +268,20 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
       )}
       <div style={{ height: 14 }} />
       <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={(q) => setAdding({ q })} />
+      <div className="field">
+        {/* 장소 상세 메모와 같은 모양: 저장 버튼은 '메모' 제목 줄 오른쪽에 (새 위시는 '위시 추가'에서 같이 저장) */}
+        <label className="label-row">
+          <span>메모</span>
+          {!isNew && memo !== savedMemo && (
+            <button className="btn dark sm label-btn" disabled={busy} onClick={saveMemo}>저장</button>
+          )}
+        </label>
+        <AutoTextarea minRows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={MEMO_PLACEHOLDER} />
+      </div>
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
       {!wish?.done && (
         <div className="field wish-done-on">
-          <label htmlFor="wish-plan-day">📅 할 날 <span style={{ fontWeight: 400 }}>· 캘린더 우리 일정에 들어가요</span></label>
+          <label htmlFor="wish-plan-day">할 날</label>
           {runs.length > 0 && (
             <div className="wish-runs">
               {runs.map((r) => (
@@ -321,7 +349,7 @@ function BookingChip({ b, onClick }) {
 
 // focusWishId: 다른 화면(캘린더 우리 일정)에서 눌러 들어온 위시 → 불러오면 그 위시 상세를 바로 엶
 export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher,
-  bookings = [], onReloadBookings, focusWishId, onFocused, addSignal }) {
+  bookings = [], onReloadBookings, focusWishId, onFocused, addSignal, resetSignal }) {
   const [bookingSheet, setBookingSheet] = useState(null);
   // 하단 ＋ → 다른 탭처럼 아래에서 위시 등록 창 (화면 위 입력칸으로 바로 쓰는 것도 그대로)
   const [composing, setComposing] = useState(false);
@@ -411,6 +439,8 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   // 처음엔 PAGE개만, '더보기'로 MORE개씩 더 (끝없이 길어지지 않게). 보기·태그를 바꾸면 처음부터
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => { setLimit(PAGE); }, [view, activeTag]);
+  // 위시 탭을 다시 누르면 처음 상태로: 하고 싶은 것 · 태그 전체 · 처음 개수
+  useAddSignal(resetSignal, () => { setView('todo'); setTag('all'); setLimit(PAGE); setTagSheet(false); });
   useEffect(() => {
     if (!focusWishId || !loaded) return;
     const w = wishes.find((x) => x.id === focusWishId);
@@ -484,8 +514,9 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                   </>;
                 })()}
                 <span className="text">{stripTags(w.content).replace(/\s*\n\s*/g, ' ')}</span>
-                {(linked.length > 0 || bks.length > 0 || instaN > 0) && (
+                {(linked.length > 0 || bks.length > 0 || instaN > 0 || w.memo) && (
                   <span className="wish-counts">
+                    {w.memo && <span aria-label="메모 있음">📝</span>}
                     {linked.length > 0 && <span>📍{linked.length}</span>}
                     {bks.length > 0 && <span>🎫{bks.length}</span>}
                     {instaN > 0 && <span>📷{instaN}</span>}

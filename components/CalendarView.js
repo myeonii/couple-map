@@ -127,7 +127,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   }
 
   const hol = holidayName(day);
-  const [mode, setMode] = useState('read'); // 먼저 읽기, '편집'을 눌러야 고치기
+  const [mode, setMode] = useState('read'); // 먼저 읽기, '수정'을 눌러야 고치기
   const together = plans.filter((p) => !p.for_user && !p.is_date);
   const personal = plans.filter((p) => p.for_user);
   // 데이트 날: 캘린더에서 표시한 날(is_date)만 (홈 '다음 데이트'는 이걸 보고 정해짐)
@@ -213,7 +213,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     });
   };
 
-  // 제목 옆 하트: 누르면 데이트 날 켜고 끄기 (읽기·편집 둘 다)
+  // 제목 옆 하트: 누르면 데이트 날 켜고 끄기 (읽기·수정 둘 다)
   const head = (
     <span className="cal-sheet-title">
       {md(day)}{hol && <span className="cal-hol-title"> · {hol}</span>}
@@ -259,7 +259,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
           </div>
         )}
         {empty && <p className="hint cal-read-empty">아직 이날 일정이 없어요</p>}
-        <button className="btn dark block" style={{ marginTop: 6 }} onClick={() => setMode('edit')}>✏️ 편집</button>
+        <button className="btn dark block" style={{ marginTop: 6 }} onClick={() => setMode('edit')}>✏️ 수정</button>
       </Sheet>
     );
   }
@@ -582,7 +582,8 @@ function PickDaySheet({ onPick, onClose }) {
   const quick = [['오늘', today], ['내일', addDays(today, 1)]];
   if (nextLabel) quick.push([`♥ 다음 데이트 ${nextLabel.date}`, nextDay]);
   return (
-    <Sheet compact title="어느 날에 추가할까요?" onClose={onClose}
+    // side: PC에선 위시 창처럼 오른쪽 칸 (메뉴를 가리지 않게, 고른 뒤 뜨는 그날 창과 같은 자리)
+    <Sheet compact side title="어느 날에 추가할까요?" onClose={onClose}
       footer={<button className="btn primary block" disabled={!day} onClick={() => onPick(day)}>이날 일정 보기</button>}>
       <div className="chips" style={{ marginBottom: 10 }}>
         {quick.map(([label, d]) => (

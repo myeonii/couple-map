@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { dayCount, todayYmd, formatYmd, nextDateLabel } from '@/lib/dday';
+import { dayCount, todayYmd, formatYmd, nextDateLabel, dayHeading } from '@/lib/dday';
 import Sheet from './Sheet';
 
 export function CoupleEditSheet({ couple, members = [], userId, onClose, onSaved }) {
@@ -179,7 +179,7 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
 }
 
 // 지난 쪽지: 최근 FIRST개 → '더보기'로 MORE개씩 DB에서 이어서 불러옴 (쌓여도 한 번에 다 안 읽음)
-// 달마다 묶고, 한 줄씩. 답글은 💬 개수만, 줄을 누르면 글 전체·답글 펼침
+// 날짜마다 묶고, 한 줄씩. 답글은 💬 개수만, 줄을 누르면 글 전체·답글 펼침
 const NOTES_FIRST = 5;
 const NOTES_MORE = 10;
 function NoteHistory({ couple, userId, members }) {
@@ -216,13 +216,13 @@ function NoteHistory({ couple, userId, members }) {
     setLoading(false);
   }
 
-  // 달 제목: 올해면 '12월', 아니면 '2025년 11월'
-  const thisYear = new Date().getFullYear();
-  const monthOf = (iso) => {
-    const d = new Date(iso);
-    return d.getFullYear() === thisYear ? `${d.getMonth() + 1}월` : `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+  // 날짜별로 묶음: 제목은 '오늘'·'어제'·'12월 1일 (월)'(다른 해면 연도까지), 줄엔 붙인 시각만
+  const today = todayYmd();
+  const dayOf = (iso) => dayHeading(todayYmd(new Date(iso)), today);
+  const timeOf = (iso) => {
+    const d = new Date(iso), h = d.getHours();
+    return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
-  const dayOf = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}.${d.getDate()}`; };
 
   return (
     <div className="note-history">
@@ -236,16 +236,16 @@ function NoteHistory({ couple, userId, members }) {
               : <>
                 {items.map((h, i) => {
                   const rs = repliesOf[key(h.note_at)] || [];
-                  const m = monthOf(h.note_at);
-                  const showMonth = i === 0 || monthOf(items[i - 1].note_at) !== m;
+                  const d = dayOf(h.note_at);
+                  const showDay = i === 0 || dayOf(items[i - 1].note_at) !== d;
                   const opened = openId === h.id;
                   return (
                     <div key={h.id}>
-                      {showMonth && <div className="note-month">{m}</div>}
+                      {showDay && <div className="note-month">{d}</div>}
                       <button className={`note-past ${opened ? 'open' : ''}`} onClick={() => setOpenId(opened ? null : h.id)}
                         aria-expanded={opened}>
                         <span className="note-past-body">{h.body}</span>
-                        <span className="note-past-meta">{nick(h.created_by)} · {dayOf(h.note_at)}{rs.length > 0 && <b> 💬{rs.length}</b>}</span>
+                        <span className="note-past-meta">{nick(h.created_by)} · {timeOf(h.note_at)}{rs.length > 0 && <b> 💬{rs.length}</b>}</span>
                       </button>
                       {opened && rs.map((r) => (
                         <div key={r.id} className="note-past-reply"><b>{nick(r.created_by)}</b> {r.body}</div>

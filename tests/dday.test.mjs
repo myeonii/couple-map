@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayCount, nextAnniversary, todayYmd, formatYmd, nextDateLabel, specialDays } from '../lib/dday.js';
+import { dayCount, nextAnniversary, todayYmd, formatYmd, nextDateLabel, specialDays, dayHeading } from '../lib/dday.js';
 
 test('시작한 날이 1일', () => {
   assert.equal(dayCount('2026-01-01', '2026-01-01'), 1);
@@ -54,4 +54,14 @@ test('specialDays: 100일 단위·주년·생일', () => {
   const bd = [{ name: '도니', ymd: '1995-03-21' }, { name: '나', ymd: '' }];
   assert.deepEqual(specialDays('2026-03-21', null, bd), [{ kind: 'birthday', label: '도니' }]);
   assert.deepEqual(specialDays('2026-03-22', null, bd), []);
+});
+
+test('날짜별 묶음 제목: 오늘·어제·요일, 다른 해는 연도까지', () => {
+  assert.equal(dayHeading('2026-12-03', '2026-12-03'), '오늘');
+  assert.equal(dayHeading('2026-12-02', '2026-12-03'), '어제');
+  assert.equal(dayHeading('2026-11-30', '2026-12-01'), '어제'); // 달 경계
+  assert.equal(dayHeading('2026-12-01', '2026-12-03'), '12월 1일 (화)');
+  assert.equal(dayHeading('2025-12-31', '2026-01-02'), '2025년 12월 31일 (수)');
+  assert.equal(dayHeading('2025-12-31', '2026-01-01'), '어제'); // 해 경계도 어제
+  assert.equal(dayHeading('', '2026-12-03'), '');
 });

@@ -8,7 +8,8 @@ import AutoTextarea from './AutoTextarea';
 import InstaLinks from './InstaLinks';
 
 // onSaved(name, id) · onExisting(name, id): 이미 저장된 곳을 고르면 (있을 때만 호출, 없으면 에러 표시)
-export default function AddSheet({ coupleId, userId, initialText = '', onClose, onSaved, onExisting }) {
+// side: 하단 ＋로 열 때. PC에선 위시 창처럼 오른쪽 칸 (메뉴를 가리지 않게). 위시 안에서 열 땐 보통 창
+export default function AddSheet({ coupleId, userId, initialText = '', onClose, onSaved, onExisting, side = false }) {
   const [text, setText] = useState(initialText);
   const [result, setResult] = useState(null);   // { source, sourceUrl, candidates }
   const [pick, setPick] = useState(0);
@@ -120,7 +121,7 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
 
   return (
     // 저장 버튼은 스크롤 영역 밖 창 아래칸(footer)에: 스크롤해도 내용을 가리지 않고 늘 보임
-    <Sheet title="장소 추가" onClose={onClose} footer={cands.length > 0 && !busy && (
+    <Sheet side={side} title="장소 추가" onClose={onClose} footer={cands.length > 0 && !busy && (
       <button className="btn primary block" onClick={save} disabled={busy}>
         저장하기{cands[pick] ? ` · ${cands[pick].name}` : ''}
       </button>

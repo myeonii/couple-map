@@ -15,11 +15,28 @@
 - 앱에는 anon 키만 있어서 DDL을 실행할 수 없다. **사용자가 Supabase SQL Editor에서 직접 실행**해야 하니, 새 블록을 만들면 반드시 실행해 달라고 알려줄 것.
 - DB 칸이 아직 없을 때를 대비해, 저장 실패 시 "schema.sql 맨 아래 'OO' 블록을 실행해 주세요" 같은 안내를 띄우는 패턴을 쓰고 있다.
 - RLS: 모든 테이블은 `couple_id = my_couple_id()`로 내 커플 데이터만. 새 테이블도 같은 정책을 붙일 것.
+- 테이블: couples, members(생일 포함), places, wishes, bookings(티켓), notes·note_replies(포스트잇 쪽지·답장), shifts(근무), plans(일정·`pending` 제안), visits(방문 기록).
+- 맨 아래에 이미 붙은 블록: '제안'(plans.pending), '방문 기록 쌓기'(visits 테이블 + 예전 places의 별점·리뷰를 첫 방문 기록으로 옮기기), '위시 메모'(wishes.memo).
+
+## 방문 기록 (visits)
+- 같은 장소를 또 가면 visits에 한 줄씩 쌓인다(날짜·별점 0.5 단위·한줄평 100자).
+- `places.visited_on·rating·review`는 이제 **요약 칸**: VisitSheet가 기록을 저장·수정·삭제할 때마다 `lib/visits.js`의 `placePatchFrom()`으로 최근 날짜·평균 별점(0.5 반올림)·최근 한줄평을 places에 다시 써 둔다. 목록·지도는 이 요약 칸을 읽는다.
+- 방문 기록을 바꾸는 코드를 새로 만들면 places 요약도 같이 맞출 것.
 
 ## 구조
-- `app/page.js` 앱 셸: 탭(지도·목록·＋·위시·설정), 데이터 로드, 실시간 구독, 시트 열기/닫기 상태.
-- `components/`: MapView(헤더+지도 카드+핀 미니 카드), HomeHeader(타이틀·○일·다음 데이트·포스트잇), ListView(한 화면 필터·지역 묶음·내 주변), WishView, BookingView(티켓), DetailSheet, VisitSheet(별점 0.5 단위), AddSheet, Sheet(바텀시트 공통) 등.
-- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다.
+- `app/page.js` 앱 셸: 탭(지도·목록·＋·위시·캘린더), 데이터 로드(places·visits 등), 실시간 구독, 시트 열기/닫기 상태. 설정은 탭이 아니라 캘린더 화면 오른쪽 위 ⚙️에서 연다(`tab === 'settings'`).
+- 위시 탭 안에 `planMode`(wish | booking)로 위시·티켓을 오간다.
+- `components/`
+  - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄.
+  - HomeHeader(타이틀·○일·다음 데이트·포스트잇), EasterArt(제목 옆 그림: 두 번 누르면 말풍선, 5번 빠르게 누르면 하트 비)
+  - ListView(한 화면 필터·지역 묶음·내 주변), Filters
+  - WishView, BookingView(티켓), PlacePicker(위시·일정에 장소 연결), TagTextarea·AutoTextarea
+  - CalendarView: 달력(좌우로 밀어 달 넘김), 공휴일, 둘의 근무(모닝·야간·비·휴가·대근), 일정·제안, 둘 다 쉬는 날
+  - DetailSheet(장소 상세: 읽기/수정 분리), VisitSheet(방문 기록 추가·수정), AddSheet(장소 추가, 카카오맵 링크·붙여넣기 해석), CourseSheet(핀 카드 '🧭 코스': 근처 식사→카페→놀거리 잇기)
+  - Settings(커플 정보·비밀번호·나가기), Auth, Sheet(바텀시트 공통), InstaLinks, ThemeIcon, TabIcon, useAddSignal
+- `lib/` 순수 함수(각각 `tests/*.test.mjs` 있음): places(거리·테마), visits(방문 요약), calendar(달력·공휴일·근무 패턴), course(코스·도보 시간), booking, dday, insta, share, tags. supabase.js는 클라이언트.
+- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸으로 떠서 메뉴를 가리지 않는다(장소 추가는 다른 탭으로 가면 닫힘).
+- 탭을 다시 누르면 초기화: 지도는 테마 '전체'+내 위치로, 목록은 `DEFAULT_FILTERS`로, 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
 - 지도 탭 테마 필터(`mapTheme`)와 목록 탭 필터(`filters`)는 **서로 독립**.
 
 ## 겪은 함정

@@ -59,7 +59,7 @@ export default function Settings({ couple, members, me, toast, onEditCouple, onL
           <div className="hint" style={{ margin: '4px 0 0' }}>
             {members.map((m) => m.nickname || '이름 없음').join(' 💕 ')}
           </div>
-          <button className="btn sm" style={{ marginTop: 10 }} onClick={onEditCouple}>✎ 타이틀 · 시작한 날 수정</button>
+          <button className="btn sm" style={{ marginTop: 10 }} onClick={onEditCouple}>✏️ 타이틀 · 시작한 날 수정</button>
         </div>
 
         <div className="box">
