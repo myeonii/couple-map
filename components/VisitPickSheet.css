@@ -1,0 +1,8 @@
+/* 추억 ＋: 다녀온 곳 기록하기 */
+.vpick-label { font-size: 12.5px; color: var(--sub); font-weight: 600; margin: 14px 2px 8px; }
+.vpick-row { align-items: center; }
+.vpick-em { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; }
+.vpick-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vpick-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vpick-meta { font-size: 12.5px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vpick-new { margin-top: 6px; }

@@ -68,20 +68,16 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
           <>
             <div className="mem-hero">
               <div className="mem-hero-title">{heroTitle}</div>
+              {/* 곳 = 서로 다른 장소 수, 같은 곳 또 간 건 아래 작은 글씨로만 */}
               <div className="mem-stats">
-                <div><b>{s.places}</b><span>곳 다녀옴</span></div>
-                <div><b>{s.visits}</b><span>번 방문</span></div>
-                <div><b>{s.wishes}</b><span>위시 해봄</span></div>
-                <div><b>{s.tickets}</b><span>티켓 씀</span></div>
+                <div>
+                  <b>{s.places}<small>곳</small></b><span>다녀왔어요</span>
+                  {s.visits > s.places && <span className="mem-stat-sub">또 간 것까지 {s.visits}번</span>}
+                </div>
+                <div><b>{s.wishes}<small>개</small></b><span>위시 해봤어요</span></div>
               </div>
-              {(s.topTheme || s.best || s.topArea) && (
+              {(s.best || s.topArea) && (
                 <div className="mem-facts">
-                  {s.topTheme && (
-                    <div className="mem-fact">
-                      <span className="mem-fact-k">제일 많이 간 곳</span>
-                      <span className="mem-fact-v"><ThemeIcon theme={s.topTheme.theme} size={15} /> {(THEMES[s.topTheme.theme] || THEMES.etc).label} <em>{s.topTheme.count}번</em></span>
-                    </div>
-                  )}
                   {s.best && (
                     <button className="mem-fact" onClick={() => onOpenPlace(s.best.place)}>
                       <span className="mem-fact-k">별점 최고</span>

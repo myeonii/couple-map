@@ -15,6 +15,7 @@ import TabIcon from '@/components/TabIcon';
 import ViewSwitch from '@/components/ViewSwitch';
 import CalendarView from '@/components/CalendarView';
 import MemoryView from '@/components/MemoryView';
+import VisitPickSheet from '@/components/VisitPickSheet';
 import EasterArt from '@/components/EasterArt';
 import { groupVisits } from '@/lib/visits';
 
@@ -38,10 +39,11 @@ export default function Home() {
   const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
   const [memKey, setMemKey] = useState(0); // 추억 탭을 다시 누르면 올림 → 처음 상태(올해·맨 위)로
   const [listKey, setListKey] = useState(0); // 올리면 목록을 새로 그림 (내 위치 다시 받기·맨 위로·접은 묶음 풀기)
-  const [adding, setAdding] = useState(null);   // null | { text }
+  const [adding, setAdding] = useState(null);   // null | { text, thenVisit? } (thenVisit: 저장하면 지도 대신 방문 기록 창)
+  const [visitPick, setVisitPick] = useState(false); // 추억 ＋: 다녀온 곳 고르기 창
   // 장소 추가 창은 PC에서 오른쪽 칸이라 옆 메뉴를 누를 수 있음 → 다른 탭으로 가면 닫음 (위시 창이 탭과 함께 닫히는 것처럼)
   const prevTab = useRef(tab);
-  useEffect(() => { if (prevTab.current !== tab) { prevTab.current = tab; setAdding(null); } }, [tab]);
+  useEffect(() => { if (prevTab.current !== tab) { prevTab.current = tab; setAdding(null); setVisitPick(false); } }, [tab]);
   const [addSignal, setAddSignal] = useState(0); // 하단 ＋: 위시·티켓·캘린더 탭에선 그 화면의 추가를 엶
   const [focusId, setFocusId] = useState(null); // 저장 직후 지도에서 이동할 장소
   const [bookings, setBookings] = useState([]);
@@ -255,9 +257,10 @@ export default function Home() {
           <TabIcon name="memory" />추억
         </button>
         {/* ＋는 지금 탭에 맞는 추가: 지도·목록·설정은 장소, 위시는 위시(티켓이면 티켓), 캘린더는 오늘 일정 */}
-        <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : '장소 추가'}
+        <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : tab === 'memory' ? '다녀온 곳 기록' : '장소 추가'}
           onClick={() => {
             if (tab === 'wish' || tab === 'calendar') setAddSignal((n) => n + 1);
+            else if (tab === 'memory') { setAdding(null); setVisitPick(true); } // 추억: 다녀온 곳 직접 기록
             else setAdding({ text: '' });
           }}><span>＋</span></button>
         <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => {
@@ -280,17 +283,30 @@ export default function Home() {
       {adding && (
         <AddSheet side coupleId={couple.id} userId={session.user.id} initialText={adding.text}
           onClose={() => setAdding(null)}
+          onExisting={adding.thenVisit ? (name, id) => {
+            // 이미 저장한 곳이면 그곳에 방문 기록
+            setAdding(null);
+            const p = places.find((x) => x.id === id);
+            if (p) openVisit(p);
+          } : undefined}
           onSaved={async (name, id) => {
+            const thenVisit = adding.thenVisit;
             setAdding(null);
             toast(`'${name}' 저장했어요 💕`);
             const list = await loadPlaces();
             const p = list.find((x) => x.id === id);
+            if (thenVisit) { if (p) openVisit(p); return; } // 추억 ＋에서 왔으면 바로 별점·한줄평 남기기
             if (!p || p.lat == null) return;
             // 지금 필터에 안 걸리는 곳이면 필터를 풀어서 핀이 보이게
             if (mapTheme !== 'all' && mapTheme !== p.theme) setMapTheme('all'); // 지도 필터에 가려지면 풀기
             showPlaces('map');
             setFocusId(id);
           }} />
+      )}
+      {visitPick && (
+        <VisitPickSheet places={places} onClose={() => setVisitPick(false)}
+          onPick={(p) => { setVisitPick(false); openVisit(p); }}
+          onAddNew={(q) => { setVisitPick(false); setAdding({ text: q, thenVisit: true }); }} />
       )}
       {selected && (
         <DetailSheet key={`detail-${selected.id}`} place={selected} members={members}
