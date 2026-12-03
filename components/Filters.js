@@ -58,7 +58,9 @@ export function ThemeChips({ places, countPlaces = places, value, foodSub = 'all
 
   return (
     <div className={`theme-chips-row ${className}`}>
-      <button className={`chip ${value.length === 0 ? 'on' : ''}`} onClick={onAll}>
+      {/* '전체'를 누르면 칩을 다 끄고 줄도 맨 앞으로 되감음 */}
+      <button className={`chip ${value.length === 0 ? 'on' : ''}`}
+        onClick={() => { onAll(); scroller.current?.scrollTo({ left: 0, behavior: 'smooth' }); }}>
         전체 <span className="n">{countPlaces.length}</span>
       </button>
       <div className="chips theme-chips-scroll" ref={scroller}>
