@@ -126,7 +126,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
                 <div className="mem-facts">
                   {s.best && (
                     <button className="mem-fact" onClick={() => onOpenPlace(s.best.place)}>
-                      <span className="mem-fact-k">맛집 별점 최고</span>
+                      <span className="mem-fact-k">별점 최고 맛집</span>
                       <span className="mem-fact-v"><span className="mem-ellipsis">{s.best.place.name}</span> <Stars value={s.best.rating} size={12} /></span>
                     </button>
                   )}
@@ -299,25 +299,28 @@ function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
         </div>
       )}
 
-      {r.gaps && (
-        <div className="rep-card">
-          <div className="rep-k">⏱️ 만남 간격</div>
-          <div className="rep-big"><b>{r.gaps.avg}</b>일마다 만났어요</div>
-          {r.gaps.longest && r.gaps.longest.days > 1 && (
-            <button className="rep-row" onClick={() => onOpenCalendar(r.gaps.longest.to)}>
-              <span className="rep-tag">제일 오래 못 본 건</span>
-              <span className="rep-name">{r.gaps.longest.days}일</span>
-              <span className="rep-val">{fmtDay(r.gaps.longest.from)} ~ {fmtDay(r.gaps.longest.to)}</span>
-            </button>
+      {(r.gaps || r.restDays) && (
+        // 만남 간격 | 둘 다 쉬는 날 (좌우 반 칸씩, 하나뿐이면 한 줄 다)
+        <div className="rep-pair">
+          {r.gaps && (
+            <div className="rep-card">
+              <div className="rep-k">⏱️ 만남 간격</div>
+              <div className="rep-big"><b>{r.gaps.avg}</b>일마다</div>
+              {r.gaps.longest && r.gaps.longest.days > 1 && (
+                <button className="rep-far" onClick={() => onOpenCalendar(r.gaps.longest.to)}>
+                  제일 오래 못 본 건 <b>{r.gaps.longest.days}일</b>
+                  <span className="rep-far-sub">{fmtDay(r.gaps.longest.from)} ~ {fmtDay(r.gaps.longest.to)}</span>
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      )}
-
-      {r.restDays && (
-        <div className="rep-card">
-          <div className="rep-k">🛋️ 둘 다 쉬는 날</div>
-          <Progress done={r.restDays.met} total={r.restDays.total} />
-          <p className="rep-line">둘 다 쉰 <b>{r.restDays.total}일</b> 중 <b>{r.restDays.met}일</b> 만났어요{r.restDays.met === r.restDays.total ? ' — 하루도 안 놓쳤어요 💕' : ''}</p>
+          {r.restDays && (
+            <div className="rep-card">
+              <div className="rep-k">🛋️ 둘 다 쉬는 날</div>
+              <Progress done={r.restDays.met} total={r.restDays.total} />
+              <p className="rep-line"><b>{r.restDays.met}</b>/{r.restDays.total}일 만났어요{r.restDays.met === r.restDays.total ? ' 💕' : ''}</p>
+            </div>
+          )}
         </div>
       )}
 
