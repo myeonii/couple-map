@@ -197,19 +197,11 @@ a { color: inherit; text-decoration: none; }
 .home-chips { margin: 0 !important; padding: 8px 18px 10px !important; flex: none; }
 .home-chips .chip { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
 .home-chips .chip.on { background: var(--text); }
-/* 지도 카드 아래쪽 한 줄 (옆으로 넘김): 다음 데이트 카드 + 내 근처 가고싶은 곳
-   카카오 로고·축척(왼쪽 아래)은 약관상 가리면 안 돼서 그 위로 띄우고, 오른쪽은 ◎ 버튼 자리만큼 비움 */
+/* 지도 카드 위에 떠 있는 '내 근처 가고싶은 곳' 한 줄 (옆으로 넘김) */
 .near-strip {
-  position: absolute; left: 0; right: 66px; bottom: 30px; z-index: 6; display: flex; align-items: center; gap: 6px;
-  overflow-x: auto; padding: 4px 10px; scrollbar-width: none;
+  position: absolute; left: 0; right: 0; top: 10px; z-index: 6; display: flex; align-items: center; gap: 6px;
+  overflow-x: auto; padding: 0 10px; scrollbar-width: none;
 }
-/* 다음 데이트 카드: 두 줄 (날짜·D-day / 장소) */
-.near-item.date-card { height: auto; min-height: 44px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
-  padding: 5px 12px; border-radius: 14px; background: #fff0f5; border-color: #ffc9dc; }
-.date-card-day { font-size: 11.5px; font-weight: 700; color: #c2255c; white-space: nowrap; }
-.date-card-day b { margin-left: 3px; }
-.near-item.date-card .near-name { font-size: 13px; }
-.near-item.date-card .near-name.sub { color: var(--sub); font-weight: 600; }
 .near-strip::-webkit-scrollbar { display: none; }
 .near-strip-label {
   flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 16px;

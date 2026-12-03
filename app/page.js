@@ -156,7 +156,7 @@ export default function Home() {
         <MapView places={mapPlaces} allPlaces={places} members={members} theme={mapTheme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
-          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null} onOpenCalendar={() => setTab('calendar')}
+          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null}
           closeSignal={closeSignal} resetSignal={resetSignal}
           header={<HomeHeader couple={couple} members={members} userId={session.user.id}
             onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={() => setTab('calendar')} />} />

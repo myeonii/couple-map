@@ -7,33 +7,6 @@ import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
 import CourseSheet from './CourseSheet';
 import DetailSheet from './DetailSheet';
-import { todayYmd, nextDateLabel } from '@/lib/dday';
-import { planLinks } from '@/lib/calendar';
-
-// 다음 데이트: ♥ 데이트 날 중 오늘 이후 가장 가까운 날 + 그날 일정(plans)에 붙인 장소들
-// 캘린더가 바뀌면 실시간으로 다시 읽음. 장소 목록이 바뀌면(이름 등) 다시 맞춤
-function useNextDate(allPlaces) {
-  const [raw, setRaw] = useState(null); // { day, placeIds }
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      const today = todayYmd();
-      const { data: d } = await supabase.from('plans').select('day').eq('is_date', true).gte('day', today).order('day').limit(1);
-      const day = d?.[0]?.day;
-      if (!day) { if (alive) setRaw(null); return; }
-      const { data: ps } = await supabase.from('plans').select('*').eq('day', day).is('for_user', null);
-      const ids = [...new Set((ps || []).flatMap((p) => planLinks(p).placeIds))];
-      if (alive) setRaw({ day, placeIds: ids });
-    };
-    load();
-    const ch = supabase.channel('map-next-date')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'plans' }, load)
-      .subscribe();
-    return () => { alive = false; supabase.removeChannel(ch); };
-  }, []);
-  if (!raw) return null;
-  return { day: raw.day, places: raw.placeIds.map((id) => allPlaces.find((p) => p.id === id)).filter(Boolean) };
-}
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -72,7 +45,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, visitsOf = () => [], visitsReady = false, onOpenCalendar }) {
+export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, visitsOf = () => [], visitsReady = false }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -389,10 +362,6 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
 
   // 내 근처 가고싶은 곳 (지금 고른 테마 안에서, 3km 안 가까운 3곳). 위치를 모르거나 없으면 줄을 안 보여줌
   const nearWant = nearestWant(me, places, 3, 3);
-  // 다음 데이트 카드: 캘린더 ♥ 날(오늘 이후 가장 가까운) + 그날 일정에 붙인 장소들
-  const nextDate = useNextDate(allPlaces);
-  const dateLabel = nextDate && nextDateLabel(nextDate.day, todayYmd());
-  const showBottom = !peek && !clusterPlaces.length && (nearWant.length > 0 || !!dateLabel);
 
   return (
     <div className="screen home-screen">
@@ -400,25 +369,12 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
       <div className="map-card">
         <div ref={el} className="map" />
-        {/* 지도 아래쪽 한 줄 (옆으로 넘김): 다음 데이트 카드 → 내 근처 가고싶은 곳. 미니 카드·묶음 목록이 뜨면 숨김
-            카카오 로고·축척은 약관상 가리면 안 돼서 그 위로 띄움 (.near-strip) */}
-        {showBottom && (
-          <div className="near-strip" aria-label="다음 데이트와 내 근처 가고싶은 곳">
-            {dateLabel && (() => {
-              const ps = nextDate.places;
-              const first = ps.find((p) => p.lat != null);
-              return (
-                <button className="near-item date-card" onClick={() => (first ? goTo(first) : onOpenCalendar?.())}>
-                  <span className="date-card-day">♥ {dateLabel.date} <b>{dateLabel.when}</b></span>
-                  {ps.length
-                    ? <span className="near-name">📍 {ps[0].name}{ps.length > 1 ? ` 외 ${ps.length - 1}` : ''}</span>
-                    : <span className="near-name sub">어디 갈까요? ›</span>}
-                </button>
-              );
-            })()}
-            {nearWant.length > 0 && <span className="near-strip-label">📍 내 근처</span>}
+        {/* 내 근처 가고싶은 곳: 지도 위쪽에 떠 있는 한 줄 */}
+        {nearWant.length > 0 && (
+          <div className="near-strip" aria-label="내 근처 가고싶은 곳">
+            <span className="near-strip-label">📍 내 근처</span>
             {nearWant.map(({ p, km }) => (
-              <button key={p.id} className="near-item" onClick={() => goTo(p)}>
+              <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
                 <ThemeIcon theme={p.theme} size={15} />
                 <span className="near-name">{p.name}</span>
                 <span className="near-km">{formatDistance(km)}</span>
