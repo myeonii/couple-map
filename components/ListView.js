@@ -52,7 +52,8 @@ const byVisitedRecent = (a, b) =>
 const PAGE = 5;  // 목록 처음에 보여 줄 장소 수
 const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 
-export default function ListView({ places, allPlaces, filters, setFilters, onSelect }) {
+// header가 있으면 지도 화면과 같은 위쪽(헤더 + 테마 칩 + [지도|목록])을 쓰고, 그 아래 지역 줄·목록만 스크롤
+export default function ListView({ places, allPlaces, filters, setFilters, onSelect, viewSwitch, header }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
   // 토끼를 누르면: 가고싶은 곳 하나 랜덤 뽑기 → 누르면 지도로
   const pickToday = () => {
@@ -113,11 +114,15 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   const empty = visited ? visitedList.length === 0 : near ? (me && nearList.length === 0) : entries.length === 0;
   const allFolded = entries.length > 0 && entries.every(([k]) => folded.has(k));
 
-  return (
-    <div className="screen">
-      <div className="topbar">
-        <h1 className="title-with-art">목록 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickToday} /></h1>
-        <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
+  // 지역 묶음 모두 접기/펼치기 (header가 있는 화면에선 필터 줄이 좁아서 아랫줄로)
+  // 아랫줄에선 늘 보이게 두고, 묶음이 없을 때(내 주변·다녀온 곳·한 지역뿐)는 흐리게
+  const canFold = !near && !visited && entries.length > 1;
+  const foldBtn = (header || canFold) && (
+    <button className="fold-all" disabled={!canFold} onClick={() => setFolded(allFolded ? new Set() : new Set(entries.map(([k]) => k)))}>
+      {allFolded ? '모두 펼치기' : '모두 접기'}
+    </button>
+  );
+  const filterRow = (
         <div className="list-filter-row">
           <SelectChip ariaLabel="지역" on={filters.sido !== 'all'} value={filters.sido}
             label={wantNear ? '🧭 내 주변' : `📍 ${filters.sido === 'all' || filters.sido === 'near' ? '전국' : filters.sido}`}
@@ -135,18 +140,15 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             </SelectChip>
           )}
           <div className="filter-right">
-            {!near && !visited && entries.length > 1 && (
-              <button className="fold-all" onClick={() => setFolded(allFolded ? new Set() : new Set(entries.map(([k]) => k)))}>
-                {allFolded ? '모두 펼치기' : '모두 접기'}
-              </button>
-            )}
+            {!header && foldBtn}
             <button className={`visited-toggle ${visited ? 'on' : ''}`} aria-pressed={visited}
               onClick={() => set({ status: visited ? 'want' : 'visited' })}>
               ✓ 다녀온 곳 <span className="n">{visitedCount}</span>
             </button>
           </div>
         </div>
-      </div>
+  );
+  const listBody = (
       <div className="list">
         {wantNear && !me && !locErr && <div className="empty"><span className="spinner dark" /><div style={{ marginTop: 8 }}>내 위치 찾는 중…</div></div>}
         {wantNear && locErr && <div className="error">{locErr} · 지금은 지역별로 보여 드려요</div>}
@@ -209,6 +211,35 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           );
         })()}
       </div>
+  );
+
+  if (header) return (
+    <div className="screen home-screen">
+      {header}
+      <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme: theme === filters.theme ? 'all' : theme })} className="home-chips" />
+      {viewSwitch}
+      <div className="places-list-scroll">
+        <div className="places-list-filter">{filterRow}</div>
+        {/* 얇은 아랫줄: 왼쪽 모두 접기, 오른쪽 토끼(목록 위에 앉아 있는 느낌) */}
+        <div className="places-list-tools">
+          <span>{foldBtn}</span>
+          <EasterArt bouncy className="list-art places-rabbit" src="/rabbit.png" width={30} height={43} onTap={pickToday} />
+        </div>
+        {listBody}
+      </div>
+    </div>
+  );
+  return (
+    <div className="screen">
+      <div className="topbar">
+        <div className="plan-head">
+          <h1 className="title-with-art">목록 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickToday} /></h1>
+          {viewSwitch}
+        </div>
+        <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
+        {filterRow}
+      </div>
+      {listBody}
     </div>
   );
 }

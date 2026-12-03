@@ -12,6 +12,7 @@ import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
 import BookingView from '@/components/BookingView';
 import VisitSheet from '@/components/VisitSheet';
 import TabIcon from '@/components/TabIcon';
+import ViewSwitch from '@/components/ViewSwitch';
 import CalendarView from '@/components/CalendarView';
 import EasterArt from '@/components/EasterArt';
 import { groupVisits } from '@/lib/visits';
@@ -31,8 +32,9 @@ export default function Home() {
     return n ? { ...p, visit_count: n } : p;
   }), [placesRaw, visitMap]);
   const [tab, setTab] = useState('map');
-  const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 탭 전용 (기본: 내 주변)
-  const [mapTheme, setMapTheme] = useState('all'); // 지도 탭 전용 (목록과 따로)
+  const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 지역·다녀온 곳 (기본: 내 주변). 테마는 아래 mapTheme을 씀
+  const [mapTheme, setMapTheme] = useState('all'); // 테마 칩(음식점·놀거리…): 지도·목록이 같이 씀
+  const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
   const [adding, setAdding] = useState(null);   // null | { text }
   // 장소 추가 창은 PC에서 오른쪽 칸이라 옆 메뉴를 누를 수 있음 → 다른 탭으로 가면 닫음 (위시 창이 탭과 함께 닫히는 것처럼)
   const prevTab = useRef(tab);
@@ -138,16 +140,27 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [couple?.id, loadPlaces, loadVisits, loadBookings, loadCouple]);
 
+  // 목록에 넘길 필터: 테마만 지도와 같은 값(mapTheme)으로. 목록에서 테마를 바꾸면 지도 테마가 바뀜
+  const listFilters = useMemo(() => ({ ...filters, theme: mapTheme }), [filters, mapTheme]);
+  const setListFilters = (f) => { setMapTheme(f.theme); setFilters({ ...f, theme: 'all' }); };
   const filtered = useMemo(() => places.filter((p) =>
-    (filters.theme === 'all' || p.theme === filters.theme) &&
+    (mapTheme === 'all' || p.theme === mapTheme) &&
     // sido: 'all' | 'near'(내 주변: 거르지 않고 거리순 정렬만) | 시·도 이름
     (filters.sido === 'all' || filters.sido === 'near' || p.region_sido === filters.sido) &&
     (filters.sigungu === 'all' || p.region_sigungu === filters.sigungu) &&
     (filters.status === 'all' || p.status === filters.status)
-  ), [places, filters]);
+  ), [places, filters, mapTheme]);
   const mapPlaces = useMemo(() => (mapTheme === 'all' ? places : places.filter((p) => p.theme === mapTheme)), [places, mapTheme]);
 
   const selected = places.find((p) => p.id === selectedId);
+  // 지도·목록은 '장소' 탭 하나: 위쪽 [지도|목록]으로 오감
+  const showPlaces = (v) => { setPlaceView(v); setTab(v); };
+  // 지도·목록 위쪽은 똑같이 (헤더 + 테마 칩 + [지도|목록]) → 바꿔도 위쪽이 흔들리지 않음
+  const placesHeader = couple && session && (
+    <HomeHeader couple={couple} members={members} userId={session.user.id}
+      onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={() => setTab('calendar')} />
+  );
+  const viewSwitch = (tab === 'map' || tab === 'list') && <ViewSwitch value={tab} onChange={(v) => { setAdding(null); showPlaces(v); }} />;
 
   if (session === undefined || (session && couple === undefined)) {
     return <div className="center"><span className="spinner dark" /></div>;
@@ -162,17 +175,15 @@ export default function Home() {
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null}
-          closeSignal={closeSignal} resetSignal={resetSignal}
-          header={<HomeHeader couple={couple} members={members} userId={session.user.id}
-            onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={() => setTab('calendar')} />} />
+          closeSignal={closeSignal} resetSignal={resetSignal} viewSwitch={viewSwitch}
+          header={placesHeader} />
       )}
       {tab === 'list' && (
-        <ListView places={filtered} allPlaces={places} filters={filters} setFilters={setFilters}
+        <ListView places={filtered} allPlaces={places} filters={listFilters} setFilters={setListFilters} viewSwitch={viewSwitch} header={placesHeader}
           onSelect={(p) => {
             // 목록에서 누르면 지도로 가서 그 장소에 미니 카드. 좌표가 없으면 상세 화면
             if (p.lat == null) { setSelectedId(p.id); return; }
-            if (mapTheme !== 'all' && mapTheme !== p.theme) setMapTheme('all');
-            setTab('map');
+            showPlaces('map'); // 테마는 같이 쓰니 고른 곳은 늘 지도에 보임
             setFocusId(p.id);
           }} />
       )}
@@ -207,25 +218,17 @@ export default function Home() {
           onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} addSignal={addSignal} resetSignal={calReset} />
       )}
       {tab === 'settings' && <Settings couple={couple} members={members} me={session.user} toast={toast} onEditCouple={() => setEditCouple(true)}
-        onLeft={() => { setTab('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
+        onLeft={() => { showPlaces('map'); setPlaces([]); setMembers([]); loadCouple(); }} />}
 
-      <nav className="tabbar">
-        <button className={`tab ${tab === 'map' ? 'on' : ''}`} onClick={() => {
-          // 지도 탭을 누르면 테마 '전체' + 내 위치 새로 받아서 그리로
-          setMapTheme('all');
-          setResetSignal((n) => n + 1);
+      <nav className="tabbar four">
+        <button className={`tab ${tab === 'map' || tab === 'list' ? 'on' : ''}`} onClick={() => {
           setAdding(null); // 장소 추가 창이 떠 있으면 닫음 (같은 탭을 다시 눌러도)
-          setTab('map');
+          // 다른 탭에서 오면 마지막에 보던 쪽(지도|목록)으로. 장소 탭에서 또 누르면 보던 쪽을 처음 상태로
+          if (tab !== 'map' && tab !== 'list') { setTab(placeView); return; }
+          if (tab === 'map') { setMapTheme('all'); setResetSignal((n) => n + 1); } // 테마 '전체' + 내 위치로
+          else { setMapTheme('all'); setFilters(DEFAULT_FILTERS); } // 테마 전체 · 내 주변 · 가고싶은 곳
         }}>
-          <TabIcon name="map" />지도
-        </button>
-        <button className={`tab ${tab === 'list' ? 'on' : ''}`} onClick={() => {
-          // 목록 탭을 누르면 항상 처음 상태로: 테마 전체 · 내 주변 · 상태 전체
-          setFilters(DEFAULT_FILTERS);
-          setAdding(null);
-          setTab('list');
-        }}>
-          <TabIcon name="list" />목록
+          <TabIcon name="map" />장소
         </button>
         {/* ＋는 지금 탭에 맞는 추가: 지도·목록·설정은 장소, 위시는 위시(티켓이면 티켓), 캘린더는 오늘 일정 */}
         <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : '장소 추가'}
@@ -261,7 +264,7 @@ export default function Home() {
             if (!p || p.lat == null) return;
             // 지금 필터에 안 걸리는 곳이면 필터를 풀어서 핀이 보이게
             if (mapTheme !== 'all' && mapTheme !== p.theme) setMapTheme('all'); // 지도 필터에 가려지면 풀기
-            setTab('map');
+            showPlaces('map');
             setFocusId(id);
           }} />
       )}

@@ -24,7 +24,7 @@
 - 방문 기록을 바꾸는 코드를 새로 만들면 places 요약도 같이 맞출 것.
 
 ## 구조
-- `app/page.js` 앱 셸: 탭(지도·목록·＋·위시·캘린더), 데이터 로드(places·visits 등), 실시간 구독, 시트 열기/닫기 상태. 설정은 탭이 아니라 캘린더 화면 오른쪽 위 ⚙️에서 연다(`tab === 'settings'`).
+- `app/page.js` 앱 셸: 탭(장소·＋·위시·캘린더 4칸. 장소 탭 안에서 위쪽 [지도|목록] `ViewSwitch`로 `tab`을 map↔list로 바꾸고 마지막 쪽은 `placeView`에 기억), 데이터 로드(places·visits 등), 실시간 구독, 시트 열기/닫기 상태. 설정은 탭이 아니라 캘린더 화면 오른쪽 위 ⚙️에서 연다(`tab === 'settings'`).
 - 위시 탭 안에 `planMode`(wish | booking)로 위시·티켓을 오간다.
 - `components/`
   - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄.
@@ -36,8 +36,8 @@
   - Settings(커플 정보·비밀번호·나가기), Auth, Sheet(바텀시트 공통), InstaLinks, ThemeIcon, TabIcon, useAddSignal
 - `lib/` 순수 함수(각각 `tests/*.test.mjs` 있음): places(거리·테마), visits(방문 요약), calendar(달력·공휴일·근무 패턴), course(코스·도보 시간), booking, dday, insta, share, tags. supabase.js는 클라이언트.
 - 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
-- 탭을 다시 누르면 초기화: 지도는 테마 '전체'+내 위치로, 목록은 `DEFAULT_FILTERS`로, 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
-- 지도 탭 테마 필터(`mapTheme`)와 목록 탭 필터(`filters`)는 **서로 독립**.
+- 탭을 다시 누르면 초기화: 장소 탭은 보던 쪽만(지도는 테마 '전체'+내 위치로, 목록은 테마 전체+`DEFAULT_FILTERS`로). 다른 탭에서 오면 초기화 없이 `placeView`로. 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
+- 테마 칩(`mapTheme`)은 지도·목록이 **같이 쓴다**(목록엔 `listFilters`로 theme만 끼워 넘김). 지역·다녀온 곳(`filters`)은 목록 전용.
 
 ## 겪은 함정
 - 같은 부모 아래 나란히 뜨는 시트에 같은 `key`(예: 둘 다 장소 id)를 주면 React가 혼동해 창이 안 닫힌다 → `detail-…`, `visit-…`처럼 접두어를 붙인다.

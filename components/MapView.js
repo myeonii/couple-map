@@ -46,7 +46,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, visitsOf = () => [], visitsReady = false }) {
+export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, visitsOf = () => [], visitsReady = false }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -374,6 +374,7 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
     <div className="screen home-screen">
       {header}
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
+      {viewSwitch}
       <div className="map-card">
         <div ref={el} className="map" />
         {/* 내 근처 가고싶은 곳: 지도 위쪽에 떠 있는 한 줄 */}
