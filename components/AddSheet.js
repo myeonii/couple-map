@@ -9,9 +9,8 @@ import InstaLinks from './InstaLinks';
 
 // onSaved(name, id) · onExisting(name, id): 이미 저장된 곳을 고르면 (있을 때만 호출, 없으면 에러 표시)
 // side: 하단 ＋로 열 때. PC에선 위시 창처럼 오른쪽 칸 (메뉴를 가리지 않게). 위시 안에서 열 땐 보통 창
-// initialCandidate: 지도 '이 근처 둘러보기'에서 고른 카카오 장소 → 검색 없이 바로 그 곳으로 (테마·메모만 고르고 저장)
-export default function AddSheet({ coupleId, userId, initialText = '', initialCandidate = null, onClose, onSaved, onExisting, side = false }) {
-  const [text, setText] = useState(initialCandidate?.name || initialText);
+export default function AddSheet({ coupleId, userId, initialText = '', onClose, onSaved, onExisting, side = false }) {
+  const [text, setText] = useState(initialText);
   const [result, setResult] = useState(null);   // { source, sourceUrl, candidates }
   const [pick, setPick] = useState(0);
   const [theme, setTheme] = useState('etc');
@@ -20,13 +19,7 @@ export default function AddSheet({ coupleId, userId, initialText = '', initialCa
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    if (initialCandidate) {
-      setResult({ source: 'kakao', sourceUrl: initialCandidate.placeUrl || null, candidates: [initialCandidate] });
-      setTheme(initialCandidate.theme || 'etc');
-    } else if (initialText) analyze({ text: initialText });
-    /* eslint-disable-next-line */
-  }, []);
+  useEffect(() => { if (initialText) analyze({ text: initialText }); /* eslint-disable-next-line */ }, []);
 
   async function analyze(payload) {
     setBusy(true); setErr(''); setResult(null);

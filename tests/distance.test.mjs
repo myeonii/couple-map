@@ -56,6 +56,9 @@ test('내 근처 가고싶은 곳: 다녀온 곳·좌표 없는 곳 빼고 가�
   assert.deepEqual(nearestWant(me, list, 10, 10).map((x) => x.p.id), ['near', 'far']);
   assert.equal(nearestWant(me, list, 1, 10).length, 1);
   assert.deepEqual(nearestWant(null, list), []);
+  // 타지: 3km 안에 3곳이 안 되면 멀어도 가까운 순으로
+  assert.deepEqual(nearestWant(me, list, 10, 3, 3).map((x) => x.p.id), ['near', 'far']);
+  assert.deepEqual(nearestWant(me, list, 10, 3, 1).map((x) => x.p.id), ['near']); // 1곳이면 충분
 });
 
 test('고른 것을 맨 앞으로: 나머지 순서는 그대로', async () => {

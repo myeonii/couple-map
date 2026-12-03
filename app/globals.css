@@ -943,22 +943,3 @@ a { color: inherit; text-decoration: none; }
 .food-menu button:active { background: var(--bg2); }
 .food-menu .food-menu-off { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; color: var(--sub); font-size: 13px; justify-content: center; }
 
-/* 이 근처 둘러보기: 저장한 곳이 하나도 없는 화면일 때 아래 카드 */
-.explore-card { padding: 14px 16px; }
-.explore-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
-.explore-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.explore-actions .btn { white-space: nowrap; }
-.explore-nearest { display: block; width: 100%; margin-top: 10px; text-align: left; font-size: 12.5px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.explore-nearest b { color: var(--text); font-weight: 600; }
-/* 둘러보기 중 위쪽 한 줄 */
-.explore-bar {
-  position: absolute; left: 10px; right: 10px; top: 6px; z-index: 7; display: flex; align-items: center; gap: 6px;
-  padding: 5px; border-radius: 20px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.15);
-}
-.explore-bar > button:not(.explore-x) { height: 30px; padding: 0 10px; border-radius: 15px; font-size: 13px; white-space: nowrap; }
-.explore-bar > button.on { background: var(--text); color: #fff; font-weight: 600; }
-.explore-n { flex: 1; min-width: 0; text-align: right; font-size: 12px; color: var(--sub); white-space: nowrap; }
-.explore-x { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--bg2); font-size: 12px; }
-/* 둘러보기 핀: 흰 바탕 + 점선 테두리 (저장한 곳과 구분) */
-.pin.explore .bubble { background: #fff; border: 2px dashed; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
-.pin.explore .label { background: rgba(255,255,255,.92); color: #55565a; font-weight: 500; }

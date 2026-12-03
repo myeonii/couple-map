@@ -50,7 +50,7 @@ export default function Home() {
   const clearCalFocus = useCallback(() => setCalFocus(null), []);
   const [memKey, setMemKey] = useState(0); // 추억 탭을 다시 누르면 올림 → 처음 상태(올해·맨 위)로
   const [listKey, setListKey] = useState(0); // 올리면 목록을 새로 그림 (내 위치 다시 받기·맨 위로·접은 묶음 풀기)
-  const [adding, setAdding] = useState(null);   // null | { text, thenVisit?, candidate? } (thenVisit: 저장하면 지도 대신 방문 기록 창, candidate: 지도 둘러보기에서 고른 곳)
+  const [adding, setAdding] = useState(null);   // null | { text, thenVisit? } (thenVisit: 저장하면 지도 대신 방문 기록 창)
   const [visitPick, setVisitPick] = useState(false); // 추억 ＋: 다녀온 곳 고르기 창
   // 장소 추가 창은 PC에서 오른쪽 칸이라 옆 메뉴를 누를 수 있음 → 다른 탭으로 가면 닫음 (위시 창이 탭과 함께 닫히는 것처럼)
   const prevTab = useRef(tab);
@@ -227,7 +227,6 @@ export default function Home() {
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null}
           closeSignal={closeSignal} resetSignal={resetSignal} viewSwitch={viewSwitch}
           onFocusHidden={(p) => { clearThemes(); setFocusId(p.id); }} onVisibleChange={setMapVisibleIds}
-          onAddCandidate={(c) => setAdding({ text: '', candidate: c })}
           header={placesHeader} />
       )}
       {tab === 'list' && (
@@ -325,7 +324,7 @@ export default function Home() {
       </nav>
 
       {adding && (
-        <AddSheet side coupleId={couple.id} userId={session.user.id} initialText={adding.text} initialCandidate={adding.candidate || null}
+        <AddSheet side coupleId={couple.id} userId={session.user.id} initialText={adding.text}
           onClose={() => setAdding(null)}
           onExisting={adding.thenVisit ? (name, id) => {
             // 이미 저장한 곳이면 그곳에 방문 기록

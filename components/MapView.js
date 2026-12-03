@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { THEMES, nearestWant, formatDistance, pinFirst, exploreNeed } from '@/lib/places';
+import { THEMES, nearestWant, nearbyPlaces, formatDistance, pinFirst } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
@@ -47,7 +47,7 @@ function esc(s = '') {
 }
 
 // chips: page.js가 만든 테마 칩 줄, chipKey: 칩이 바뀌면 달라지는 값, themeOn: 칩으로 거르는 중인지
-export default function MapView({ places, allPlaces, members = [], chips, chipKey = '', themeOn = false, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, onFocusHidden, onVisibleChange, onAddCandidate, visitsOf = () => [], visitsReady = false }) {
+export default function MapView({ places, allPlaces, members = [], chips, chipKey = '', themeOn = false, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, onFocusHidden, onVisibleChange, visitsOf = () => [], visitsReady = false }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -107,7 +107,6 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     firstReset.current = resetSignal;
     setPeekId(null);
     setClusterIds(null);
-    setExplore(null);
     nearSeq.current++; // 위치 기다리던 테마 칩 맞춤은 취소
     showMyLocation({ level: START_LEVEL, silent: true, fresh: true, force: true }); // 같이 바뀐 테마 '전체' 맞춤보다 우선
     /* eslint-disable-next-line */
@@ -128,22 +127,30 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     const pts = placesRef.current.filter((p) => p.lat != null && p.lng != null);
     setNoneHere(pts.length > 0 && !pts.some((p) => b.contain(new kakao.maps.LatLng(p.lat, p.lng))));
   }
-  // 타지(우리 동네에서 30km 넘게)인데 근처 5km에 저장한 곳이 두 곳 이하면: '이 근처 둘러보기' 카드
-  // 근처에 하나도 없으면 제일 가까운 저장한 곳도 같이 (지도 가운데 기준, lib/places.js exploreNeed)
-  const [emptyHere, setEmptyHere] = useState(false);
-  const [sparseN, setSparseN] = useState(0);          // 근처에 저장한 곳 수 (0~2)
-  const [nearestFar, setNearestFar] = useState(null); // { p, km }
+  // 칩을 켰는데 지금 화면에 그 장소가 세 곳도 안 되면(타지 등): 지도 가운데 근처 5km 안 곳들,
+  // 그것도 세 곳이 안 되면 가장 가까운 세 곳까지 보이게 넓힘. 이미 충분히 보이면 지도는 그대로
+  function widenIfFew() {
+    const kakao = window.kakao, map = mapRef.current;
+    if (!kakao || !map) return;
+    const b = map.getBounds();
+    const pts = placesRef.current.filter((p) => p.lat != null && p.lng != null);
+    if (!pts.length || pts.filter((p) => b.contain(new kakao.maps.LatLng(p.lat, p.lng))).length >= 3) return;
+    const c = map.getCenter();
+    const near = nearbyPlaces({ lat: c.getLat(), lng: c.getLng() }, pts, { radiusKm: 5, min: 3, max: 10 });
+    if (!near.length) return;
+    nearSeq.current++; // 위치 기다리던 맞춤이 있으면 취소
+    const bounds = new kakao.maps.LatLngBounds();
+    bounds.extend(c);
+    near.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+    map.setBounds(bounds, 110, 40, 60, 40); // 위: 내 근처 줄 + 핀 이름표
+    if (map.getLevel() < 4) map.setLevel(4);
+  }
   function reportVisible() {
     const kakao = window.kakao, map = mapRef.current;
     if (!kakao || !map) return;
     const b = map.getBounds();
     const withPos = allRef.current.filter((p) => p.lat != null && p.lng != null);
     const ids = withPos.filter((p) => b.contain(new kakao.maps.LatLng(p.lat, p.lng))).map((p) => p.id);
-    const c = map.getCenter();
-    const need = exploreNeed({ lat: c.getLat(), lng: c.getLng() }, withPos);
-    setEmptyHere(need.show);
-    setSparseN(need.near);
-    setNearestFar(need.show && need.near === 0 ? need.nearest : null);
     if (!onVisibleRef.current) return;
     const key = ids.join(',');
     if (key === visibleKey.current) return;
@@ -203,7 +210,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       });
       draw(false);
       setReady(true);
-      kakao.maps.event.addListener(mapRef.current, 'click', () => { setPeekId(null); setClusterIds(null); setExplorePick(null); });
+      kakao.maps.event.addListener(mapRef.current, 'click', () => { setPeekId(null); setClusterIds(null); });
       // 멀리 볼 때(묶음이 생기는 축척): 혼자 있는 핀도 이름표 없이 작은 점으로 (숫자 묶음과 섞여 어색하지 않게)
       // 가까이 확대하면 다시 이름표 달린 핀. 고른 핀(.on)은 멀리서도 이름 보임 → CSS .map.far
       const markFar = () => el.current?.classList.toggle('far', mapRef.current.getLevel() >= CLUSTER_MIN_LEVEL);
@@ -231,6 +238,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     lastChip.current = chipKey;
     if (chipChanged) { setPeekId(null); setClusterIds(null); }
     draw(false);
+    if (chipChanged && themeOnRef.current && !focusRef.current) widenIfFew();
     checkHere();
     reportVisible();
     /* eslint-disable-next-line */
@@ -351,62 +359,6 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
 
   function locate() { showMyLocation({ level: START_LEVEL, silent: false }); }
 
-  // ── 이 근처 둘러보기: 지도 가운데 근처 맛집·카페·놀거리를 카카오에서 찾아 점선 핀으로 잠깐 띄움 (저장 안 함)
-  const [explore, setExplore] = useState(null);       // { theme, items, loading, err }
-  const [explorePick, setExplorePick] = useState(null); // 누른 둘러보기 핀 (카카오 id)
-  const exploreOv = useRef([]);
-  async function runExplore(theme) {
-    const kakao = window.kakao, map = mapRef.current;
-    if (!kakao || !map) return;
-    const c = map.getCenter();
-    setPeekId(null); setClusterIds(null); setExplorePick(null);
-    setExplore({ theme, items: [], loading: true });
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch('/api/nearby', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token || ''}` },
-        body: JSON.stringify({ lat: c.getLat(), lng: c.getLng(), theme }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '근처 장소를 찾지 못했어요');
-      setExplore({ theme, items: data.items || [], loading: false });
-      // 찾은 곳들이 다 보이게 (가운데는 그대로 두는 느낌으로 범위만)
-      if (data.items?.length) {
-        const bounds = new kakao.maps.LatLngBounds();
-        bounds.extend(c);
-        data.items.forEach((x) => bounds.extend(new kakao.maps.LatLng(x.lat, x.lng)));
-        map.setBounds(bounds, 110, 30, 170, 30);
-      }
-    } catch (e) {
-      setExplore({ theme, items: [], loading: false, err: e.message });
-    }
-  }
-  // 이미 저장한 곳은 둘러보기 핀에서 뺌 (담으면 바로 진짜 핀으로 바뀜)
-  const exploreItems = (explore?.items || []).filter((x) => !allPlaces.some((p) => p.external_id === x.kakaoId));
-  const exploreKey = exploreItems.map((x) => x.kakaoId).join(',');
-  useEffect(() => {
-    exploreOv.current.forEach((o) => o.setMap(null));
-    exploreOv.current = [];
-    const kakao = window.kakao, map = mapRef.current;
-    if (!kakao || !map || !exploreItems.length) return;
-    exploreItems.forEach((x) => {
-      const t = THEMES[x.theme] || THEMES.etc;
-      const node = document.createElement('div');
-      node.className = 'pin explore';
-      node.innerHTML = `<div class="label">${esc(x.name)}</div>`
-        + `<div class="bubble" style="border-color:${t.color}"><span>${themeIconSvg(x.theme, { size: 18, color: t.color, width: 2.2 })}</span></div>`;
-      node.addEventListener('click', (e) => { e.stopPropagation(); setPeekId(null); setClusterIds(null); setExplorePick(x.kakaoId); });
-      const ov = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(x.lat, x.lng), content: node, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: -1 });
-      ov.setMap(map);
-      exploreOv.current.push(ov);
-    });
-    /* eslint-disable-next-line */
-  }, [exploreKey, ready]);
-  useEffect(() => () => exploreOv.current.forEach((o) => o.setMap(null)), []);
-  const pickedExplore = explorePick ? exploreItems.find((x) => x.kakaoId === explorePick) : null;
-  const EXPLORE_TABS = [['food', '🍜 맛집'], ['cafe', '☕ 카페'], ['fun', '🎡 놀거리']];
-
   // 장소로 이동해서 미니 카드 띄우기 (묶음이 풀리는 축척까지 확대)
   function goTo(p) {
     if (!mapRef.current || p.lat == null) return;
@@ -427,7 +379,8 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   // 내 근처 가고싶은 곳 (지금 고른 테마 안에서, 3km 안 가까운 NEAR_MAX곳). 위치를 모르거나 없으면 줄을 안 보여줌
   // 고른 곳(미니 카드)은 맨 앞으로 + 줄을 처음으로 되감아서 바로 보이게
   // 내 근처 줄은 칩과 상관없이 늘 전체 장소에서 (칩으로 거르면 근처에 없을 때 줄이 통째로 사라져서)
-  const nearWant = pinFirst(nearestWant(me, allPlaces, NEAR_MAX, 3), (x) => x.p.id === peekId);
+  // 3km 안에 세 곳도 안 되면(타지 등) 멀어도 가까운 순으로 (줄이 비지 않게)
+  const nearWant = pinFirst(nearestWant(me, allPlaces, NEAR_MAX, 3, 3), (x) => x.p.id === peekId);
   const nearScroll = useRef(null);
   useEffect(() => { nearScroll.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [peekId]);
 
@@ -456,60 +409,12 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
             </div>
           </div>
         )}
-        {noneHere && !emptyHere && !explore && (
+        {noneHere && (
           <button className="map-none-here" onClick={() => { nearSeq.current++; draw(true); }}>
             이 화면엔 고른 곳이 없어요 · <b>다 보기 ›</b>
           </button>
         )}
-        {/* 둘러보기 중: 위쪽 한 줄 (맛집·카페·놀거리 바꾸기, ✕로 끝내기) */}
-        {explore && (
-          <div className="explore-bar">
-            {EXPLORE_TABS.map(([k, l]) => (
-              <button key={k} className={explore.theme === k ? 'on' : ''} onClick={() => runExplore(k)}>{l}</button>
-            ))}
-            <span className="explore-n">{explore.loading ? '찾는 중…' : explore.err ? '못 찾았어요' : `${exploreItems.length}곳`}</span>
-            <button className="explore-x" onClick={() => { setExplore(null); setExplorePick(null); }} aria-label="둘러보기 끝내기">✕</button>
-          </div>
-        )}
-        {/* 이 화면에 저장한 곳이 하나도 없을 때 (타지 등): 둘러보기 + 제일 가까운 저장한 곳 */}
-        {emptyHere && !explore && !peek && !clusterPlaces.length && (
-          <div className="peek-card explore-card">
-            <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
-            <div className="explore-title">{sparseN ? `이 근처엔 저장한 곳이 ${sparseN}곳뿐이에요` : '이 근처엔 저장한 곳이 없어요'}</div>
-            <div className="explore-actions">
-              {EXPLORE_TABS.map(([k, l]) => <button key={k} className="btn sm" onClick={() => runExplore(k)}>{l} 찾기</button>)}
-            </div>
-            {nearestFar && (
-              <button className="explore-nearest" onClick={() => (places.some((x) => x.id === nearestFar.p.id) ? goTo(nearestFar.p) : onFocusHidden?.(nearestFar.p))}>
-                제일 가까운 저장한 곳 <b>{nearestFar.p.name}</b> {formatDistance(nearestFar.km)} ›
-              </button>
-            )}
-          </div>
-        )}
-        {/* 둘러보기 핀을 누르면: 카카오맵에서 보기 · 담기 */}
-        {pickedExplore && !peek && (() => {
-          const t = THEMES[pickedExplore.theme] || THEMES.etc;
-          return (
-            <div className="peek-card">
-              <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
-              <div className="peek-top">
-                <span className="em" style={{ background: t.color + '22' }}><ThemeIcon theme={pickedExplore.theme} size={20} /></span>
-                <div className="body">
-                  <div className="name">{pickedExplore.name}</div>
-                  <div className="meta">
-                    {[pickedExplore.category?.split(' > ').slice(-1)[0], pickedExplore.distance != null && formatDistance(pickedExplore.distance / 1000)].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
-                <button className="peek-x" onClick={() => setExplorePick(null)} aria-label="닫기">✕</button>
-              </div>
-              <div className="peek-actions">
-                {pickedExplore.placeUrl && <a className="btn sm" href={pickedExplore.placeUrl} target="_blank" rel="noopener noreferrer">🗺️ 카카오맵</a>}
-                <button className="btn sm dark" onClick={() => { setExplorePick(null); onAddCandidate?.(pickedExplore); }}>＋ 담기</button>
-              </div>
-            </div>
-          );
-        })()}
-        {!peek && !clusterPlaces.length && !pickedExplore && !(emptyHere && !explore) && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
+        {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
         {!peek && clusterPlaces.length > 0 && (
           <div className="peek-card cluster-card side-panel">
             <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
