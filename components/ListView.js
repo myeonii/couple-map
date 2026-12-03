@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { THEMES, distanceKm, formatDistance, searchPlaces } from '@/lib/places';
+import { THEMES, formatDistance, searchPlaces, sortPlaces, LIST_SORTS } from '@/lib/places';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon from './ThemeIcon';
 import { saveLastPos } from './lastPos';
@@ -39,32 +39,34 @@ const countBy = (list, key) => {
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 };
 
-// 한 화면에서 거르기: 테마 칩 + [지역 ▾][구 ▾] ··· [✓ 다녀온 곳]
-// 평소엔 가고싶은 곳만. 지역에서 '내 주변'(기본값)을 고르면 지역 묶음 대신 가까운 순으로 나열
-// '다녀온 곳' 칩을 켜면 다녀온 곳만 최근에 다녀온 순으로 (내 주변이면 지역은 거르지 않음)
-export const DEFAULT_FILTERS = { sido: 'near', sigungu: 'all', status: 'want' }; // 테마는 page.js themes (지도와 같이)
-
-// 다녀온 날짜 최근 순 (날짜 없으면 뒤로, 그다음 저장한 순)
-const byVisitedRecent = (a, b) =>
-  (b.visited_on || '').localeCompare(a.visited_on || '') || (b.created_at || '').localeCompare(a.created_at || '');
+// 거르기와 정렬을 나눔
+//  거르기: 테마 칩(page.js) + [📍 지역 ▾][구 ▾] + [✓ 다녀온 곳]  (평소엔 가고싶은 곳만)
+//  정렬: 검색창 오른쪽 [↕ 가까운순 ▾] — 가까운순(기본)·지역별 묶기·최근/오래된 등록순·이름순 (+ 다녀온 곳: 최근 다녀온 순·별점 높은 순)
+export const DEFAULT_FILTERS = { sido: 'all', sigungu: 'all', status: 'want', sort: 'near' }; // 테마는 page.js themes (지도와 같이)
+const WANT_SORTS = ['near', 'region', 'new', 'old', 'name'];
+const VISITED_SORTS = ['visited', 'rating', 'near', 'region', 'new', 'name'];
+const SORT_TITLE = { near: '🧭 가까운 순', new: '🆕 최근 등록순', old: '🗓️ 오래된 등록순', name: '가나다 순', visited: '✓ 최근 다녀온 순', rating: '⭐ 별점 높은 순' };
 
 const PAGE = 5;  // 목록 처음에 보여 줄 장소 수
 const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 
-// header가 있으면 지도 화면과 같은 위쪽(헤더 + 테마 칩 + [지도|목록])을 쓰고, 그 아래 지역 줄·목록만 스크롤
+// header가 있으면 지도 화면과 같은 위쪽(헤더 + 테마 칩 + [지도|목록])을 쓰고, 그 아래 검색·필터 줄·목록만 스크롤
 // chips: page.js가 만든 테마 칩 줄, inTheme: 켠 테마로 거르는 함수 (검색·다녀온 곳 수에도 씀)
 export default function ListView({ places, allPlaces, filters, setFilters, onSelect, viewSwitch, header, chips, inTheme = () => true, themeOn = false, onClearTheme }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
   const visited = filters.status === 'visited';
-  const wantNear = filters.sido === 'near' && !visited; // 다녀온 곳은 최근 순이라 위치 불필요
+  const sorts = visited ? VISITED_SORTS : WANT_SORTS;
+  const sort = sorts.includes(filters.sort) ? filters.sort : sorts[0]; // 다녀온 곳에서만 되는 정렬이면 기본으로
+  const wantNear = sort === 'near';
   const [me, setMe] = useState(null);         // { lat, lng }
   const [locErr, setLocErr] = useState('');
-  const near = wantNear && !locErr;            // 위치를 못 받으면 지역별 묶음으로 대신 보여 줌
+  // 위치를 못 받으면 가까운순 대신: 가고싶은 곳은 지역별 묶음, 다녀온 곳은 최근 다녀온 순
+  const view = wantNear && locErr ? (visited ? 'visited' : 'region') : sort;
   const [folded, setFolded] = useState(() => new Set()); // 접어 둔 지역 이름들
   const toggleFold = (k) => setFolded((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   // 처음엔 PAGE곳만, '더보기'로 MORE씩 더 (끝없이 길어지지 않게). 필터를 바꾸면 처음부터
   const [shown, setShown] = useState(PAGE);
-  // 검색: 🔍를 누르면 아랫줄이 입력창으로. 찾는 동안은 지역·다녀온 곳 필터 무시 (테마 칩만 따름)
+  // 검색: 찾는 동안은 지역·다녀온 곳 필터 무시 (테마 칩만 따름)
   const [q, setQ] = useState('');
   const results = q.trim()
     ? searchPlaces(allPlaces.filter(inTheme), q)
@@ -72,7 +74,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShown(PAGE); }, [filterKey]);
 
-  // '내 주변'을 고르면 현재 위치 받기
+  // 가까운순이면 현재 위치 받기
   useEffect(() => {
     if (!wantNear) return;
     if (!navigator.geolocation) { setLocErr('이 브라우저는 위치를 지원하지 않아요'); return; }
@@ -85,23 +87,17 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   }, [wantNear]);
 
   const sidos = countBy(allPlaces, 'region_sido');
-  const sigungus = !wantNear && filters.sido !== 'all'
+  const sigungus = filters.sido !== 'all'
     ? countBy(allPlaces.filter((p) => p.region_sido === filters.sido), 'region_sigungu') : [];
-  const filtered = Object.keys(DEFAULT_FILTERS).some((k) => filters[k] !== DEFAULT_FILTERS[k]);
+  const filtered = filters.sido !== 'all' || filters.sigungu !== 'all' || visited;
 
-  // 내 주변: 거리순 (좌표 없는 곳은 맨 뒤)
-  const nearList = near && me
-    ? places.map((p) => ({ p, d: distanceKm(me.lat, me.lng, p.lat, p.lng) }))
-      .sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity))
-    : [];
-
-  // 다녀온 곳: 최근 순 한 줄
-  const visitedList = visited ? [...places].sort(byVisitedRecent) : [];
+  // 한 줄로 나열하는 정렬 (지역별이 아니면). 가까운순은 위치를 받은 뒤에
+  const flat = view !== 'region' && (view !== 'near' || me) ? sortPlaces(places, view, me) : [];
   const visitedCount = allPlaces.filter((p) => p.status === 'visited' && inTheme(p)).length;
 
   // 지역별 묶기
   const groups = new Map();
-  if (!near && !visited) {
+  if (view === 'region') {
     places.forEach((p) => {
       const k = p.region_sido ? `${p.region_sido} ${p.region_sigungu || ''}`.trim() : '지역 미상';
       if (!groups.has(k)) groups.set(k, []);
@@ -109,30 +105,34 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
     });
   }
   const entries = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  const empty = visited ? visitedList.length === 0 : near ? (me && nearList.length === 0) : entries.length === 0;
+  const waitingLoc = view === 'near' && !me;
+  const empty = !waitingLoc && (view === 'region' ? entries.length === 0 : flat.length === 0);
   const allFolded = entries.length > 0 && entries.every(([k]) => folded.has(k));
 
-  // 지역 묶음 모두 접기/펼치기: 필터 줄 맨 끝 작은 아이콘 (다 접혀 있으면 펼치기 ⌄, 아니면 접기 ⌃)
-  // 늘 보이게 두고, 묶음이 없을 때(내 주변·다녀온 곳·한 지역뿐)는 흐리게
-  const canFold = !near && !visited && entries.length > 1;
-  const foldBtn = (
-    <button className="fold-all-ico" disabled={!canFold} aria-label={allFolded ? '모두 펼치기' : '모두 접기'} title={allFolded ? '모두 펼치기' : '모두 접기'}
+  // 지역 묶음 모두 접기/펼치기: '지역별' 정렬일 때만 필터 줄 맨 끝 작은 아이콘 (다 접혀 있으면 펼치기 <->, 아니면 접기 ><)
+  const foldBtn = view === 'region' && (
+    <button className="fold-all-ico" disabled={entries.length < 2} aria-label={allFolded ? '모두 펼치기' : '모두 접기'} title={allFolded ? '모두 펼치기' : '모두 접기'}
       onClick={() => setFolded(allFolded ? new Set() : new Set(entries.map(([k]) => k)))}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {/* 다 접혀 있으면 펼치기 <->, 아니면 접기 >< */}
         {allFolded
           ? <><path d="M4 12h16" /><path d="M8 8l-4 4 4 4" /><path d="M16 8l4 4-4 4" /></>
           : <><path d="M3 8l4 4-4 4" /><path d="M21 8l-4 4 4 4" /><path d="M10 12h4" /></>}
       </svg>
     </button>
   );
+  // 정렬 고르기 (폰 기본 고르기 창)
+  const sortChip = (
+    <SelectChip ariaLabel="정렬" on={sort !== sorts[0]} value={sort} label={`↕ ${LIST_SORTS[sort]}`}
+      onChange={(v) => set({ sort: v })}>
+      {sorts.map((k) => <option key={k} value={k}>{k === 'region' ? '지역별로 묶기' : LIST_SORTS[k]}</option>)}
+    </SelectChip>
+  );
   const filterRow = (
         <div className="list-filter-row">
           <SelectChip ariaLabel="지역" on={filters.sido !== 'all'} value={filters.sido}
-            label={wantNear ? '🧭 내 주변' : `📍 ${filters.sido === 'all' || filters.sido === 'near' ? '전국' : filters.sido}`}
+            label={`📍 ${filters.sido === 'all' ? '전국' : filters.sido}`}
             onChange={(sido) => set({ sido, sigungu: 'all' })}>
             <option value="all">전국 ({allPlaces.length})</option>
-            <option value="near">🧭 내 주변 (가까운 순)</option>
             {sidos.map(([s, n]) => <option key={s} value={s}>{s} ({n})</option>)}
           </SelectChip>
           {sigungus.length > 0 && (
@@ -144,8 +144,9 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             </SelectChip>
           )}
           <div className="filter-right">
+            {/* 다녀온 곳을 켜면 정렬은 최근 다녀온 순, 끄면 가까운순으로 */}
             <button className={`visited-toggle ${visited ? 'on' : ''}`} aria-pressed={visited}
-              onClick={() => set({ status: visited ? 'want' : 'visited' })}>
+              onClick={() => set(visited ? { status: 'want', sort: 'near' } : { status: 'visited', sort: 'visited' })}>
               ✓ 다녀온 곳 <span className="n">{visitedCount}</span>
             </button>
             {foldBtn}
@@ -154,14 +155,14 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   );
   const listBody = (
       <div className="list">
-        {wantNear && !me && !locErr && <div className="empty"><span className="spinner dark" /><div style={{ marginTop: 8 }}>내 위치 찾는 중…</div></div>}
-        {wantNear && locErr && <div className="error">{locErr} · 지금은 지역별로 보여 드려요</div>}
+        {waitingLoc && !locErr && <div className="empty"><span className="spinner dark" /><div style={{ marginTop: 8 }}>내 위치 찾는 중…</div></div>}
+        {wantNear && locErr && <div className="error">{locErr} · 지금은 {visited ? '최근 다녀온 순으로' : '지역별로'} 보여 드려요</div>}
 
         {empty && (
           <div className="empty">
             <div className="big">🫙</div>
             {!allPlaces.length ? '아직 저장한 곳이 없어요'
-              : visited ? '아직 다녀온 곳이 없어요' : '조건에 맞는 가고싶은 곳이 없어요'}
+              : visited ? '조건에 맞는 다녀온 곳이 없어요' : '조건에 맞는 가고싶은 곳이 없어요'}
             {filtered && allPlaces.length > 0 && (
               <div><button className="btn sm" style={{ marginTop: 12 }}
                 onClick={() => setFilters(DEFAULT_FILTERS)}>필터 모두 풀기</button></div>
@@ -169,21 +170,14 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           </div>
         )}
 
-        {visited && visitedList.length > 0 && (
+        {view !== 'region' && flat.length > 0 && (
           <section>
-            <div className="group-title"><span>✓ 다녀온 곳 · 최근 순</span><span>{visitedList.length}</span></div>
-            {visitedList.slice(0, shown).map((p) => <Card key={p.id} p={p} onSelect={onSelect} />)}
+            <div className="group-title"><span>{SORT_TITLE[view]}</span><span>{flat.length}</span></div>
+            {flat.slice(0, shown).map(({ p, d }) => <Card key={p.id} p={p} dist={d} onSelect={onSelect} />)}
           </section>
         )}
 
-        {near && nearList.length > 0 && (
-          <section>
-            <div className="group-title"><span>🧭 가까운 순</span><span>{nearList.length}</span></div>
-            {nearList.slice(0, shown).map(({ p, d }) => <Card key={p.id} p={p} dist={d} onSelect={onSelect} />)}
-          </section>
-        )}
-
-        {!near && !visited && (() => {
+        {view === 'region' && (() => {
           // 지역 묶음도 펼친 카드 수를 합쳐 shown곳까지만. 넘치는 묶음은 '더보기' 뒤로
           let left = shown;
           return entries.map(([k, items]) => {
@@ -202,8 +196,9 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           });
         })()}
         {(() => {
-          const total = visited ? visitedList.length : near ? nearList.length
-            : entries.reduce((n, [k, items]) => n + (folded.has(k) ? 0 : items.length), 0);
+          const total = view === 'region'
+            ? entries.reduce((n, [k, items]) => n + (folded.has(k) ? 0 : items.length), 0)
+            : flat.length;
           const rest = total - shown;
           return rest > 0 && (
             // 첫 '더보기'는 MORE곳 더, 두 번째는 나머지 전부. 숫자는 이번에 실제로 펼쳐질 수
@@ -232,6 +227,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
               aria-label="장소 찾기" />
             {q && <button className="place-search-x" onClick={() => setQ('')} aria-label="검색어 지우기">✕</button>}
           </div>
+          {sortChip}
         </div>
         <div className={`places-list-filter ${results ? 'dim' : ''}`}>{filterRow}</div>
         {results ? (
@@ -265,6 +261,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           {viewSwitch}
         </div>
         {chips}
+        {sortChip}
         {filterRow}
       </div>
       {listBody}

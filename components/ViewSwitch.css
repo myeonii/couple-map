@@ -29,8 +29,11 @@
 .places-list-filter { padding-bottom: 6px; }
 .place-search {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 38px; margin: 0;
-  padding: 0 4px 0 12px; border-radius: 18px; background: var(--bg2);
+  padding: 0 4px 0 12px; border-radius: 19px;
+  /* 연한 분홍 배경에 묻히지 않게: 흰 바탕 + 옅은 테두리·그림자 (테마 칩과 같은 느낌), 입력 중엔 테두리 진하게 */
+  background: #fff; border: 1px solid #ece6e2; box-shadow: 0 1px 4px rgba(0,0,0,.06);
 }
+.place-search:focus-within { border-color: #ffb8a3; box-shadow: 0 0 0 3px rgba(255,122,89,.12); }
 .place-search-ico { font-size: 14px; flex: none; }
 .place-search input {
   flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 16px; padding: 0; /* 16px: iOS 확대 안 되게 */
@@ -38,3 +41,6 @@
 }
 .place-search input::-webkit-search-cancel-button { display: none; }
 .place-search-x { flex: none; width: 28px; height: 28px; border-radius: 50%; font-size: 13px; color: var(--sub); }
+/* 검색창 오른쪽 정렬 칩 */
+.places-list-tools { gap: 8px; }
+.places-list-tools .region-select { flex: none; height: 38px; }

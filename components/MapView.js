@@ -285,7 +285,16 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       const pos = new kakao.maps.LatLng(p.lat, p.lng);
       const selected = p.id === peekIdRef.current;
       if (selected) node.classList.add('on');
-      const ov = new kakao.maps.CustomOverlay({ position: pos, content: node, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: selected ? 100 : 0 });
+      // 크기 0짜리 고정점(.pin-anchor)을 좌표에 두고, 핀은 CSS로 그 점의 가운데 위에 붙임
+      // (카카오는 처음 그릴 때 잰 크기로 xAnchor·yAnchor 위치를 잡는데, 멀리 볼 땐 작은 점이던 핀이
+      //  가까이서 이름표 달린 큰 핀으로 바뀌면 옛 크기 기준이 남아 오른쪽 아래로 쏠렸음)
+      const anchor = document.createElement('div');
+      anchor.className = 'pin-anchor';
+      const shift = document.createElement('div');
+      shift.className = 'pin-shift';
+      shift.appendChild(node);
+      anchor.appendChild(shift);
+      const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: selected ? 100 : 0 });
       pinNodes.current.set(p.id, { node, ov });
       ovIds.current.set(ov, p.id);
       if (!cluster) ov.setMap(map);
