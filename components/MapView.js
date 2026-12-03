@@ -7,6 +7,33 @@ import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
 import CourseSheet from './CourseSheet';
 import DetailSheet from './DetailSheet';
+import { todayYmd, nextDateLabel } from '@/lib/dday';
+import { planLinks } from '@/lib/calendar';
+
+// 다음 데이트: ♥ 데이트 날 중 오늘 이후 가장 가까운 날 + 그날 일정(plans)에 붙인 장소들
+// 캘린더가 바뀌면 실시간으로 다시 읽음. 장소 목록이 바뀌면(이름 등) 다시 맞춤
+function useNextDate(allPlaces) {
+  const [raw, setRaw] = useState(null); // { day, placeIds }
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const today = todayYmd();
+      const { data: d } = await supabase.from('plans').select('day').eq('is_date', true).gte('day', today).order('day').limit(1);
+      const day = d?.[0]?.day;
+      if (!day) { if (alive) setRaw(null); return; }
+      const { data: ps } = await supabase.from('plans').select('*').eq('day', day).is('for_user', null);
+      const ids = [...new Set((ps || []).flatMap((p) => planLinks(p).placeIds))];
+      if (alive) setRaw({ day, placeIds: ids });
+    };
+    load();
+    const ch = supabase.channel('map-next-date')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plans' }, load)
+      .subscribe();
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, []);
+  if (!raw) return null;
+  return { day: raw.day, places: raw.placeIds.map((id) => allPlaces.find((p) => p.id === id)).filter(Boolean) };
+}
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -45,7 +72,7 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal }) {
+export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, visitsOf = () => [], visitsReady = false, onOpenCalendar }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -106,7 +133,8 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
 
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
   // 칩을 누르면 그 테마만, 이미 고른 칩을 다시 누르면 전체로
-  function pickTheme(k) { setTheme(k === theme ? 'all' : k); }
+  // 테마 칩을 바꾸면 떠 있던 미니 카드·묶음 목록은 닫음 (다른 테마 곳이 남아 있으면 헷갈림)
+  function pickTheme(k) { setPeekId(null); setClusterIds(null); setTheme(k === theme ? 'all' : k); }
 
   // 지도 생성
   useEffect(() => {
@@ -170,6 +198,11 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
       draw(false);
       setReady(true);
       kakao.maps.event.addListener(mapRef.current, 'click', () => { setPeekId(null); setClusterIds(null); });
+      // 멀리 볼 때(묶음이 생기는 축척): 혼자 있는 핀도 이름표 없이 작은 점으로 (숫자 묶음과 섞여 어색하지 않게)
+      // 가까이 확대하면 다시 이름표 달린 핀. 고른 핀(.on)은 멀리서도 이름 보임 → CSS .map.far
+      const markFar = () => el.current?.classList.toggle('far', mapRef.current.getLevel() >= CLUSTER_MIN_LEVEL);
+      markFar();
+      kakao.maps.event.addListener(mapRef.current, 'zoom_changed', markFar);
       // 처음엔 내 위치 기준으로 (권한 거절·실패하면 조용히 서울 그대로)
       // 고른 장소로 가는 중이면 화면은 그 장소에 두고 내 위치 점만 찍기
       showMyLocation({ level: START_LEVEL, silent: true, move: !focusRef.current });
@@ -356,6 +389,10 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
 
   // 내 근처 가고싶은 곳 (지금 고른 테마 안에서, 3km 안 가까운 3곳). 위치를 모르거나 없으면 줄을 안 보여줌
   const nearWant = nearestWant(me, places, 3, 3);
+  // 다음 데이트 카드: 캘린더 ♥ 날(오늘 이후 가장 가까운) + 그날 일정에 붙인 장소들
+  const nextDate = useNextDate(allPlaces);
+  const dateLabel = nextDate && nextDateLabel(nextDate.day, todayYmd());
+  const showBottom = !peek && !clusterPlaces.length && (nearWant.length > 0 || !!dateLabel);
 
   return (
     <div className="screen home-screen">
@@ -363,12 +400,25 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
       <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" />
       <div className="map-card">
         <div ref={el} className="map" />
-        {/* 내 근처 가고싶은 곳: 지도 위쪽에 떠 있는 한 줄 */}
-        {nearWant.length > 0 && (
-          <div className="near-strip" aria-label="내 근처 가고싶은 곳">
-            <span className="near-strip-label">📍 내 근처</span>
+        {/* 지도 아래쪽 한 줄 (옆으로 넘김): 다음 데이트 카드 → 내 근처 가고싶은 곳. 미니 카드·묶음 목록이 뜨면 숨김
+            카카오 로고·축척은 약관상 가리면 안 돼서 그 위로 띄움 (.near-strip) */}
+        {showBottom && (
+          <div className="near-strip" aria-label="다음 데이트와 내 근처 가고싶은 곳">
+            {dateLabel && (() => {
+              const ps = nextDate.places;
+              const first = ps.find((p) => p.lat != null);
+              return (
+                <button className="near-item date-card" onClick={() => (first ? goTo(first) : onOpenCalendar?.())}>
+                  <span className="date-card-day">♥ {dateLabel.date} <b>{dateLabel.when}</b></span>
+                  {ps.length
+                    ? <span className="near-name">📍 {ps[0].name}{ps.length > 1 ? ` 외 ${ps.length - 1}` : ''}</span>
+                    : <span className="near-name sub">어디 갈까요? ›</span>}
+                </button>
+              );
+            })()}
+            {nearWant.length > 0 && <span className="near-strip-label">📍 내 근처</span>}
             {nearWant.map(({ p, km }) => (
-              <button key={p.id} className={`near-item ${peekId === p.id ? 'on' : ''}`} onClick={() => goTo(p)}>
+              <button key={p.id} className="near-item" onClick={() => goTo(p)}>
                 <ThemeIcon theme={p.theme} size={15} />
                 <span className="near-name">{p.name}</span>
                 <span className="near-km">{formatDistance(km)}</span>
@@ -398,6 +448,7 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
           <div className="peek-card side-panel detail-panel">
             <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
             <DetailSheet key={`panel-${peek.id}`} panel place={peek} members={members}
+              visits={visitsOf(peek.id)} visitsReady={visitsReady}
               onClose={() => setPeekId(null)} onChanged={onChanged} onVisit={onVisit}
               extra={peek.lat != null && (
                 <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setCourseId(peek.id)}>🧭 여기서 시작하는 코스</button>
@@ -407,8 +458,8 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
         {peek && !wide && (() => {
           const t = THEMES[peek.theme] || THEMES.etc;
           const region = [peek.region_sido, peek.region_sigungu].filter(Boolean).join(' ') || peek.address || '';
-          const route = peek.lat != null
-            ? `https://map.kakao.com/link/to/${encodeURIComponent(peek.name)},${peek.lat},${peek.lng}` : null;
+          // 길찾기 대신 카카오맵 장소 페이지 (거기서 길찾기·리뷰·사진 다 볼 수 있음). 카카오 id가 없으면 원본 링크
+          const kakaoView = peek.external_id ? `https://place.map.kakao.com/${peek.external_id}` : peek.source_url || null;
           const visited = peek.status === 'visited';
           return (
             <div className="peek-card">
@@ -432,7 +483,7 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
                 <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
               </div>
               <div className="peek-actions">
-                {route && <a className="btn sm" href={route} target="_blank" rel="noopener noreferrer">🚗 길찾기</a>}
+                {kakaoView && <a className="btn sm" href={kakaoView} target="_blank" rel="noopener noreferrer">🗺️ 카카오맵</a>}
                 {peek.lat != null && <button className="btn sm" onClick={() => setCourseId(peek.id)}>🧭 코스</button>}
                 <button className="btn sm dark" onClick={() => onSelect(peek)}>상세 ›</button>
               </div>

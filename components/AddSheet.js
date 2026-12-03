@@ -5,6 +5,7 @@ import ThemeIcon from './ThemeIcon';
 import { supabase } from '@/lib/supabase';
 import { THEMES, THEME_KEYS } from '@/lib/places';
 import AutoTextarea from './AutoTextarea';
+import InstaLinks from './InstaLinks';
 
 // onSaved(name, id) · onExisting(name, id): 이미 저장된 곳을 고르면 (있을 때만 호출, 없으면 에러 표시)
 export default function AddSheet({ coupleId, userId, initialText = '', onClose, onSaved, onExisting }) {
@@ -13,6 +14,7 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
   const [pick, setPick] = useState(0);
   const [theme, setTheme] = useState('etc');
   const [memo, setMemo] = useState('');
+  const [insta, setInsta] = useState([]); // 저장 전 붙인 인스타 링크
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -85,6 +87,7 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
       region_sido: c.sido,
       region_sigungu: c.sigungu,
       memo: memo.trim() || null,
+      ...(insta.length ? { insta_urls: insta } : {}),
       created_by: userId,
     }).select('id').single();
     setBusy(false);
@@ -182,8 +185,10 @@ export default function AddSheet({ coupleId, userId, initialText = '', onClose, 
           </div>
           <div className="field">
             <label>메모 (선택)</label>
-            <AutoTextarea minRows={3} placeholder="예: 웨이팅 김, 크림파스타 추천" value={memo} onChange={(e) => setMemo(e.target.value)} />
+            <AutoTextarea minRows={2} placeholder="예: 웨이팅 김, 크림파스타 추천" value={memo} onChange={(e) => setMemo(e.target.value)} />
           </div>
+          {/* 처음 저장할 때도 인스타 링크를 붙일 수 있게 (저장 전엔 창 안에만 모아 둠) */}
+          <InstaLinks urls={insta} onSave={setInsta} busy={busy} />
         </>
       )}
     </Sheet>

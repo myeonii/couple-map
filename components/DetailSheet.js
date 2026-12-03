@@ -6,11 +6,18 @@ import { supabase } from '@/lib/supabase';
 import { THEMES, THEME_KEYS } from '@/lib/places';
 import InstaLinks from './InstaLinks';
 import AutoTextarea from './AutoTextarea';
-import { VisitLine } from './VisitSheet';
+import { VisitLine, Stars } from './VisitSheet';
+import { summarizeVisits } from '@/lib/visits';
+import { formatYmd } from '@/lib/dday';
+
+const VISIT_PAGE = 3; // 상세 창에 바로 보일 방문 기록 수 (나머지는 '더 보기')
 
 // panel: PC 지도 오른쪽 칸에 바로 보여 줄 때 (extra: 길찾기 줄 아래 붙일 버튼들)
-export default function DetailSheet({ place, members, onClose, onChanged, onVisit, panel = false, extra = null }) {
+export default function DetailSheet({ place, members, onClose, onChanged, onVisit, panel = false, extra = null,
+  visits = [], visitsReady = false }) {
   const [memo, setMemo] = useState(place.memo || '');
+  const sum = summarizeVisits(visits);
+  const [showAllVisits, setShowAllVisits] = useState(false);
   const [theme, setTheme] = useState(place.theme);
   const [busy, setBusy] = useState(false);
   const t = THEMES[theme] || THEMES.etc;
@@ -69,7 +76,30 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
         {place.status === 'visited' ? '↩︎ 다시 가고싶음으로' : '✅ 다녀왔어요'}
       </button>
 
-      {place.status === 'visited' && (
+      {place.status === 'visited' && (visitsReady ? (
+        // 방문 기록 쌓기: 요약(몇 번·평균 별점) + 최근 방문부터 한 줄씩. 한 줄을 누르면 그 기록 고치기
+        <div className="visit-box">
+          <div className="visit-box-head">
+            <span>
+              다녀온 기록{visits.length > 0 && <> · {visits.length}번</>}
+              {sum.avg != null && <span className="visit-avg"> · 평균 ★{sum.avg}</span>}
+            </span>
+            <button className="btn sm" onClick={() => onVisit(place)}>{visits.length ? '＋ 또 다녀왔어요' : '＋ 기록 남기기'}</button>
+          </div>
+          {visits.length === 0 && <span className="hint" style={{ margin: 0 }}>별점과 한줄평을 남겨 보세요</span>}
+          {visits.slice(0, showAllVisits ? undefined : VISIT_PAGE).map((v) => (
+            <button key={v.id} className="visit-row" onClick={() => onVisit(place, v)}>
+              <span className="visit-row-date">{v.visited_on ? formatYmd(v.visited_on) : '날짜 없음'}</span>
+              <Stars value={v.rating} size={13} />
+              {v.review && <span className="visit-row-review">{v.review}</span>}
+            </button>
+          ))}
+          {visits.length > VISIT_PAGE && !showAllVisits && (
+            <button className="visit-more" onClick={() => setShowAllVisits(true)}>지난 방문 {visits.length - VISIT_PAGE}번 더 보기</button>
+          )}
+        </div>
+      ) : (
+        // visits 테이블이 아직 없을 때: 예전처럼 기록 하나
         <div className="visit-box">
           <div className="visit-box-head">
             <span>다녀온 기록</span>
@@ -79,7 +109,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
             ? <VisitLine place={place} size={15} />
             : <span className="hint" style={{ margin: 0 }}>별점과 한줄평을 남겨 보세요</span>}
         </div>
-      )}
+      ))}
 
       <div className="field" style={{ marginTop: 18 }}>
         <label>테마</label>
@@ -94,13 +124,16 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
       </div>
 
       <div className="field">
-        <label>메모</label>
-        <AutoTextarea minRows={4} value={memo} onChange={(e) => setMemo(e.target.value)}
+        {/* 저장 버튼은 '메모' 제목 줄 오른쪽에: 고칠 때 칸 아래로 버튼이 끼어들어 화면이 밀리지 않게 */}
+        <label className="label-row">
+          <span>메모</span>
+          {memo !== (place.memo || '') && (
+            <button className="btn dark sm label-btn" disabled={busy}
+              onClick={() => update({ memo: memo.trim() || null }, '메모를 저장했어요')}>저장</button>
+          )}
+        </label>
+        <AutoTextarea minRows={2} value={memo} onChange={(e) => setMemo(e.target.value)}
           placeholder="웨이팅, 추천 메뉴, 휴무일 등" />
-        {memo !== (place.memo || '') && (
-          <button className="btn dark sm" style={{ marginTop: 8 }} disabled={busy}
-            onClick={() => update({ memo: memo.trim() || null }, '메모를 저장했어요')}>메모 저장</button>
-        )}
       </div>
 
       <InstaLinks urls={place.insta_urls || []} busy={busy}

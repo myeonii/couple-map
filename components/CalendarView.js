@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import useAddSignal from './useAddSignal';
 import { todayYmd, specialDays, nextDateLabel } from '@/lib/dday';
@@ -608,7 +608,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
   useAddSignal(addSignal, () => { setOpenDay(null); setPicking(true); });
   const openPicked = (d) => {
     setPicking(false);
-    setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) });
+    setSlide(''); setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) });
     setOpenDay(d);
   };
 
@@ -657,7 +657,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
     if (d === t) return { text: '오늘 둘 다 쉬어요! 뭐 할까요? 💕' };
     const n = daysBetween(t, d);
     return { text: <>다음에 둘 다 쉬는 날은 <mark className="easter-mark">{md(d)}</mark>!<br />{n === 1 ? '바로 내일이에요' : `${n}일 남았어요`} 💕</>, action: { label: '그날 보기', onClick: () => {
-      setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) }); setOpenDay(d);
+      setSlide(''); setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) }); setOpenDay(d);
     } } };
   }
   const placeOnly = (p) => {
@@ -667,7 +667,21 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
   // 티켓은 날짜 지정(공연·예약)만, 그 시작날 하루에만 (기간 내내 깔지 않음). 유효기간 티켓은 안 보여 줌
   const bothOff = (d) => members.length === 2 && members.every((m) => isOffKind(byDay[d]?.[m.user_id]));
   const nickOf = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
-  const go = (delta) => setYm(shiftMonth(ym.year, ym.month, delta));
+  // 달 넘기기: 화살표·옆으로 밀기 둘 다. slide는 넘어온 쪽에서 미끄러져 들어오는 효과 방향
+  const [slide, setSlide] = useState('');
+  const go = (delta) => { setSlide(delta > 0 ? 'from-right' : 'from-left'); setYm(shiftMonth(ym.year, ym.month, delta)); };
+  const touch = useRef(null);
+  const swipe = {
+    onTouchStart: (e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; },
+    onTouchEnd: (e) => {
+      const s = touch.current; touch.current = null;
+      if (!s) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - s.x, dy = t.clientY - s.y;
+      // 옆으로 50px 넘게, 위아래보다 확실히 옆으로 민 경우만 (날짜 누르기·세로 스크롤과 안 헷갈리게)
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    },
+  };
 
   return (
     <div className="screen cal-screen">
@@ -680,7 +694,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
           <button onClick={() => go(-1)} aria-label="이전 달">‹</button>
           <b>{ym.year}.{String(ym.month).padStart(2, '0')}</b>
           <button onClick={() => go(1)} aria-label="다음 달">›</button>
-          <button className="cal-today" onClick={() => setYm({ year: +today.slice(0, 4), month: +today.slice(5, 7) })}>오늘</button>
+          <button className="cal-today" onClick={() => { setSlide(''); setYm({ year: +today.slice(0, 4), month: +today.slice(5, 7) }); }}>오늘</button>
         </div>
         <div className="cal-week">
           {WEEK.map((w, i) => <span key={w} className={i === 0 ? 'sun' : i === 6 ? 'sat' : ''}>{w}</span>)}
@@ -689,7 +703,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
 
       {!ok && <div className="error" style={{ margin: '8px 16px' }}>{SETUP_MSG}</div>}
 
-      <div className="cal-grid">
+      <div key={`${ym.year}-${ym.month}`} className={`cal-grid ${slide}`} {...swipe}>
         {grid.map(({ ymd, day, inMonth }) => {
           const wd = weekday(ymd), hol = holidayName(ymd);
           const ps = plansOf(ymd);

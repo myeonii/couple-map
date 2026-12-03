@@ -14,12 +14,22 @@ import VisitSheet from '@/components/VisitSheet';
 import TabIcon from '@/components/TabIcon';
 import CalendarView from '@/components/CalendarView';
 import EasterArt from '@/components/EasterArt';
+import { groupVisits } from '@/lib/visits';
 
 export default function Home() {
   const [session, setSession] = useState(undefined); // undefined = 확인 중
   const [couple, setCouple] = useState(undefined);
   const [members, setMembers] = useState([]);
-  const [places, setPlaces] = useState([]);
+  const [placesRaw, setPlaces] = useState([]);
+  // 방문 기록 (같은 곳 여러 번). null = 아직 DB에 visits 테이블이 없음 → 예전처럼 장소 칸만 씀
+  const [visits, setVisits] = useState(null);
+  const visitMap = useMemo(() => groupVisits(visits || []), [visits]);
+  const visitsOf = useCallback((placeId) => visitMap.get(placeId) || [], [visitMap]);
+  // 화면에 넘기는 장소: 방문 횟수(visit_count)를 붙여 둠 (목록·미니 카드 한 줄에 'N번')
+  const places = useMemo(() => placesRaw.map((p) => {
+    const n = visitMap.get(p.id)?.length || 0;
+    return n ? { ...p, visit_count: n } : p;
+  }), [placesRaw, visitMap]);
   const [tab, setTab] = useState('map');
   const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 탭 전용 (기본: 내 주변)
   const [mapTheme, setMapTheme] = useState('all'); // 지도 탭 전용 (목록과 따로)
@@ -31,7 +41,8 @@ export default function Home() {
   const [planMode, setPlanMode] = useState('wish'); // 위시 탭 안: wish | booking
   const [focusWishId, setFocusWishId] = useState(null); // 캘린더에서 눌러 열 위시
   const [selectedId, setSelectedId] = useState(null);
-  const [visitingId, setVisitingId] = useState(null); // 다녀온 기록 시트
+  const [visiting, setVisiting] = useState(null); // 방문 기록 시트: { placeId, visit } (visit 없으면 새로 쌓기)
+  const openVisit = useCallback((p, visit = null) => setVisiting({ placeId: p.id, visit }), []);
   const [closeSignal, setCloseSignal] = useState(0);   // 올리면 지도 미니 카드까지 닫힘
   const [resetSignal, setResetSignal] = useState(0);   // 지도 탭을 누르면 올림: 미니 카드 닫고 내 위치 새로
   const [toastMsg, setToastMsg] = useState('');
@@ -84,6 +95,11 @@ export default function Home() {
     return data || [];
   }, []);
 
+  const loadVisits = useCallback(async () => {
+    const { data, error } = await supabase.from('visits').select('*');
+    setVisits(error ? null : data || []); // 테이블이 아직 없으면 null
+  }, []);
+
   const loadBookings = useCallback(async () => {
     const { data } = await supabase.from('bookings').select('*').order('starts_on');
     setBookings(data || []); // 테이블이 아직 없으면 빈 목록
@@ -99,6 +115,7 @@ export default function Home() {
   useEffect(() => {
     if (!couple) return;
     loadPlaces();
+    loadVisits();
     loadBookings();
     const pending = sessionStorage.getItem('pendingShare');
     if (pending) { sessionStorage.removeItem('pendingShare'); setAdding({ text: pending }); }
@@ -106,14 +123,15 @@ export default function Home() {
       .channel(`places-${couple.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'places', filter: `couple_id=eq.${couple.id}` }, loadPlaces)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: `couple_id=eq.${couple.id}` }, loadBookings)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'visits', filter: `couple_id=eq.${couple.id}` }, loadVisits)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'couples', filter: `id=eq.${couple.id}` }, loadCouple)
       .subscribe();
-    const onVis = () => { if (document.visibilityState === 'visible') { loadPlaces(); loadBookings(); loadCouple(); } };
+    const onVis = () => { if (document.visibilityState === 'visible') { loadPlaces(); loadVisits(); loadBookings(); loadCouple(); } };
     document.addEventListener('visibilitychange', onVis);
     return () => { supabase.removeChannel(ch); document.removeEventListener('visibilitychange', onVis); };
     // 공간 정보(이름·포스트잇)가 바뀔 때마다 다시 구독하지 않도록 id에만 반응
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [couple?.id, loadPlaces, loadBookings, loadCouple]);
+  }, [couple?.id, loadPlaces, loadVisits, loadBookings, loadCouple]);
 
   const filtered = useMemo(() => places.filter((p) =>
     (filters.theme === 'all' || p.theme === filters.theme) &&
@@ -138,7 +156,8 @@ export default function Home() {
         <MapView places={mapPlaces} allPlaces={places} members={members} theme={mapTheme}
           focusId={focusId} onFocused={() => setFocusId(null)}
           setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
-          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={(p) => setVisitingId(p.id)} closeSignal={closeSignal} resetSignal={resetSignal}
+          onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null} onOpenCalendar={() => setTab('calendar')}
+          closeSignal={closeSignal} resetSignal={resetSignal}
           header={<HomeHeader couple={couple} members={members} userId={session.user.id}
             onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={() => setTab('calendar')} />} />
       )}
@@ -236,18 +255,26 @@ export default function Home() {
       )}
       {selected && (
         <DetailSheet key={`detail-${selected.id}`} place={selected} members={members}
-          onClose={() => setSelectedId(null)} onChanged={(m) => { loadPlaces(); toast(m); }}  onVisit={(p) => setVisitingId(p.id)} />
+          onClose={() => setSelectedId(null)} onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit}
+          visits={visitsOf(selected.id)} visitsReady={visits !== null} />
       )}
-      {visitingId && places.find((p) => p.id === visitingId) && (
-        <VisitSheet key={`visit-${visitingId}`} place={places.find((p) => p.id === visitingId)}
-          onClose={() => setVisitingId(null)}
-          onSaved={(m, patch) => {
-            // 화면에 바로 반영 (서버 다시 읽기 전에), 그리고 열린 창 전부 닫기
-            setPlaces((ps) => ps.map((p) => (p.id === visitingId ? { ...p, ...patch } : p)));
-            setVisitingId(null); setSelectedId(null); setCloseSignal((n) => n + 1);
-            loadPlaces(); toast(m);
-          }} />
-      )}
+      {visiting && places.find((p) => p.id === visiting.placeId) && (() => {
+        const vp = places.find((p) => p.id === visiting.placeId);
+        const wasVisited = vp.status === 'visited';
+        return (
+          <VisitSheet key={`visit-${visiting.placeId}-${visiting.visit?.id || 'new'}`} place={vp} visit={visiting.visit}
+            visits={visitsOf(vp.id)} visitsReady={visits !== null}
+            onClose={() => setVisiting(null)}
+            onSaved={(m, patch) => {
+              // 화면에 바로 반영 (서버 다시 읽기 전에)
+              setPlaces((ps) => ps.map((p) => (p.id === vp.id ? { ...p, ...patch } : p)));
+              setVisiting(null);
+              // 처음 다녀옴이면 열린 창 전부 닫기. 이미 다녀온 곳에 또 쌓거나 고친 거면 상세 창은 그대로 (기록 목록 보이게)
+              if (!wasVisited) { setSelectedId(null); setCloseSignal((n) => n + 1); }
+              loadPlaces(); loadVisits(); toast(m);
+            }} />
+        );
+      })()}
       {editCouple && (
         <CoupleEditSheet couple={couple} members={members} userId={session.user.id} onClose={() => setEditCouple(false)}
           onSaved={() => { setEditCouple(false); loadCouple(); toast('저장했어요 💕'); }} />

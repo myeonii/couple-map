@@ -415,3 +415,39 @@ where c.note is not null and c.note_at is not null
 --   상대가 '좋아' → pending false(우리 일정) / '다음에' → 위시로 옮기고 지움
 -- =========================================================
 alter table public.plans add column if not exists pending boolean not null default false;
+
+-- =========================================================
+-- 방문 기록 쌓기 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   같은 곳을 또 가면 한 줄씩 쌓임 (날짜·별점·한줄평)
+--   places.visited_on·rating·review는 '요약'으로 앱이 맞춰 둠 (최근 날짜·평균 별점·최근 한줄평)
+-- =========================================================
+create table if not exists public.visits (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  place_id    uuid not null references public.places(id) on delete cascade,
+  visited_on  date,
+  rating      numeric(2,1) check (rating is null or (rating between 0.5 and 5 and rating * 2 = floor(rating * 2))),
+  review      text check (char_length(review) <= 100),
+  created_by  uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists visits_place_idx on public.visits(place_id, visited_on desc);
+create index if not exists visits_couple_idx on public.visits(couple_id);
+
+alter table public.visits enable row level security;
+drop policy if exists visits_all on public.visits;
+create policy visits_all on public.visits
+  for all using (couple_id = public.my_couple_id())
+  with check (
+    couple_id = public.my_couple_id()
+    and exists (select 1 from public.places p where p.id = place_id and p.couple_id = public.my_couple_id()));
+
+do $$ begin alter publication supabase_realtime add table public.visits; exception when others then null; end $$;
+
+-- 예전에 남긴 다녀온 기록은 첫 방문 기록으로 옮김 (이미 기록이 있는 곳은 건너뜀 · 여러 번 실행해도 안전)
+insert into public.visits (couple_id, place_id, visited_on, rating, review, created_by, created_at)
+select p.couple_id, p.id, p.visited_on, p.rating, p.review, p.created_by, coalesce(p.visited_on::timestamptz, p.created_at)
+from public.places p
+where p.status = 'visited'
+  and (p.visited_on is not null or p.rating is not null or p.review is not null)
+  and not exists (select 1 from public.visits v where v.place_id = p.id);

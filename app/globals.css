@@ -197,11 +197,19 @@ a { color: inherit; text-decoration: none; }
 .home-chips { margin: 0 !important; padding: 8px 18px 10px !important; flex: none; }
 .home-chips .chip { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
 .home-chips .chip.on { background: var(--text); }
-/* 지도 카드 위에 떠 있는 '내 근처 가고싶은 곳' 한 줄 (옆으로 넘김) */
+/* 지도 카드 아래쪽 한 줄 (옆으로 넘김): 다음 데이트 카드 + 내 근처 가고싶은 곳
+   카카오 로고·축척(왼쪽 아래)은 약관상 가리면 안 돼서 그 위로 띄우고, 오른쪽은 ◎ 버튼 자리만큼 비움 */
 .near-strip {
-  position: absolute; left: 0; right: 0; top: 10px; z-index: 6; display: flex; align-items: center; gap: 6px;
-  overflow-x: auto; padding: 0 10px; scrollbar-width: none;
+  position: absolute; left: 0; right: 66px; bottom: 30px; z-index: 6; display: flex; align-items: center; gap: 6px;
+  overflow-x: auto; padding: 4px 10px; scrollbar-width: none;
 }
+/* 다음 데이트 카드: 두 줄 (날짜·D-day / 장소) */
+.near-item.date-card { height: auto; min-height: 44px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+  padding: 5px 12px; border-radius: 14px; background: #fff0f5; border-color: #ffc9dc; }
+.date-card-day { font-size: 11.5px; font-weight: 700; color: #c2255c; white-space: nowrap; }
+.date-card-day b { margin-left: 3px; }
+.near-item.date-card .near-name { font-size: 13px; }
+.near-item.date-card .near-name.sub { color: var(--sub); font-weight: 600; }
 .near-strip::-webkit-scrollbar { display: none; }
 .near-strip-label {
   flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 16px;
@@ -223,6 +231,10 @@ a { color: inherit; text-decoration: none; }
 .pin.on .bubble { transform: rotate(-45deg) scale(1.22); box-shadow: 0 0 0 4px rgba(29,29,31,.85), 0 4px 10px rgba(0,0,0,.3); }
 .pin.on .label { background: var(--text); color: #fff; }
 .pin.on { z-index: 3; position: relative; }
+/* 멀리 볼 때(.map.far): 고르지 않은 핀은 이름표 빼고 작은 점으로. 크기를 줄여서(확대·축소 효과 X) 핀 끝 위치는 그대로 */
+.map.far .pin:not(.on) .label { display: none; }
+.map.far .pin:not(.on) .bubble { width: 24px; height: 24px; border-width: 1.5px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.map.far .pin:not(.on) .bubble svg { width: 13px; height: 13px; }
 /* 별: 회색 별 위에 노란 별을 width%만큼 덮어서 반 별 표현 */
 .stars { display: inline-flex; gap: 1px; }
 .star { position: relative; display: inline-block; color: #e2e2de; line-height: 1; }
@@ -233,6 +245,12 @@ a { color: inherit; text-decoration: none; }
 .visit-box .visit-line { flex-wrap: wrap; }
 .visit-box .visit-line .review { white-space: normal; }
 .visit-box-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: #2f9e5b; margin-bottom: 6px; }
+/* 방문 기록 한 줄씩 (누르면 그 기록 고치기) */
+.visit-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 2px; border-top: 1px solid #dff3e7; font-size: 14px; }
+.visit-row-date { flex: none; color: var(--sub); font-size: 13px; font-variant-numeric: tabular-nums; }
+.visit-row-review { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.visit-more { width: 100%; padding: 8px 0 2px; font-size: 13px; color: #2f9e5b; font-weight: 600; border-top: 1px solid #dff3e7; }
+.visit-n { color: #2f9e5b; font-weight: 700; }
 .star-pick { display: flex; align-items: center; gap: 4px; }
 .star.big { font-size: 34px; }
 .star .half { position: absolute; top: 0; bottom: 0; width: 50%; padding: 0; background: none; }
@@ -403,10 +421,16 @@ a { color: inherit; text-decoration: none; }
 /* ---------- 폼 ---------- */
 .field { margin-bottom: 14px; }
 .field label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; font-weight: 600; }
+/* 제목 줄 오른쪽에 작은 버튼 (메모 저장 등). 버튼이 떠도 줄 높이는 그대로 */
+.field label.label-row { display: flex; align-items: center; justify-content: space-between; min-height: 20px; }
+.label-btn { height: 28px !important; padding: 0 12px !important; font-size: 13px !important; margin: -4px 0; }
 .input, .textarea {
   width: 100%; border: 1px solid var(--line); background: var(--bg2); border-radius: 12px; padding: 12px 14px; outline: none;
 }
 .input:focus, .textarea:focus { border-color: var(--point); background: #fff; }
+/* 아이폰 사파리 날짜 칸은 자기 최소 너비를 고집해서 창 밖으로 삐져나옴 → 기본 모양을 끄고 칸 너비에 맞춤 */
+.input[type=date], .input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; min-height: 46px; }
+.input[type=date]::-webkit-date-and-time-value, .input[type=time]::-webkit-date-and-time-value { text-align: left; }
 .textarea { min-height: 96px; resize: none; }
 .textarea.auto { min-height: 0; line-height: 1.6; overflow-y: hidden; }
 .row { display: flex; gap: 8px; }
@@ -543,7 +567,12 @@ a { color: inherit; text-decoration: none; }
 .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); font-size: 12px; text-align: center; color: var(--sub); }
 .cal-week .sun, .cal-date .sun { color: #e5484d; }
 .cal-week .sat, .cal-date .sat { color: #2f6fed; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--line); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--line); touch-action: pan-y; }
+/* 달을 넘기면 넘어온 쪽에서 살짝 미끄러져 들어옴 */
+.cal-grid.from-right { animation: cal-in-right .22s ease-out; }
+.cal-grid.from-left { animation: cal-in-left .22s ease-out; }
+@keyframes cal-in-right { from { transform: translateX(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes cal-in-left { from { transform: translateX(-24px); opacity: .4; } to { transform: none; opacity: 1; } }
 .cal-cell { min-height: 82px; padding: 3px 2px 4px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
   display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: left; min-width: 0; overflow: hidden; }
 .cal-cell:nth-child(7n) { border-right: 0; }
