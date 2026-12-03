@@ -28,7 +28,7 @@
 - `app/page.js` 앱 셸: 탭(장소·추억·＋·위시·캘린더. 장소 탭 안에서 위쪽 [지도|목록] `ViewSwitch`로 `tab`을 map↔list로 바꾸고 마지막 쪽은 `placeView`에 기억), 데이터 로드(places·visits 등), 실시간 구독, 시트 열기/닫기 상태. 설정은 탭이 아니라 캘린더 화면 오른쪽 위 ⚙️에서 연다(`tab === 'settings'`).
 - 위시 탭 안에 `planMode`(wish | booking)로 위시·티켓을 오간다.
 - `components/`
-  - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄. 테마·음식점 종류 칩을 누르면 내 근처 그 장소들로 화면 맞춤(`chipKey`). 내 근처 줄은 칩과 상관없이 전체 장소에서, 칩에 가려진 곳을 누르면 칩을 풀고 이동(`onFocusHidden`).
+  - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄. 칩을 눌러도 지도는 움직이지 않고 핀만 거름(`chipKey`가 바뀌면 미니 카드만 닫음). 칩으로 거르는데 지금 화면에 맞는 핀이 없으면 '이 화면엔 고른 곳이 없어요 · 다 보기' 버튼(`noneHere`, 지도 `idle`마다 다시 봄). 내 근처 줄은 칩과 상관없이 전체 장소에서, 칩에 가려진 곳을 누르면 칩을 풀고 이동(`onFocusHidden`).
   - HomeHeader(타이틀·○일·다음 데이트·포스트잇), EasterArt(제목 옆 그림: 두 번 누르면 말풍선, 5번 빠르게 누르면 하트 비)
   - ListView(맨 위 늘 펴 둔 🔍 검색창 → 아래 [지역▾][구▾] … [다녀온 곳][⇕ 모두 접기 아이콘] 한 줄·지역 묶음·내 주변. 찾는 동안 지역·다녀온 곳 무시, 테마만 따름), Filters, ViewSwitch(장소 탭 [지도|목록])
   - WishView, BookingView(티켓), PlacePicker(위시·일정에 장소 연결), TagTextarea·AutoTextarea
@@ -39,8 +39,8 @@
 - `lib/` 순수 함수(각각 `tests/*.test.mjs` 있음): places(거리·테마·목록 검색 `searchPlaces`), memories(추억 타임라인·요약), visits(방문 요약), calendar(달력·공휴일·근무 패턴), course(코스·도보 시간), booking, dday, insta, share, tags. supabase.js는 클라이언트.
 - 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 추억은 '추억 남기기'(VisitPickSheet: [다녀온 곳: 저장한 곳 고르기 → VisitSheet, 없으면 AddSheet `thenVisit` → 저장 뒤 VisitSheet | 해본 위시: 하고 싶은 것 골라 done·done_on, 없으면 해본 걸로 새로 | 만난 날: 그날 is_date 하트 넣기 + 적은 건 day_memos에 이어 붙이기]), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
 - 탭을 다시 누르면 초기화: 장소 탭은 보던 쪽만(지도는 테마 '전체'+내 위치로, 목록은 테마 전체+`DEFAULT_FILTERS`로). 다른 탭에서 오면 초기화 없이 `placeView`로. 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
-- 테마 칩(`mapTheme`)은 지도·목록이 **같이 쓴다**(목록엔 `listFilters`로 theme만 끼워 넘김). 지역·다녀온 곳(`filters`)은 목록 전용.
-- 음식점 종류(`foodSub`: 한식·중식·일식·양식·아시안·술집·분식·치킨·기타): 음식점 테마일 때만 그 아래 `FoodKindChips` 한 줄(지도·목록 같이, page.js가 `subChips`로 넘김). DB 칸 없이 카카오 분류 글 `places.category`를 `lib/places.js`의 `foodKind(category, name)`로 읽어 나눔(분류가 없으면 가게 이름으로 짐작, 모르면 기타). 테마를 바꾸면 전체로.
+- 테마 칩(`themes`: 켠 테마 배열, [] = 전체)은 지도·목록이 **같이 쓴다**. page.js가 `ThemeChips`를 한 번 만들어 `chips`로 넘기고, 거르기는 `inTheme(p)`. 순서는 고정(고른 칩만 진하게, 화면 밖이면 줄만 밀어 보여 줌), 여러 개 같이 켜기. 칩 숫자는 지도 탭에선 지금 화면 안 개수(MapView가 `idle`마다 `onVisibleChange`로 알려 줌 → `countPlaces`), 목록 탭에선 전체 개수. 어떤 칩·음식 종류를 보여 줄지는 늘 전체 기준(줄이 흔들리지 않게). 지역·다녀온 곳(`filters`)은 목록 전용.
+- 음식점 종류(`foodSub`: 한식·중식·일식·양식·아시안·술집·분식·치킨·기타): 음식점 칩이 켜진 상태에서 한 번 더 누르면 종류 목록(▾, body에 portal)이 뜨고, 고르면 칩 이름이 '한식 ▾'로. 목록 맨 아래 '음식점 끄기'. DB 칸 없이 카카오 분류 글 `places.category`를 `lib/places.js`의 `foodKind(category, name)`로 읽어 나눔(분류가 없으면 가게 이름으로 짐작, 모르면 기타). 음식점을 끄면 전체로.
 
 ## 겪은 함정
 - `Sheet`는 `createPortal`로 body에 띄운다. 창 안에서 창을 열면(위시 수정 → 장소 추가) 바깥 `.sheet.side`(z-index 19)의 층에 갇혀 하단 탭 바 뒤로 저장 버튼이 숨었던 적이 있다.

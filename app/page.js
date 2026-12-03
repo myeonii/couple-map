@@ -19,7 +19,7 @@ import VisitPickSheet from '@/components/VisitPickSheet';
 import EasterArt from '@/components/EasterArt';
 import { groupVisits } from '@/lib/visits';
 import { foodKind } from '@/lib/places';
-import { FoodKindChips } from '@/components/Filters';
+import { ThemeChips } from '@/components/Filters';
 import { visitsOrLegacy } from '@/lib/memories';
 import { wishLine } from '@/lib/tags';
 
@@ -38,10 +38,13 @@ export default function Home() {
     return n ? { ...p, visit_count: n } : p;
   }), [placesRaw, visitMap]);
   const [tab, setTab] = useState('map');
-  const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 지역·다녀온 곳 (기본: 내 주변). 테마는 아래 mapTheme을 씀
-  const [mapTheme, setMapTheme] = useState('all'); // 테마 칩(음식점·놀거리…): 지도·목록이 같이 씀
-  const [foodSub, setFoodSub] = useState('all'); // 음식점일 때 종류(한식·술집…). 음식점이 아니면 늘 전체
-  useEffect(() => { if (mapTheme !== 'food') setFoodSub('all'); }, [mapTheme]);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 지역·다녀온 곳 (기본: 내 주변). 테마는 아래 themes를 씀
+  // 테마 칩(음식점·놀거리…): 지도·목록이 같이 씀. 여러 개 같이 켤 수 있음 ([] = 전체)
+  const [themes, setThemes] = useState([]);
+  const [foodSub, setFoodSub] = useState('all'); // 음식점을 켰을 때 종류(한식·술집…). 음식점을 끄면 전체로
+  useEffect(() => { if (!themes.includes('food')) setFoodSub('all'); }, [themes]);
+  const clearThemes = useCallback(() => setThemes([]), []);
+  const toggleTheme = useCallback((k) => setThemes((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k])), []);
   const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
   const [calFocus, setCalFocus] = useState(null); // 캘린더를 열자마자 띄울 날짜 (추억에서 날짜를 누르면)
   const clearCalFocus = useCallback(() => setCalFocus(null), []);
@@ -166,14 +169,21 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [couple?.id, loadPlaces, loadVisits, loadBookings, loadCouple]);
 
-  // 목록에 넘길 필터: 테마만 지도와 같은 값(mapTheme)으로. 목록에서 테마를 바꾸면 지도 테마가 바뀜
-  const listFilters = useMemo(() => ({ ...filters, theme: mapTheme }), [filters, mapTheme]);
-  const setListFilters = (f) => { setMapTheme(f.theme); setFilters({ ...f, theme: 'all' }); };
-  // 테마 + (음식점이면) 종류 칩
-  const inTheme = useCallback((p) => (mapTheme === 'all' || p.theme === mapTheme)
-    && (mapTheme !== 'food' || foodSub === 'all' || foodKind(p.category, p.name) === foodSub), [mapTheme, foodSub]);
-  const foodChips = mapTheme === 'food' && (
-    <FoodKindChips places={places.filter((p) => p.theme === 'food')} value={foodSub} onChange={setFoodSub} />
+  // 켠 테마 중 하나 + (음식점이면) 고른 종류
+  const inTheme = useCallback((p) => (!themes.length || themes.includes(p.theme))
+    && (p.theme !== 'food' || foodSub === 'all' || foodKind(p.category, p.name) === foodSub), [themes, foodSub]);
+  const themeOn = themes.length > 0;
+  const chipKey = `${themes.join(',')}|${foodSub}`; // 칩이 바뀌었는지 (지도: 미니 카드 닫기·'다 보기' 버튼)
+  // 칩 줄은 여기서 한 번 만들어 지도·목록에 같이 넘김
+  // 칩 숫자: 지도에선 지금 화면 안에 보이는 개수, 목록에선 전체 개수
+  const [mapVisibleIds, setMapVisibleIds] = useState(null); // 지도가 알려 준 화면 안 장소 id들 (아직 모르면 null)
+  const chipCountPlaces = useMemo(() => {
+    if (tab !== 'map' || !mapVisibleIds) return places;
+    const ids = new Set(mapVisibleIds);
+    return places.filter((p) => ids.has(p.id));
+  }, [tab, mapVisibleIds, places]);
+  const themeChips = (
+    <ThemeChips places={places} countPlaces={chipCountPlaces} value={themes} foodSub={foodSub} onToggle={toggleTheme} onAll={clearThemes} onFoodSub={setFoodSub} className="home-chips" />
   );
   const filtered = useMemo(() => places.filter((p) =>
     inTheme(p) &&
@@ -182,7 +192,7 @@ export default function Home() {
     (filters.sigungu === 'all' || p.region_sigungu === filters.sigungu) &&
     (filters.status === 'all' || p.status === filters.status)
   ), [places, filters, inTheme]);
-  const mapPlaces = useMemo(() => (mapTheme === 'all' ? places : places.filter(inTheme)), [places, mapTheme, inTheme]);
+  const mapPlaces = useMemo(() => places.filter(inTheme), [places, inTheme]);
 
   const selected = places.find((p) => p.id === selectedId);
   // 지도·목록은 '장소' 탭 하나: 위쪽 [지도|목록]으로 오감
@@ -211,16 +221,17 @@ export default function Home() {
   return (
     <div className="app">
       {tab === 'map' && (
-        <MapView places={mapPlaces} allPlaces={places} members={members} theme={mapTheme}
+        <MapView places={mapPlaces} allPlaces={places} members={members} chips={themeChips} chipKey={chipKey} themeOn={themeOn}
           focusId={focusId} onFocused={() => setFocusId(null)}
-          setTheme={setMapTheme} onSelect={(p) => setSelectedId(p.id)}
+          onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null}
-          closeSignal={closeSignal} resetSignal={resetSignal} viewSwitch={viewSwitch} subChips={foodChips} foodSub={foodSub}
-          onFocusHidden={(p) => { setMapTheme('all'); setFocusId(p.id); }}
+          closeSignal={closeSignal} resetSignal={resetSignal} viewSwitch={viewSwitch}
+          onFocusHidden={(p) => { clearThemes(); setFocusId(p.id); }} onVisibleChange={setMapVisibleIds}
           header={placesHeader} />
       )}
       {tab === 'list' && (
-        <ListView key={`list-${listKey}`} places={filtered} allPlaces={places} filters={listFilters} setFilters={setListFilters} viewSwitch={viewSwitch} header={placesHeader} subChips={foodChips}
+        <ListView key={`list-${listKey}`} places={filtered} allPlaces={places} filters={filters} setFilters={setFilters} viewSwitch={viewSwitch} header={placesHeader}
+          chips={themeChips} inTheme={inTheme} themeOn={themeOn} onClearTheme={clearThemes}
           onSelect={(p) => {
             // 목록에서 누르면 지도로 가서 그 장소에 미니 카드. 좌표가 없으면 상세 화면
             if (p.lat == null) { setSelectedId(p.id); return; }
@@ -258,7 +269,7 @@ export default function Home() {
         <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings} members={members}
           onOpenPlace={(p) => setSelectedId(p.id)}
           onOpenCalendar={(day) => { setCalFocus(day || null); setTab('calendar'); }}
-          onOpenVisited={() => { setMapTheme('all'); setFilters({ ...DEFAULT_FILTERS, status: 'visited' }); setListKey((n) => n + 1); showPlaces('list'); }}
+          onOpenVisited={() => { clearThemes(); setFilters({ ...DEFAULT_FILTERS, status: 'visited' }); setListKey((n) => n + 1); showPlaces('list'); }}
           onOpenDoneWishes={() => { setPlanMode('wish'); setWishStart('done'); setTab('wish'); }} />
       )}
       {tab === 'calendar' && (
@@ -275,8 +286,8 @@ export default function Home() {
           setAdding(null); // 장소 추가 창이 떠 있으면 닫음 (같은 탭을 다시 눌러도)
           // 다른 탭에서 오면 마지막에 보던 쪽(지도|목록)으로. 장소 탭에서 또 누르면 보던 쪽을 처음 상태로
           if (tab !== 'map' && tab !== 'list') { setTab(placeView); return; }
-          if (tab === 'map') { setMapTheme('all'); setResetSignal((n) => n + 1); } // 테마 '전체' + 내 위치로
-          else { setMapTheme('all'); resetList(); } // 테마 전체 · 내 주변 · 가고싶은 곳
+          if (tab === 'map') { clearThemes(); setResetSignal((n) => n + 1); } // 테마 '전체' + 내 위치로
+          else { clearThemes(); resetList(); } // 테마 전체 · 내 주변 · 가고싶은 곳
         }}>
           <TabIcon name="map" />장소
         </button>
@@ -330,7 +341,7 @@ export default function Home() {
             if (thenVisit) { if (p) openVisit(p); return; } // 추억 ＋에서 왔으면 바로 별점·한줄평 남기기
             if (!p || p.lat == null) return;
             // 지금 필터에 안 걸리는 곳이면 필터를 풀어서 핀이 보이게
-            if (!inTheme(p)) setMapTheme('all'); // 지도 필터(테마·음식 종류)에 가려지면 풀기
+            if (!inTheme(p)) clearThemes(); // 지도 필터(테마·음식 종류)에 가려지면 풀기
             showPlaces('map');
             setFocusId(id);
           }} />

@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { THEMES, distanceKm, formatDistance, searchPlaces } from '@/lib/places';
-import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon from './ThemeIcon';
 import { saveLastPos } from './lastPos';
@@ -43,7 +42,7 @@ const countBy = (list, key) => {
 // 한 화면에서 거르기: 테마 칩 + [지역 ▾][구 ▾] ··· [✓ 다녀온 곳]
 // 평소엔 가고싶은 곳만. 지역에서 '내 주변'(기본값)을 고르면 지역 묶음 대신 가까운 순으로 나열
 // '다녀온 곳' 칩을 켜면 다녀온 곳만 최근에 다녀온 순으로 (내 주변이면 지역은 거르지 않음)
-export const DEFAULT_FILTERS = { theme: 'all', sido: 'near', sigungu: 'all', status: 'want' };
+export const DEFAULT_FILTERS = { sido: 'near', sigungu: 'all', status: 'want' }; // 테마는 page.js themes (지도와 같이)
 
 // 다녀온 날짜 최근 순 (날짜 없으면 뒤로, 그다음 저장한 순)
 const byVisitedRecent = (a, b) =>
@@ -53,7 +52,8 @@ const PAGE = 5;  // 목록 처음에 보여 줄 장소 수
 const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 
 // header가 있으면 지도 화면과 같은 위쪽(헤더 + 테마 칩 + [지도|목록])을 쓰고, 그 아래 지역 줄·목록만 스크롤
-export default function ListView({ places, allPlaces, filters, setFilters, onSelect, viewSwitch, header, subChips }) {
+// chips: page.js가 만든 테마 칩 줄, inTheme: 켠 테마로 거르는 함수 (검색·다녀온 곳 수에도 씀)
+export default function ListView({ places, allPlaces, filters, setFilters, onSelect, viewSwitch, header, chips, inTheme = () => true, themeOn = false, onClearTheme }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
   const visited = filters.status === 'visited';
   const wantNear = filters.sido === 'near' && !visited; // 다녀온 곳은 최근 순이라 위치 불필요
@@ -67,7 +67,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   // 검색: 🔍를 누르면 아랫줄이 입력창으로. 찾는 동안은 지역·다녀온 곳 필터 무시 (테마 칩만 따름)
   const [q, setQ] = useState('');
   const results = q.trim()
-    ? searchPlaces(filters.theme === 'all' ? allPlaces : allPlaces.filter((p) => p.theme === filters.theme), q)
+    ? searchPlaces(allPlaces.filter(inTheme), q)
     : null;
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShown(PAGE); }, [filterKey]);
@@ -97,7 +97,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
 
   // 다녀온 곳: 최근 순 한 줄
   const visitedList = visited ? [...places].sort(byVisitedRecent) : [];
-  const visitedCount = allPlaces.filter((p) => p.status === 'visited' && (filters.theme === 'all' || p.theme === filters.theme)).length;
+  const visitedCount = allPlaces.filter((p) => p.status === 'visited' && inTheme(p)).length;
 
   // 지역별 묶기
   const groups = new Map();
@@ -219,7 +219,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   if (header) return (
     <div className="screen home-screen">
       {header}
-      <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme: theme === filters.theme ? 'all' : theme })} className="home-chips" sub={subChips /* 음식점 옆에 한식·술집… */} />
+      {chips}
       {viewSwitch}
       <div className="places-list-scroll">
         {/* 맨 위 검색창은 늘 펴 둠 (✕는 글자만 지움). 찾는 동안 아래 필터 줄은 흐리게 (지역·다녀온 곳 무시) */}
@@ -244,9 +244,9 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
               <div className="empty">
                 <div className="big">🔍</div>
                 &lsquo;{q.trim()}&rsquo;에 맞는 곳이 없어요
-                {filters.theme !== 'all' && (
-                  <div><button className="btn sm" style={{ marginTop: 12 }} onClick={() => set({ theme: 'all' })}>
-                    {(THEMES[filters.theme] || THEMES.etc).label} 말고 전체에서 찾기
+                {themeOn && (
+                  <div><button className="btn sm" style={{ marginTop: 12 }} onClick={onClearTheme}>
+                    칩 풀고 전체에서 찾기
                   </button></div>
                 )}
               </div>
@@ -263,7 +263,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
           <h1>목록</h1>
           {viewSwitch}
         </div>
-        <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />
+        {chips}
         {filterRow}
       </div>
       {listBody}

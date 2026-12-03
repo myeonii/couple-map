@@ -1,8 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { THEMES, nearbyPlaces, nearestWant, formatDistance, pinFirst } from '@/lib/places';
+import { THEMES, nearestWant, formatDistance, pinFirst } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
-import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
 import CourseSheet from './CourseSheet';
@@ -47,7 +46,8 @@ function esc(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export default function MapView({ places, allPlaces, members = [], theme, setTheme, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, subChips, foodSub = 'all', onFocusHidden, visitsOf = () => [], visitsReady = false }) {
+// chips: page.js가 만든 테마 칩 줄, chipKey: 칩이 바뀌면 달라지는 값, themeOn: 칩으로 거르는 중인지
+export default function MapView({ places, allPlaces, members = [], chips, chipKey = '', themeOn = false, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, onFocusHidden, onVisibleChange, visitsOf = () => [], visitsReady = false }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -62,6 +62,12 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
   // 처음 화면 때의 빈 목록으로 그려서 핀이 하나도 안 찍히던 문제 방지
   const placesRef = useRef(places);
   placesRef.current = places;
+  // 칩 숫자용: 지금 지도 화면 안에 있는 장소 id들을 page에 알려 줌 (칩과 상관없이 전체 장소 기준, 바뀔 때만)
+  const allRef = useRef(allPlaces);
+  allRef.current = allPlaces;
+  const visibleKey = useRef('');
+  const onVisibleRef = useRef(onVisibleChange);
+  onVisibleRef.current = onVisibleChange;
   const focusRef = useRef(focusId); // 저장 직후 이동할 곳이 있으면 내 위치로 덮어쓰지 않기
   focusRef.current = focusId;
   const [peekId, setPeekId] = useState(null); // 핀을 누르면 뜨는 미니 카드 (PC에선 오른쪽 상세 칸)
@@ -109,7 +115,28 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
   // 칩을 누르면 그 테마로 거르고 오른쪽 목록을 열기. 열린 칩을 다시 누르면 닫기
   // 칩을 누르면 그 테마만, 이미 고른 칩을 다시 누르면 전체로
   // 테마 칩을 바꾸면 떠 있던 미니 카드·묶음 목록은 닫음 (다른 테마 곳이 남아 있으면 헷갈림)
-  function pickTheme(k) { setPeekId(null); setClusterIds(null); setTheme(k === theme ? 'all' : k); }
+  // 칩으로 거르는 중인데 지금 지도 화면 안에 맞는 핀이 하나도 없으면 '다 보기' 버튼 (지도를 멈출 때마다 다시 봄)
+  // 칩을 눌러도 지도는 보던 자리 그대로 두고, 옮길지는 이 버튼으로 내가 정함
+  const themeOnRef = useRef(themeOn);
+  themeOnRef.current = themeOn;
+  const [noneHere, setNoneHere] = useState(false);
+  function checkHere() {
+    const kakao = window.kakao, map = mapRef.current;
+    if (!kakao || !map || !themeOnRef.current) { setNoneHere(false); return; }
+    const b = map.getBounds();
+    const pts = placesRef.current.filter((p) => p.lat != null && p.lng != null);
+    setNoneHere(pts.length > 0 && !pts.some((p) => b.contain(new kakao.maps.LatLng(p.lat, p.lng))));
+  }
+  function reportVisible() {
+    const kakao = window.kakao, map = mapRef.current;
+    if (!kakao || !map || !onVisibleRef.current) return;
+    const b = map.getBounds();
+    const ids = allRef.current.filter((p) => p.lat != null && p.lng != null && b.contain(new kakao.maps.LatLng(p.lat, p.lng))).map((p) => p.id);
+    const key = ids.join(',');
+    if (key === visibleKey.current) return;
+    visibleKey.current = key;
+    onVisibleRef.current(ids);
+  }
 
   // 지도 생성
   useEffect(() => {
@@ -169,6 +196,7 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
       const markFar = () => el.current?.classList.toggle('far', mapRef.current.getLevel() >= CLUSTER_MIN_LEVEL);
       markFar();
       kakao.maps.event.addListener(mapRef.current, 'zoom_changed', markFar);
+      kakao.maps.event.addListener(mapRef.current, 'idle', () => { checkHere(); reportVisible(); });
       // 처음엔 내 위치 기준으로 (권한 거절·실패하면 조용히 서울 그대로)
       // 고른 장소로 가는 중이면 화면은 그 장소에 두고 내 위치 점만 찍기
       showMyLocation({ level: START_LEVEL, silent: true, move: !focusRef.current });
@@ -183,18 +211,17 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 장소가 바뀌면 마커만 다시 그림. 테마 칩·음식점 종류 칩을 직접 눌렀을 때만 내 근처 그 장소들로 화면 맞춤
-  // (저장 직후·목록에서 고른 곳으로 이동하느라 테마가 바뀐 경우는 제외)
-  const chipKey = `${theme}|${foodSub}`;
+  // 장소·칩이 바뀌면 마커만 다시 그림 (지도는 보던 자리 그대로). 칩이 바뀌면 떠 있던 미니 카드·묶음 목록은 닫음
   const lastChip = useRef(chipKey);
   useEffect(() => {
     const chipChanged = lastChip.current !== chipKey;
     lastChip.current = chipKey;
     if (chipChanged) { setPeekId(null); setClusterIds(null); }
     draw(false);
-    if (chipChanged && !focusRef.current) focusNearby();
+    checkHere();
+    reportVisible();
     /* eslint-disable-next-line */
-  }, [places, chipKey]);
+  }, [places, chipKey, allPlaces]);
 
   // 방금 저장한 곳·목록에서 고른 곳으로 이동하고 미니 카드 띄우기 (마커 다시 그린 뒤에 실행되도록 위 효과 다음에 둠)
   useEffect(() => {
@@ -291,39 +318,6 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
     return ll;
   }
 
-  // 테마·음식점 종류 칩을 눌렀을 때: 내 위치와 근처(5km)의 그 장소들이 한 화면에 보이게
-  // 근처에 없거나 위치를 못 받으면 그 칩의 핀 전체가 보이게
-  function focusNearby() {
-    const kakao = window.kakao;
-    const map = mapRef.current;
-    if (!kakao || !map) return;
-    const seq = ++nearSeq.current;
-    const fit = (me) => {
-      if (seq !== nearSeq.current || !mapRef.current) return; // 그 사이 다른 칩·이동이 있었으면 무시
-      if (!me) { draw(true); return; }
-      // 5km 안에 고른 칩의 장소가 있으면 내 위치 + 그곳들로, 하나도 없으면 그 칩 장소 전체가 보이게
-      // (예전엔 근처에 없으면 먼 곳 3개까지 끌어와 전국이 보이거나, 내 위치만 덩그러니 보였음)
-      const near = nearbyPlaces(me, placesRef.current, { min: 0 });
-      if (near.length === 0) { draw(true); return; }
-      const bounds = new kakao.maps.LatLngBounds();
-      bounds.extend(new kakao.maps.LatLng(me.lat, me.lng));
-      near.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
-      map.setBounds(bounds, 60, 40, 40, 40);
-      if (map.getLevel() < 4) map.setLevel(4); // 너무 확대되지 않게
-    };
-    if (myPos.current) { fit(myPos.current); return; } // 이미 아는 위치면 바로
-    if (!navigator.geolocation) { fit(null); return; }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (seq !== nearSeq.current || !mapRef.current) return;
-        drawMyDot(pos.coords.latitude, pos.coords.longitude);
-        fit(myPos.current);
-      },
-      () => fit(null),
-      { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 },
-    );
-  }
-
   // 내 위치 파란 점 + 그 위치로 이동. silent면 실패해도 알림 없음
   // move=false면 점만 찍고 화면은 그대로 (목록에서 고른 곳으로 가는 중일 때)
   function showMyLocation({ level, silent, move = true, fresh = false, force = false }) {
@@ -371,7 +365,7 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
   return (
     <div className="screen home-screen">
       {header}
-      <ThemeChips places={allPlaces} value={theme} onChange={pickTheme} className="home-chips" sub={subChips /* 음식점 옆에 한식·술집… */} />
+      {chips}
       {viewSwitch}
       <div className="map-card">
         <div ref={el} className="map" />
@@ -392,6 +386,11 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
               ))}
             </div>
           </div>
+        )}
+        {noneHere && (
+          <button className="map-none-here" onClick={() => { nearSeq.current++; draw(true); }}>
+            이 화면엔 고른 곳이 없어요 · <b>다 보기 ›</b>
+          </button>
         )}
         {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
         {!peek && clusterPlaces.length > 0 && (
