@@ -470,16 +470,22 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
   );
 }
 
-// 상대 근무 채우기 (설정 화면에서 열림): 3일씩 모닝 → 비 → 야간 → 비, 모닝 첫날만 고르면 됨
-// 내 근무는 캘린더에 안 띄우니 채우지 않음
+// 근무 채우기 (설정 화면에서 열림): 3일씩 모닝 → 비 → 야간 → 비, 모닝 첫날만 고르면 됨
+// 교대 근무하는 사람 한 명 것만. 누구 것인지 고름 (이미 근무표가 있는 사람이 기본, 없으면 상대)
 // 고른 모닝 첫날부터 1년 뒤 그 달 말까지. 손으로 고친 날(대근·휴가)은 그대로, 원래 근무 칸은 새로 덮어씀
 // (모닝 첫날을 잘못 골랐다가 다시 채워도 바로잡힘)
 const handEdited = (k) => k === 'vacation' || String(k).startsWith('sub_');
 export function FillSheet({ coupleId, userId, members, onClose, onDone, toast }) {
-  const partner = members.find((m) => m.user_id !== userId);
+  const [whoId, setWhoId] = useState(members.find((m) => m.user_id !== userId)?.user_id || userId);
+  useEffect(() => {
+    supabase.from('shifts').select('user_id').in('kind', ['morning', 'night']).limit(1)
+      .then(({ data }) => { if (data?.[0]) setWhoId(data[0].user_id); });
+  }, []);
+  const partner = members.find((m) => m.user_id === whoId); // 채울 사람
   const [anchor, setAnchor] = useState(todayYmd());
   const [busy, setBusy] = useState(false);
-  const name = partner?.nickname || '상대';
+  const nickOf = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
+  const name = partner ? nickOf(partner) : '상대';
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(anchor);
   const end = ok ? shiftMonth(+anchor.slice(0, 4), +anchor.slice(5, 7), 13) : null; // 12달 뒤 그 달 말까지
   const to = end ? addDays(`${end.year}-${String(end.month).padStart(2, '0')}-01`, -1) : null;
@@ -518,11 +524,21 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast })
   }
 
   return (
-    <Sheet title={`${name} 근무 채우기`} onClose={onClose}>
+    <Sheet title="근무 채우기" onClose={onClose}>
       {!partner ? (
         <p className="hint">아직 상대가 연결되지 않았어요</p>
       ) : (
         <>
+          {members.length > 1 && (
+            <div className="field">
+              <label>누구 근무</label>
+              <div className="seg">
+                {members.map((m) => (
+                  <button key={m.user_id} className={whoId === m.user_id ? 'on' : ''} disabled={busy} onClick={() => setWhoId(m.user_id)}>{nickOf(m)}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="field">
             <label>모닝 첫날</label>
             <input className="input" type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
@@ -765,8 +781,8 @@ export default function CalendarView({ coupleId, userId, members, places, visits
   }, [shifts]);
   // 칸에는 교대 근무(모닝·야간이 있는 사람)만 크게 보여 줌. 평일 근무하는 사람은 '둘 다 쉼' 표시에만 씀
   const shiftWorkers = members.filter((m) => shifts.some((s) => s.user_id === m.user_id && ['morning', 'night', 'sub_morning', 'sub_night'].includes(s.kind)));
-  // 칸·그날 창엔 상대 근무만 (내 근무는 내가 알아서 안 띄움). '둘 다 쉬는 날' 계산엔 그대로 다 씀
-  const shownWorkers = shiftWorkers.filter((m) => m.user_id !== userId);
+  // 근무표는 교대 근무하는 한 사람 것만 있음 → 그 사람 근무를 둘 다(본인 포함) 캘린더에서 봄
+  const shownWorkers = shiftWorkers;
   // 교대 근무하는 사람마다 근무표에서 찾은 패턴 기준일 → 날짜별 '원래 근무'
   const anchors = useMemo(() => Object.fromEntries(shiftWorkers.map((m) =>
     [m.user_id, inferCycleAnchor(shifts.filter((s) => s.user_id === m.user_id).sort((a, b) => a.day.localeCompare(b.day)))])),
@@ -857,6 +873,8 @@ export default function CalendarView({ coupleId, userId, members, places, visits
                 {/* 생일·기념일은 칸이 좁아 글자 대신 날짜 숫자를 분홍으로 칠함 (무슨 날인지는 날짜를 누르면 창 제목에) */}
                 <span className={`${wd === 0 || hol ? 'sun' : wd === 6 ? 'sat' : ''} ${sp.length ? `cal-num-sp ${sp.some((x) => x.kind === 'birthday') ? 'birthday' : ''}` : ''}`}
                   aria-label={sp.length ? `${day}일 ${sp.map((x) => specialText(x, true)).join(', ')}` : undefined}>{day}</span>
+                {/* 색만으론 무슨 날인지 몰라서 아이콘 하나만 (글자는 칸이 좁아 뺌) */}
+                {sp.length > 0 && <span className="cal-date-sp" aria-hidden>{sp.some((x) => x.kind === 'birthday') ? '🎂' : '🎉'}</span>}
                 {isDate && <span className="cal-date-heart" aria-label="데이트">♥</span>}
                 {/* 휴가는 칸을 차지하지 않게 날짜 옆 야자수 하나만 (둘 다여도 하나, 누가 쉬는지는 날짜를 누르면 보임) */}
                 {vacs.length > 0 && (
