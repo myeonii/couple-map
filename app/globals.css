@@ -609,11 +609,13 @@ a { color: inherit; text-decoration: none; }
 .cal-cell.out { opacity: .35; }
 .cal-cell.both-off { background: #fff4f0; }
 .cal-cell.today .cal-date > span:first-child { background: var(--text); color: #fff; border-radius: 9px; padding: 0 5px; }
+/* 생일·기념일: 날짜 숫자를 분홍으로 (생일은 진하게). 오늘이면 오늘 색 그대로 두고 분홍 테두리만 */
+.cal-date .cal-num-sp { flex: none; background: #ffdeeb; color: #c2255c; border-radius: 9px; padding: 0 5px; }
+.cal-date .cal-num-sp.birthday { background: #f06595; color: #fff; }
+.cal-cell.today .cal-date > .cal-num-sp { box-shadow: 0 0 0 2px #f06595; }
 .cal-date { width: 100%; display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; padding: 0 2px; min-width: 0; }
 .cal-hol { font-size: 9px; color: #e5484d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* 기념일(🎉 300일·1주년, 🎂 생일): 공휴일 이름 자리에 분홍 글씨 */
-.cal-special { font-size: 9px; font-weight: 700; color: #d6336c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; letter-spacing: -0.3px; }
-.cal-special.year { color: #c2255c; font-weight: 800; }
 .cal-special-title { color: #d6336c; font-size: 15px; }
 /* 설정: 각자 생일 한 줄 */
 .bday-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -913,4 +915,6 @@ a { color: inherit; text-decoration: none; }
 .cal-date-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff0f6; color: #c2255c; font-size: 14px; font-weight: 600; word-break: keep-all; }
 /* 날짜 메모: 그날 창 읽기 칸 + 달력 칸 날짜 옆 작은 점 */
 .cal-memo { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fffbe6; color: #5c4a00; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.cal-memo.diary { border-left: 3px solid #fcc419; }
+.cal-memo-by { display: block; margin-top: 6px; text-align: right; font-size: 11px; color: #a08a3a; }
 .cal-date-memo { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #f59f00; margin-left: 2px; vertical-align: middle; flex: none; }
