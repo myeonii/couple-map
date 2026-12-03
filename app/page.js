@@ -62,6 +62,18 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState(null);
   const [visiting, setVisiting] = useState(null); // 방문 기록 시트: { placeId, visit } (visit 없으면 새로 쌓기)
   const openVisit = useCallback((p, visit = null) => setVisiting({ placeId: p.id, visit }), []);
+  // 위시를 해봤어요로 바꾸면: 붙인 장소마다 차례로 방문 기록 창(그날 날짜·별점·한줄평). 닫으면 그곳은 건너뜀
+  const [visitQueue, setVisitQueue] = useState([]); // [{ placeId, date }]
+  const queueWishVisits = useCallback((placeIds, date) => {
+    const list = (placeIds || []).filter(Boolean).map((placeId) => ({ placeId, date: date || null }));
+    if (list.length) setVisitQueue((q) => [...q, ...list]);
+  }, []);
+  useEffect(() => {
+    if (visiting || !visitQueue.length) return;
+    const [next, ...rest] = visitQueue;
+    setVisitQueue(rest);
+    if (places.some((p) => p.id === next.placeId)) setVisiting({ placeId: next.placeId, visit: null, date: next.date });
+  }, [visiting, visitQueue, places]);
   const [closeSignal, setCloseSignal] = useState(0);   // 올리면 지도 미니 카드까지 닫힘
   const [wishReset, setWishReset] = useState(0);       // 위시 탭을 누르면 올림: 해본 것·태그 고른 것 풀고 열린 창 닫기
   const [calReset, setCalReset] = useState(0);         // 캘린더 탭을 누르면 올림: 열린 창 닫기
@@ -234,6 +246,7 @@ export default function Home() {
         return planMode === 'wish' ? (
           <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
             onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher}
+            onWishDone={(w, day) => queueWishVisits(w.place_ids, day)}
             bookings={bookings} onReloadBookings={loadBookings}
             focusWishId={focusWishId} onFocused={clearFocusWish} addSignal={addSignal} resetSignal={wishReset} initialView={wishStart} />
         ) : (
@@ -324,7 +337,7 @@ export default function Home() {
       )}
       {visitPick && (
         <VisitPickSheet places={places} coupleId={couple.id} userId={session.user.id} onClose={() => setVisitPick(false)}
-          onSaved={(m) => { setVisitPick(false); toast(m); setMemKey((n) => n + 1); }}
+          onSaved={(m, done) => { setVisitPick(false); toast(m); setMemKey((n) => n + 1); if (done) queueWishVisits(done.placeIds, done.day); }}
           onPick={(p) => { setVisitPick(false); openVisit(p); }}
           onAddNew={(q) => { setVisitPick(false); setAdding({ text: q, thenVisit: true }); }} />
       )}
@@ -338,7 +351,7 @@ export default function Home() {
         const wasVisited = vp.status === 'visited';
         return (
           <VisitSheet key={`visit-${visiting.placeId}-${visiting.visit?.id || 'new'}`} place={vp} visit={visiting.visit}
-            visits={visitsOf(vp.id)} visitsReady={visits !== null}
+            visits={visitsOf(vp.id)} visitsReady={visits !== null} date={visiting.date}
             onClose={() => setVisiting(null)}
             onSaved={(m, patch) => {
               // 화면에 바로 반영 (서버 다시 읽기 전에)

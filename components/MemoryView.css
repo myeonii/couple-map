@@ -113,3 +113,14 @@ button.rep-row:active { background: var(--bg2); }
 .rep-wd-l { font-size: 11px; color: var(--sub); }
 .rep-wd:first-child .rep-wd-l { color: #e5484d; }
 .rep-wd:last-child .rep-wd-l { color: #2f6fed; }
+/* 반 칸씩 좌우 두 카드 (하나뿐이면 한 줄 다) */
+.rep-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rep-pair > :only-child { grid-column: 1 / -1; }
+.rep-pair .rep-card { min-width: 0; padding: 14px; }
+.rep-pair .rep-big { font-size: 13.5px; line-height: 1.5; }
+.rep-pair .rep-big b { font-size: 22px; }
+.rep-pair .rep-line { font-size: 13px; margin-top: 8px; }
+.rep-pair .rep-line b { color: var(--point); font-size: 15px; }
+.rep-row.compact { min-height: 30px; gap: 8px; font-size: 13.5px; }
+.rep-far { display: block; width: 100%; margin-top: 8px; text-align: left; font-size: 12px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-far b { color: var(--text); font-weight: 600; }

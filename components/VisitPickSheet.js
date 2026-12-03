@@ -115,7 +115,7 @@ function WishPart({ coupleId, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
-    supabase.from('wishes').select('id, content').eq('done', false).order('created_at', { ascending: false })
+    supabase.from('wishes').select('id, content, place_ids').eq('done', false).order('created_at', { ascending: false })
       .then(({ data }) => setTodo(data || []));
   }, []);
   const query = q.trim().toLowerCase().replace(/\s+/g, '');
@@ -131,7 +131,10 @@ function WishPart({ coupleId, onSaved }) {
     return true;
   }
   const markDone = async (w) => {
-    if (await run((f) => supabase.from('wishes').update(f).eq('id', w.id))) onSaved(`'${short(oneLine(w.content))}' 해봤어요 ✨`);
+    // 붙인 장소가 있으면 page가 그곳들 방문 기록 창을 차례로 띄움 (그날 날짜로)
+    if (await run((f) => supabase.from('wishes').update(f).eq('id', w.id))) {
+      onSaved(`'${short(oneLine(w.content))}' 해봤어요 ✨`, w.place_ids?.length ? { placeIds: w.place_ids, day } : null);
+    }
   };
   const addDone = async () => {
     const content = q.trim();

@@ -351,7 +351,7 @@ function BookingChip({ b, onClick }) {
 
 // focusWishId: 다른 화면(캘린더 우리 일정)에서 눌러 들어온 위시 → 불러오면 그 위시 상세를 바로 엶
 export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher,
-  bookings = [], onReloadBookings, focusWishId, onFocused, addSignal, resetSignal, initialView = 'todo' }) {
+  bookings = [], onReloadBookings, focusWishId, onFocused, addSignal, resetSignal, initialView = 'todo', onWishDone }) {
   const [bookingSheet, setBookingSheet] = useState(null);
   // 하단 ＋ → 다른 탭처럼 아래에서 위시 등록 창 (화면 위 입력칸으로 바로 쓰는 것도 그대로)
   const [composing, setComposing] = useState(false);
@@ -416,8 +416,13 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     let noCol = false;
     if (error && noDoneOnCol(error)) { noCol = true; ({ error } = await upd({ done: fields.done })); } // DB 칸이 아직 없으면 날짜 없이
     if (error) { toast(error.message); load(); return; }
-    if (w.done) toast('다시 하고 싶은 것으로 옮겼어요');
-    else toast(noCol ? `해봤어요 🎉 (${DONE_ON_HINT})` : '해봤어요 🎉 날짜는 위시를 눌러 바꿀 수 있어요');
+    if (w.done) { toast('다시 하고 싶은 것으로 옮겼어요'); return; }
+    // 붙인 장소가 있으면 그곳들도 다녀옴으로: 장소마다 방문 기록 창(별점·한줄평)이 차례로 뜸
+    const linked = (w.place_ids || []).filter((id) => placeOf(id));
+    if (linked.length) {
+      toast(`해봤어요 🎉 ${linked.length > 1 ? `붙인 ${linked.length}곳` : '붙인 곳'} 별점도 남겨 주세요 (닫으면 건너뛰어요)`);
+      onWishDone?.(w, fields.done_on);
+    } else toast(noCol ? `해봤어요 🎉 (${DONE_ON_HINT})` : '해봤어요 🎉 날짜는 위시를 눌러 바꿀 수 있어요');
   }
 
   const nick = (uid) => members.find((m) => m.user_id === uid)?.nickname || '';

@@ -63,12 +63,13 @@ const VISITS_HINT = "같은 곳 기록을 쌓으려면 schema.sql 맨 아래 '�
 // 방문 기록 한 번: 새로 쌓기(visit 없음) 또는 그 기록 고치기·지우기
 // 저장하면 장소의 요약 칸(최근 날짜·평균 별점·최근 한줄평)도 다시 맞춤
 // visitsReady=false: visits 테이블이 아직 없음 → 예전처럼 장소 칸 하나에 덮어씀
-export default function VisitSheet({ place, visit = null, visits = [], visitsReady = false, onClose, onSaved }) {
+// date: 새 기록의 처음 날짜 (위시를 해본 날로 열 때). 없으면 오늘
+export default function VisitSheet({ place, visit = null, visits = [], visitsReady = false, date: startDate = null, onClose, onSaved }) {
   const already = place.status === 'visited';
   // 테이블이 없을 땐 예전처럼 장소 칸을 고치는 화면
   const legacy = !visitsReady;
   const src = visit || (legacy && already ? place : null);
-  const [date, setDate] = useState(src?.visited_on || todayYmd());
+  const [date, setDate] = useState(src?.visited_on || startDate || todayYmd());
   const [rating, setRating] = useState(Number(src?.rating) || 0);
   const [review, setReview] = useState(src?.review || '');
   const [busy, setBusy] = useState(false);

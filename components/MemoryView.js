@@ -32,6 +32,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   const [wishes, setWishes] = useState([]);
   const [plans, setPlans] = useState([]);
   const [shifts, setShifts] = useState([]); // 리포트 '둘 다 쉬는 날' 계산용
+  const [startedOn, setStartedOn] = useState(null); // 사귄 첫날 (리포트 만남 간격은 이날부터)
   const today = todayYmd();
   useEffect(() => {
     supabase.from('wishes').select('id, content, done, done_on, updated_at')
@@ -40,6 +41,8 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
       .then(({ data }) => setPlans(data || []));
     supabase.from('shifts').select('user_id, day, kind').lte('day', today)
       .then(({ data }) => setShifts(data || []));
+    supabase.from('couples').select('started_on').limit(1).maybeSingle()
+      .then(({ data }) => setStartedOn(data?.started_on || null));
   }, [today]);
 
   const thisYear = today.slice(0, 4);
@@ -72,8 +75,8 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
     const from = year === 'all' ? firstShift : `${year}-01-01`;
     const to = year === 'all' || year === thisYear ? today : `${year}-12-31`;
     const offDays = shiftIds.length ? bothOffDays(shifts, members.map((m) => m.user_id), shiftIds, from, to) : [];
-    return buildReport(items, { wishes, places, today, home: readLastPos(), offDays });
-  }, [report, items, shifts, members, wishes, places, today, year, thisYear]);
+    return buildReport(items, { wishes, places, today, home: readLastPos(), offDays, startedOn });
+  }, [report, items, shifts, members, wishes, places, today, year, thisYear, startedOn]);
   const heroTitle = year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
   const yearChips = [...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
 
@@ -123,7 +126,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
                 <div className="mem-facts">
                   {s.best && (
                     <button className="mem-fact" onClick={() => onOpenPlace(s.best.place)}>
-                      <span className="mem-fact-k">별점 최고</span>
+                      <span className="mem-fact-k">맛집 별점 최고</span>
                       <span className="mem-fact-v"><span className="mem-ellipsis">{s.best.place.name}</span> <Stars value={s.best.rating} size={12} /></span>
                     </button>
                   )}
@@ -339,23 +342,39 @@ function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
         </div>
       )}
 
-      {r.regions && (
-        <div className="rep-card">
-          <div className="rep-k">🗺️ 가 본 지역</div>
-          <div className="rep-big"><b>{r.regions.sidos}</b>개 시·도 · <b>{r.regions.sigungus}</b>개 구·시·군</div>
-          {r.regions.farthest && (
-            <button className="rep-row" onClick={() => onOpenPlace(r.regions.farthest.place)}>
-              <span className="rep-tag">제일 멀리 간 곳</span>
-              <span className="rep-name">{r.regions.farthest.place.name}</span>
-              <span className="rep-val">{Math.round(r.regions.farthest.km)}km</span>
-            </button>
+      {(r.regions || r.areas.length > 0) && (
+        // 가 본 지역 | 자주 간 동네 (좌우 반 칸씩, 하나뿐이면 한 줄 다)
+        <div className="rep-pair">
+          {r.regions && (
+            <div className="rep-card">
+              <div className="rep-k">🗺️ 가 본 지역</div>
+              <div className="rep-big"><b>{r.regions.sidos}</b>개 시·도</div>
+              <div className="rep-big"><b>{r.regions.sigungus}</b>개 구·시·군</div>
+              {r.regions.farthest && (
+                <button className="rep-far" onClick={() => onOpenPlace(r.regions.farthest.place)}>
+                  제일 멀리 <b>{r.regions.farthest.place.name}</b> {Math.round(r.regions.farthest.km)}km
+                </button>
+              )}
+            </div>
+          )}
+          {r.areas.length > 0 && (
+            <div className="rep-card">
+              <div className="rep-k">📍 자주 간 동네</div>
+              {r.areas.map((a, i) => (
+                <div key={a.key} className="rep-row compact">
+                  <span className="rep-rank">{i + 1}</span>
+                  <span className="rep-name">{a.key.split(' ').slice(-1)[0]}</span>
+                  <span className="rep-val">{a.count}번</span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {r.bestRated.length > 0 && (
         <div className="rep-card">
-          <div className="rep-k">⭐ 별점 TOP {r.avgRating != null && <em>평균 {r.avgRating.toFixed(1)}</em>}</div>
+          <div className="rep-k">⭐ 맛집 별점 TOP {r.avgRating != null && <em>평균 {r.avgRating.toFixed(1)}</em>}</div>
           {r.bestRated.map((b, i) => (
             <button key={b.place.id} className="rep-row" onClick={() => onOpenPlace(b.place)}>
               <span className="rep-rank">{i + 1}</span>
@@ -379,38 +398,22 @@ function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
         </div>
       )}
 
-      {r.areas.length > 0 && (
-        <div className="rep-card">
-          <div className="rep-k">📍 자주 간 동네</div>
-          {r.areas.map((a, i) => (
-            <div key={a.key} className="rep-row">
-              <span className="rep-rank">{i + 1}</span>
-              <span className="rep-name">{a.key}</span>
-              <span className="rep-val">{a.count}번</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {r.wishRate && (
-        <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
-          <div className="rep-k">🎯 위시 달성률 <em className="sub">지금까지</em></div>
-          <Progress done={r.wishRate.done} total={r.wishRate.total} />
-          <p className="rep-line">하고 싶은 것 <b>{r.wishRate.total}개</b> 중 <b>{r.wishRate.done}개</b> 해 봤어요</p>
-        </button>
-      )}
-
-      {r.backlog && (
-        <div className="rep-card">
-          <div className="rep-k">💭 가고 싶은 곳 <em className="sub">지금까지</em></div>
-          <Progress done={r.backlog.visited} total={r.backlog.total} />
-          <p className="rep-line">저장한 <b>{r.backlog.total}곳</b> 중 <b>{r.backlog.visited}곳</b> 가 봤어요</p>
-          {r.backlog.oldest && (
-            <button className="rep-row" onClick={() => onOpenPlace(r.backlog.oldest.place)}>
-              <span className="rep-tag">제일 오래 기다린 곳</span>
-              <span className="rep-name">{r.backlog.oldest.place.name}</span>
-              <span className="rep-val">{r.backlog.oldest.days}일째</span>
+      {(r.wishRate || r.backlog) && (
+        // 위시 달성률 | 가고 싶은 곳 (좌우 반 칸씩, 지금까지 전체 기준)
+        <div className="rep-pair">
+          {r.wishRate && (
+            <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
+              <div className="rep-k">🎯 위시 달성</div>
+              <Progress done={r.wishRate.done} total={r.wishRate.total} />
+              <p className="rep-line"><b>{r.wishRate.done}</b>/{r.wishRate.total}개 해 봤어요</p>
             </button>
+          )}
+          {r.backlog && (
+            <div className="rep-card">
+              <div className="rep-k">💭 가고 싶은 곳</div>
+              <Progress done={r.backlog.visited} total={r.backlog.total} />
+              <p className="rep-line"><b>{r.backlog.visited}</b>/{r.backlog.total}곳 가 봤어요</p>
+            </div>
           )}
         </div>
       )}

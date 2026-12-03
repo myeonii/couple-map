@@ -184,9 +184,11 @@ test('우리 리포트: 함께한 날·달·요일·취향·단골·별점', () 
   assert.deepEqual(r.areas[0], { key: '서울 마포구', count: 3 });
   assert.equal(r.regulars[0].place.id, 'a');
   assert.equal(r.regulars[0].count, 2);
-  assert.equal(r.bestRated[0].place.id, 'c');
-  assert.equal(r.bestRated[1].rating, 4); // 국밥집 4.5·3.5 평균
-  assert.equal(r.avgRating, 4.3);
+  // 별점은 음식점만: 카페(★5)는 빠지고 국밥집(4.5·3.5 평균 4)만
+  assert.equal(r.bestRated.length, 1);
+  assert.equal(r.bestRated[0].place.id, 'a');
+  assert.equal(r.bestRated[0].rating, 4);
+  assert.equal(r.avgRating, 4);
 });
 
 test('우리 리포트: 기록이 없으면 0과 빈 값', () => {
@@ -226,9 +228,7 @@ test('우리 리포트: 만남 간격·위시 달성률·지역·소화율·쉬�
   assert.equal(r.regions.farthest.place.id, 'b');
   assert.equal(r.backlog.total, 4);
   assert.equal(r.backlog.visited, 2);
-  assert.equal(r.backlog.oldest.place.id, 'c');
-  assert.equal(r.backlog.oldest.days, 327);
-  assert.deepEqual(r.restDays, { total: 3, met: 2 });
+  assert.deepEqual(r.restDays, { total: 3, met: 0 }); // 하트 찍은 날이 없어서 (다녀온 기록만으론 안 셈)
 });
 
 test('우리 리포트: 추가 정보가 없으면 그 카드는 비어 있음', () => {
@@ -238,4 +238,29 @@ test('우리 리포트: 추가 정보가 없으면 그 카드는 비어 있음',
   assert.equal(r.regions, null);
   assert.equal(r.backlog, null);
   assert.equal(r.restDays, null);
+});
+
+test('우리 리포트: 만남 간격은 사귄 첫날부터', () => {
+  const items = ['2026-01-01', '2026-09-26', '2026-09-30', '2026-10-02'].map((d) => ({ kind: 'date', date: d, plan: { title: '데이트' } }));
+  assert.equal(buildReport(items).gaps.longest.days, 268); // 첫날 기준이 없으면 1월~9월 공백이 잡힘
+  const r = buildReport(items, { startedOn: '2026-09-26' });
+  assert.deepEqual(r.gaps, { avg: 3, longest: { days: 4, from: '2026-09-26', to: '2026-09-30' } });
+});
+
+test('우리 리포트: 둘 다 쉬는 날 중 만난 날은 하트 찍은 날 기준, 사귄 첫날부터', () => {
+  const place = { id: 'a', name: '카페', theme: 'cafe' };
+  const items = [
+    { kind: 'date', date: '2026-10-03', plan: { title: '데이트' } },
+    { kind: 'visit', date: '2026-10-04', place }, // 하트 없이 다녀온 기록만 → 만난 날로 안 셈
+  ];
+  const r = buildReport(items, { offDays: ['2026-09-01', '2026-10-03', '2026-10-04', '2026-10-10'], startedOn: '2026-09-26' });
+  assert.deepEqual(r.restDays, { total: 3, met: 1 });
+});
+
+test('요약: 별점 최고는 음식점만', () => {
+  const cafe = { id: 'c', name: '카페', theme: 'cafe' };
+  const food = { id: 'f', name: '파스타', theme: 'food' };
+  const s = summarize([{ kind: 'visit', date: '2026-05-01', place: cafe, rating: 5 }, { kind: 'visit', date: '2026-05-02', place: food, rating: 3.5 }]);
+  assert.equal(s.best.place.id, 'f');
+  assert.equal(summarize([{ kind: 'visit', date: '2026-05-01', place: cafe, rating: 5 }]).best, null);
 });
