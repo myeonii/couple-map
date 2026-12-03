@@ -900,3 +900,15 @@ a { color: inherit; text-decoration: none; }
   .card:hover, .wish:hover, .booking:hover, .cluster-row:hover { background: var(--bg2); }
   .btn:hover { filter: brightness(.96); }
 }
+/* 근무 채우기: 이미 넣은 날 그대로 두기 */
+.fill-keep { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 2px 14px; font-size: 14px; }
+.fill-keep input { width: 18px; height: 18px; accent-color: var(--point); }
+/* 캘린더: 다녀온 곳(방문 기록에서 자동) — 그날 창에서만 */
+.cal-plan-item.visit { width: 100%; text-align: left; background: #fff4ec; }
+.cal-visit-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cal-visit-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-visit-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); min-width: 0; }
+.cal-visit-review { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-visit-go { color: var(--sub); }
+/* 그날 창: 만난 날(하트)과 적어 둔 한 줄 */
+.cal-date-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff0f6; color: #c2255c; font-size: 14px; font-weight: 600; word-break: keep-all; }

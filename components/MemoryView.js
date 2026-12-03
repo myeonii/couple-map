@@ -6,6 +6,7 @@ import { todayYmd } from '@/lib/dday';
 import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import TabIcon from './TabIcon';
+import { wishLine } from '@/lib/tags';
 import { Stars } from './VisitSheet';
 import './MemoryView.css';
 
@@ -21,7 +22,8 @@ const PAGE_MONTHS = 3; // 처음에 보여 줄 달 수 ('지난 달 더 보기'�
 
 // 추억 탭: 위에 '올해 우리는' 요약, 아래에 만난 날·다녀온 곳·해본 위시·다 쓴 티켓을 하루씩, 달마다 묶은 타임라인
 // 캘린더 하트(데이트 날)·같이 한 일정도 넣어서 장소·위시 없이 만난 날(배달 시켜 먹은 날 등)도 남음
-export default function MemoryView({ places, visits, bookings, onOpenPlace, onOpenWish, onOpenTickets, onOpenVisited, onOpenDoneWishes, onOpenCalendar }) {
+// onOpenPlace는 '별점 최고' 줄에서만 (타임라인 줄은 모두 캘린더로)
+export default function MemoryView({ places, visits, bookings, onOpenPlace, onOpenVisited, onOpenDoneWishes, onOpenCalendar }) {
   // 해본 위시·캘린더 일정은 여기서만 써서 이 화면이 열릴 때 읽음
   const [wishes, setWishes] = useState([]);
   const [plans, setPlans] = useState([]);
@@ -74,9 +76,9 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
           <>
             <div className="mem-hero">
               <div className="mem-hero-title">{heroTitle}</div>
-              {/* 숫자를 누르면 그 내용으로: 만난 날 → 캘린더, 다녀온 곳 → 목록 '다녀온 곳', 위시 → 위시 '해본 것' */}
+              {/* 만난 날 = 캘린더 하트 찍은 날 수. 숫자를 누르면 그 내용으로: 만난 날 → 캘린더, 다녀온 곳 → 목록 '다녀온 곳', 위시 → 위시 '해본 것' */}
               <div className="mem-stats">
-                <button onClick={onOpenCalendar}><b>{s.days}<small>일</small></b><span>만났어요</span></button>
+                <button onClick={() => onOpenCalendar()}><b>{s.days}<small>일</small></b><span>만났어요</span></button>
                 <button onClick={onOpenVisited}>
                   <b>{s.places}<small>곳</small></b><span>다녀왔어요</span>
                   {s.visits > s.places && <span className="mem-stat-sub">또 간 것까지 {s.visits}번</span>}
@@ -109,8 +111,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
                   <div className="mem-month-title"><span>{monthLabel(g.month, thisYear)}</span>{g.month && <span className="mem-month-n">{days.length}일</span>}</div>
                   <div className="mem-line">
                     {days.map((d) => (
-                      <Day key={d.date || 'none'} d={d} onOpenPlace={onOpenPlace} onOpenWish={onOpenWish}
-                        onOpenTickets={onOpenTickets} onOpenCalendar={onOpenCalendar} />
+                      <Day key={d.date || 'none'} d={d} onOpenCalendar={onOpenCalendar} />
                     ))}
                   </div>
                 </section>
@@ -128,28 +129,28 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
 
 const isPlainDate = (p) => !p.title || p.title.trim() === '데이트';
 
-// 하루: 날짜는 첫 줄에만. 하트 찍은 날은 날짜 아래 💕
+// 하루: 날짜는 첫 줄에만
 // 제목이 그냥 '데이트'인 하트는 따로 줄을 안 만듦 (그날 다른 기록이 없을 때만 '만났어요' 한 줄)
-function Day({ d, onOpenPlace, onOpenWish, onOpenTickets, onOpenCalendar }) {
+// 타임라인 줄은 뭘 눌러도 그 날짜 캘린더 창으로 (날짜 없는 건 캘린더 이번 달)
+function Day({ d, onOpenCalendar }) {
   const rows = d.items.filter((i) => !(i.kind === 'date' && isPlainDate(i.plan) && d.items.length > 1));
   return (
     <div className="mem-dayblock">
       {rows.map((i, n) => (
-        <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} heart={n === 0 && d.isDate}
-          onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} onOpenTickets={onOpenTickets} onOpenCalendar={onOpenCalendar} />
+        <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} onOpenCalendar={onOpenCalendar} />
       ))}
     </div>
   );
 }
 
-function Item({ i, day, heart, onOpenPlace, onOpenWish, onOpenTickets, onOpenCalendar }) {
-  const dayCol = <span className="mem-day">{day}{heart && <span className="mem-heart">💕</span>}</span>;
+function Item({ i, day, onOpenCalendar }) {
+  const dayCol = <span className="mem-day">{day}</span>;
   if (i.kind === 'date' || i.kind === 'plan') {
     const plain = i.kind === 'date' && isPlainDate(i.plan);
     return (
-      <button className="mem-item" onClick={onOpenCalendar}>
+      <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
         {dayCol}
-        <span className={`mem-dot ${i.kind}`}><TabIcon name={i.kind === 'date' ? 'heart' : 'calendar'} /></span>
+        <span className={`mem-dot mem-k-${i.kind}`}><TabIcon name={i.kind === 'date' ? 'heart' : 'calendar'} /></span>
         <span className="mem-body">
           <span className="mem-name">{plain ? '만났어요' : i.plan.title}</span>
         </span>
@@ -159,7 +160,7 @@ function Item({ i, day, heart, onOpenPlace, onOpenWish, onOpenTickets, onOpenCal
   if (i.kind === 'visit') {
     const t = THEMES[i.place.theme] || THEMES.etc;
     return (
-      <button className="mem-item" onClick={() => onOpenPlace(i.place)}>
+      <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
         {dayCol}
         <span className="mem-dot" style={{ background: `linear-gradient(${t.color}22, ${t.color}22), #fff` }}><ThemeIcon theme={i.place.theme} size={17} /></span>
         <span className="mem-body">
@@ -176,17 +177,17 @@ function Item({ i, day, heart, onOpenPlace, onOpenWish, onOpenTickets, onOpenCal
   }
   if (i.kind === 'wish') {
     return (
-      <button className="mem-item" onClick={() => onOpenWish(i.wish.id)}>
+      <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
         {dayCol}
-        <span className="mem-dot wish"><TabIcon name="wish" /></span>
-        <span className="mem-body"><span className="mem-name clamp">{i.wish.content}</span></span>
+        <span className="mem-dot mem-k-wish"><TabIcon name="badge" /></span>
+        <span className="mem-body"><span className="mem-name clamp">{wishLine(i.wish.content)}</span></span>
       </button>
     );
   }
   return (
-    <button className="mem-item" onClick={onOpenTickets}>
+    <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
       {dayCol}
-      <span className="mem-dot ticket"><TabIcon name="ticket" /></span>
+      <span className="mem-dot mem-k-ticket"><TabIcon name="ticket" /></span>
       <span className="mem-body"><span className="mem-name">{i.ticket.title}</span></span>
     </button>
   );

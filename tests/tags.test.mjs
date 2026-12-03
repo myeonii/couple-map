@@ -52,3 +52,12 @@ test('태그 끼워 넣기', () => {
   assert.deepEqual(insertTag('#여 가기', 0, 2, '여행'), { text: '#여행 가기', caret: 4 });
   assert.deepEqual(insertTag('#여ㅎ 가기', 0, 2, '여행'), { text: '#여행 가기', caret: 4 }); // 커서 뒤 붙은 글자도 바꿈
 });
+
+test('wishLine: 글로 보여 줄 땐 #태그 빼고 한 줄로, 태그뿐이면 # 없이', async () => {
+  const { wishLine } = await import('../lib/tags.js');
+  assert.equal(wishLine('경주월드 가기 #여행 #놀이공원'), '경주월드 가기');
+  assert.equal(wishLine('한강\n피크닉 #봄'), '한강 피크닉');
+  assert.equal(wishLine('#여행'), '여행');
+  assert.equal(wishLine('링크 https://a.com/#x 보기'), '링크 https://a.com/#x 보기');
+  assert.equal(wishLine(null), '');
+});

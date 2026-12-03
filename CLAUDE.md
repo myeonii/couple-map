@@ -31,18 +31,20 @@
   - HomeHeader(타이틀·○일·다음 데이트·포스트잇), EasterArt(제목 옆 그림: 두 번 누르면 말풍선, 5번 빠르게 누르면 하트 비)
   - ListView(한 화면 필터·지역 묶음·내 주변·🔍 찾기: 찾는 동안 지역·다녀온 곳 무시, 테마만 따름), Filters, ViewSwitch(장소 탭 [지도|목록])
   - WishView, BookingView(티켓), PlacePicker(위시·일정에 장소 연결), TagTextarea·AutoTextarea
-  - MemoryView(추억 탭: 연도 칩·'올해 우리는' 요약(만난 날·다녀온 곳·해본 위시, 누르면 캘린더·목록 다녀온 곳·위시 해본 것으로)·달마다, 하루씩 묶은 타임라인. 캘린더 지난 데이트 날(하트)·같이 한 일정·다녀온 기록·해본 위시·다 쓴 티켓을 모음, 계산은 `lib/memories.js`), VisitPickSheet(추억 ＋: 내 근처 저장한 곳 → 방문 기록)
-  - CalendarView: 달력(좌우로 밀어 달 넘김), 공휴일, 둘의 근무(모닝·야간·비·휴가·대근), 일정·제안, 둘 다 쉬는 날
+  - MemoryView(추억 탭: 연도 칩·'올해 우리는' 요약(만난 날=캘린더 하트 찍은 날 수·다녀온 곳·해본 위시, 누르면 캘린더·목록 다녀온 곳·위시 해본 것으로)·달마다, 하루씩 묶은 타임라인(줄을 누르면 모두 그 날짜 캘린더 창). 캘린더 지난 데이트 날(하트)·같이 한 일정·다녀온 기록·해본 위시·다 쓴 티켓을 모음, 계산은 `lib/memories.js`), VisitPickSheet(추억 ＋: 내 근처 저장한 곳 → 방문 기록)
+  - CalendarView: 달력(좌우로 밀어 달 넘김), 공휴일, 둘의 근무(모닝·야간·비·휴가·대근), 일정·제안, 둘 다 쉬는 날, 다녀온 곳(visits를 읽어 날짜를 눌렀을 때 그날 창에만 — 칸엔 안 띄움, plans에 따로 저장 안 함), `focusDay`(추억에서 날짜 누르면 그날 창)
   - DetailSheet(장소 상세: 읽기/수정 분리), VisitSheet(방문 기록 추가·수정), AddSheet(장소 추가, 카카오맵 링크·붙여넣기 해석), CourseSheet(핀 카드 '🧭 코스': 근처 식사→카페→놀거리 잇기)
   - Settings(커플 정보·비밀번호·나가기), Auth, Sheet(바텀시트 공통), InstaLinks, ThemeIcon, TabIcon, useAddSignal
 - `lib/` 순수 함수(각각 `tests/*.test.mjs` 있음): places(거리·테마·목록 검색 `searchPlaces`), memories(추억 타임라인·요약), visits(방문 요약), calendar(달력·공휴일·근무 패턴), course(코스·도보 시간), booking, dday, insta, share, tags. supabase.js는 클라이언트.
-- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 추억은 다녀온 곳 기록(VisitPickSheet: 저장한 곳 고르기 → VisitSheet, 없으면 AddSheet `thenVisit` → 저장 뒤 VisitSheet), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
+- 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 추억은 '추억 남기기'(VisitPickSheet: [다녀온 곳: 저장한 곳 고르기 → VisitSheet, 없으면 AddSheet `thenVisit` → 저장 뒤 VisitSheet | 해본 위시: 하고 싶은 것 골라 done·done_on, 없으면 해본 걸로 새로 | 만난 날: 그날 is_date 하트 넣기·한 줄 바꾸기]), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
 - 탭을 다시 누르면 초기화: 장소 탭은 보던 쪽만(지도는 테마 '전체'+내 위치로, 목록은 테마 전체+`DEFAULT_FILTERS`로). 다른 탭에서 오면 초기화 없이 `placeView`로. 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
 - 테마 칩(`mapTheme`)은 지도·목록이 **같이 쓴다**(목록엔 `listFilters`로 theme만 끼워 넘김). 지역·다녀온 곳(`filters`)은 목록 전용.
 
 ## 겪은 함정
 - 같은 부모 아래 나란히 뜨는 시트에 같은 `key`(예: 둘 다 장소 id)를 주면 React가 혼동해 창이 안 닫힌다 → `detail-…`, `visit-…`처럼 접두어를 붙인다.
-- 전역 `.empty` 클래스(여백 60px)가 있다. 새 컴포넌트에 `empty` 같은 흔한 클래스명을 쓰지 말 것.
+- 전역 `.empty` 클래스(여백 60px)가 있다. 새 컴포넌트에 `empty` 같은 흔한 클래스명을 쓰지 말 것. `.wish`(위시 카드: flex·패딩·테두리)도 전역이라 `mem-dot wish`처럼 덧붙이면 아이콘이 밀린다 → `mem-k-wish`처럼 접두어.
 - 셸/파이썬으로 코드를 고칠 때 `\n`, `\r` 같은 이스케이프가 실제 줄바꿈으로 바뀌어 문법 오류가 난 적이 있다. 정규식이 든 코드는 편집 도구로 직접 고칠 것.
 - 카카오맵 지도 로고·축척은 약관상 숨기지 않는다. 카카오 콘솔에 등록된 도메인에서만 지도가 뜬다(localhost:3000, Vercel 주소).
+- 위시 글의 `#태그`는 위시 화면에서만 칩으로 보여 준다. 다른 곳(추억·캘린더·상세·티켓·말풍선 등)에 위시 글을 보여 줄 땐 `lib/tags.js`의 `wishLine()`으로 태그를 빼고 한 줄로.
+- 위치를 받으면 `components/lastPos.js`의 `saveLastPos()`로 기억해 둔다. 위치를 못 받을 때(http 주소·권한 거절) 가까운 순의 기준으로 `readLastPos()`를 쓴다. 폰에서 `http://내부IP:3000`으로 열면 위치 권한이 안 나온다(https 아님).
 - 포스트잇(쪽지)은 헤더 높이를 고정하려고 크기 124×58·24자로 묶어 두었다. 크기를 바꾸면 글자 수 제한도 다시 재야 한다.

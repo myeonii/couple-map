@@ -9,6 +9,7 @@ import AutoTextarea from './AutoTextarea';
 import { VisitLine, Stars } from './VisitSheet';
 import { summarizeVisits } from '@/lib/visits';
 import { formatYmd } from '@/lib/dday';
+import { wishLine } from '@/lib/tags';
 
 const VISIT_PAGE = 3; // 상세 창에 바로 보일 방문 기록 수 (나머지는 '더 보기')
 
@@ -143,7 +144,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
         <div className="field">
           <label>연결된 위시</label>
           {wishes.map((w) => (
-            <div key={w.id} className={`linked-wish ${w.done ? 'done' : ''}`}>{w.done ? '✓ ' : '✍️ '}{w.content}</div>
+            <div key={w.id} className={`linked-wish ${w.done ? 'done' : ''}`}>{w.done ? '✓ ' : '✍️ '}{wishLine(w.content)}</div>
           ))}
         </div>
       )}

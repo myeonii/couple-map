@@ -18,6 +18,8 @@ import MemoryView from '@/components/MemoryView';
 import VisitPickSheet from '@/components/VisitPickSheet';
 import EasterArt from '@/components/EasterArt';
 import { groupVisits } from '@/lib/visits';
+import { visitsOrLegacy } from '@/lib/memories';
+import { wishLine } from '@/lib/tags';
 
 export default function Home() {
   const [session, setSession] = useState(undefined); // undefined = 확인 중
@@ -37,6 +39,8 @@ export default function Home() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS); // 목록 지역·다녀온 곳 (기본: 내 주변). 테마는 아래 mapTheme을 씀
   const [mapTheme, setMapTheme] = useState('all'); // 테마 칩(음식점·놀거리…): 지도·목록이 같이 씀
   const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
+  const [calFocus, setCalFocus] = useState(null); // 캘린더를 열자마자 띄울 날짜 (추억에서 날짜를 누르면)
+  const clearCalFocus = useCallback(() => setCalFocus(null), []);
   const [memKey, setMemKey] = useState(0); // 추억 탭을 다시 누르면 올림 → 처음 상태(올해·맨 위)로
   const [listKey, setListKey] = useState(0); // 올리면 목록을 새로 그림 (내 위치 다시 받기·맨 위로·접은 묶음 풀기)
   const [adding, setAdding] = useState(null);   // null | { text, thenVisit? } (thenVisit: 저장하면 지도 대신 방문 기록 창)
@@ -72,7 +76,7 @@ export default function Home() {
     const { data } = await supabase.from('wishes').select('id, content').eq('done', false);
     if (!data?.length) return { text: '하고 싶은 걸 하나 적어 볼까요? ✍️' };
     const w = data[Math.floor(Math.random() * data.length)];
-    const t = w.content.replace(/\s+/g, ' ').trim();
+    const t = wishLine(w.content); // 말풍선엔 #태그 빼고
     return { text: `이거 해볼까? ✍️ ${t.length > 40 ? `${t.slice(0, 40)}…` : t}`, action: { label: '열어 보기', onClick: () => setFocusWishId(w.id) } };
   };
 
@@ -229,14 +233,13 @@ export default function Home() {
       {tab === 'memory' && (
         <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings}
           onOpenPlace={(p) => setSelectedId(p.id)}
-          onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }}
-          onOpenTickets={() => { setPlanMode('booking'); setTab('wish'); }}
-          onOpenCalendar={() => setTab('calendar')}
+          onOpenCalendar={(day) => { setCalFocus(day || null); setTab('calendar'); }}
           onOpenVisited={() => { setMapTheme('all'); setFilters({ ...DEFAULT_FILTERS, status: 'visited' }); setListKey((n) => n + 1); showPlaces('list'); }}
           onOpenDoneWishes={() => { setPlanMode('wish'); setWishStart('done'); setTab('wish'); }} />
       )}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
+          visits={visitsOrLegacy(visits, places)} focusDay={calFocus} onFocused={clearCalFocus}
           nextDate={couple.next_date} startedOn={couple.started_on} toast={toast} onOpenSettings={() => setTab('settings')} onOpenPlace={(p) => setSelectedId(p.id)}
           onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} addSignal={addSignal} resetSignal={calReset} />
       )}
@@ -261,10 +264,10 @@ export default function Home() {
           <TabIcon name="memory" />추억
         </button>
         {/* ＋는 지금 탭에 맞는 추가: 지도·목록·설정은 장소, 위시는 위시(티켓이면 티켓), 캘린더는 오늘 일정 */}
-        <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : tab === 'memory' ? '다녀온 곳 기록' : '장소 추가'}
+        <button className="tab-add" aria-label={tab === 'wish' ? (planMode === 'booking' ? '티켓 등록' : '위시 추가') : tab === 'calendar' ? '일정 추가' : tab === 'memory' ? '추억 남기기' : '장소 추가'}
           onClick={() => {
             if (tab === 'wish' || tab === 'calendar') setAddSignal((n) => n + 1);
-            else if (tab === 'memory') { setAdding(null); setVisitPick(true); } // 추억: 다녀온 곳 직접 기록
+            else if (tab === 'memory') { setAdding(null); setVisitPick(true); } // 추억: 다녀온 곳·해본 위시·만난 날 남기기
             else setAdding({ text: '' });
           }}><span>＋</span></button>
         <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => {
@@ -309,7 +312,8 @@ export default function Home() {
           }} />
       )}
       {visitPick && (
-        <VisitPickSheet places={places} onClose={() => setVisitPick(false)}
+        <VisitPickSheet places={places} coupleId={couple.id} userId={session.user.id} onClose={() => setVisitPick(false)}
+          onSaved={(m) => { setVisitPick(false); toast(m); setMemKey((n) => n + 1); }}
           onPick={(p) => { setVisitPick(false); openVisit(p); }}
           onAddNew={(q) => { setVisitPick(false); setAdding({ text: q, thenVisit: true }); }} />
       )}

@@ -7,6 +7,7 @@ import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
 import CourseSheet from './CourseSheet';
 import DetailSheet from './DetailSheet';
+import { saveLastPos } from './lastPos';
 
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -286,6 +287,7 @@ export default function MapView({ places, allPlaces, members = [], theme, setThe
   function drawMyDot(lat, lng) {
     const kakao = window.kakao;
     myPos.current = { lat, lng };
+    saveLastPos({ lat, lng }); // 추억 남기기 등에서 위치를 못 받을 때 기준으로
     setMe((prev) => (prev && prev.lat === lat && prev.lng === lng ? prev : { lat, lng }));
     const ll = new kakao.maps.LatLng(lat, lng);
     if (myLoc.current) myLoc.current.setMap(null);

@@ -8,6 +8,7 @@ import ThemeIcon from './ThemeIcon';
 import PlacePicker from './PlacePicker';
 import AutoTextarea from './AutoTextarea';
 import useAddSignal from './useAddSignal';
+import { wishLine } from '@/lib/tags';
 
 const EMPTY = { mode: 'until', used: false, kind: 'voucher', title: '', starts_on: '', ends_on: '', start_time: '', code: '', url: '', memo: '', place_ids: [], wish_id: null };
 
@@ -27,7 +28,7 @@ export function useWishTitles(deps = []) {
 }
 
 export const wishTitle = (w) => {
-  const line = (w?.content || '').split(/\r?\n/)[0].trim();
+  const line = wishLine((w?.content || '').split(/\r?\n/)[0]); // #태그는 빼고
   return line.length > 24 ? `${line.slice(0, 24)}…` : line;
 };
 

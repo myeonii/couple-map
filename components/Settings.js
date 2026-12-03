@@ -64,7 +64,7 @@ export default function Settings({ couple, members, me, toast, onEditCouple, onL
 
         <div className="box">
           <div style={{ fontWeight: 600 }}>🗓️ 근무 채우기</div>
-          <div className="hint">캘린더에 근무를 몇 달치 한 번에 넣어요 (3일 교대 · 평일 근무). 바뀐 날은 캘린더에서 날짜를 눌러 고쳐요</div>
+          <div className="hint">캘린더에 근무를 몇 달치 한 번에 넣어요 (3일 교대 · 평일 근무). 지난 달부터도 채울 수 있어요. 바뀐 날은 캘린더에서 날짜를 눌러 고쳐요</div>
           <button className="btn sm" style={{ marginTop: 10 }} onClick={() => setFilling(true)}>근무 채우기</button>
         </div>
         {filling && (

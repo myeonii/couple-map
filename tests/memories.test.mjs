@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visitsOrLegacy, buildTimeline, groupByDay, timelineYears, inYear, groupByMonth, summarize, monthLabel } from '../lib/memories.js';
+import { visitsOrLegacy, buildTimeline, groupByDay, planCoversPlace, visitsOnDay, timelineYears, inYear, groupByMonth, summarize, monthLabel } from '../lib/memories.js';
 
 const places = [
   { id: 'p1', name: '성수 감자탕', theme: 'food', region_sido: '서울', region_sigungu: '성동구', status: 'visited', visited_on: '2026-11-02', rating: 4.5, review: '맛있다', created_at: '2026-01-01T00:00:00Z' },
@@ -99,8 +99,37 @@ test('하루씩 묶기: 같은 날은 데이트·일정 → 다녀온 곳 순, �
   assert.equal(days.find((d) => d.date === '2026-11-20').isDate, false);
 });
 
-test('만난 날: 서로 다른 날짜 수 (해본 날 안 적은 위시는 안 침)', () => {
+test('만난 날: 캘린더 하트(데이트 날)만 셈 (앞으로 올 하트는 빼고)', () => {
   const t = buildTimeline({ visits, places, wishes, bookings, plans, today: '2026-12-03' });
-  // 2026: 11-02(데이트+감자탕) 11-07(배달) 11-10(위시) 11-15(티켓) 11-20(블루보틀) / 09-03 위시는 날짜 없어서 빼고
-  assert.equal(summarize(inYear(t, '2026')).days, 5);
+  // 2026: 11-02·11-07 하트 / 12-25는 아직 안 옴 / 장소·위시·티켓만 있는 날은 안 침
+  assert.equal(summarize(inYear(t, '2026')).days, 2);
+});
+
+test('캘린더 일정과 같은 날 실제 기록이 겹치면 일정 줄은 빼고 기록만', () => {
+  const ps = [
+    { id: 'x1', day: '2026-11-02', title: '감자탕 먹기', is_date: false, place_ids: ['p1'] },   // 장소 붙인 일정 → 감자탕 기록과 겹침
+    { id: 'x2', day: '2026-11-20', title: '블루보틀', is_date: false },                          // 이름만 같은 일정 → 겹침
+    { id: 'x3', day: '2026-11-10', title: '피크닉', is_date: false, wish_ids: ['w1'] },           // 위시 붙인 일정 → 해본 위시와 겹침
+    { id: 'x4', day: '2026-11-02', title: '영화', is_date: false, place_ids: ['p3'] },           // 다른 곳 → 남김
+    { id: 'x5', day: '2026-11-21', title: '감자탕 먹기', is_date: false, place_ids: ['p1'] },   // 다른 날 → 남김
+  ];
+  const keys = buildTimeline({ visits, places, wishes, plans: ps, today: '2026-12-03' }).map((i) => i.key);
+  assert.ok(!keys.includes('p-x1') && !keys.includes('p-x2') && !keys.includes('p-x3'));
+  assert.ok(keys.includes('p-x4') && keys.includes('p-x5'));
+  assert.ok(keys.includes('v-v1') && keys.includes('v-v3') && keys.includes('w-w1'));
+});
+
+test('일정이 장소를 가리키는지: 붙인 장소·예전 place_id·같은 이름', () => {
+  const place = { id: 'p1', name: '성수 감자탕' };
+  assert.equal(planCoversPlace({ title: '저녁', place_ids: ['p1'] }, place), true);
+  assert.equal(planCoversPlace({ title: '저녁', place_id: 'p1' }, place), true);
+  assert.equal(planCoversPlace({ title: '성수감자탕' }, place), true);
+  assert.equal(planCoversPlace({ title: '영화', place_ids: ['p3'] }, place), false);
+});
+
+test('그날 다녀온 곳: 날짜 맞는 기록만, 지운 장소는 빼고', () => {
+  const r = visitsOnDay(visits, places, '2026-11-02');
+  assert.deepEqual(r.map((x) => x.place.id), ['p1']);
+  assert.deepEqual(visitsOnDay(visits, places, '2026-10-01'), []); // v4는 지운 장소
+  assert.deepEqual(visitsOnDay(null, places, '2026-11-02'), []);
 });

@@ -7,8 +7,11 @@ import {
   monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind, personSlot, planLinks, nextBothOff,
 } from '@/lib/calendar';
 import Sheet from './Sheet';
-import { stripTags } from '@/lib/tags';
+import { stripTags, wishLine } from '@/lib/tags';
 import EasterArt from './EasterArt';
+import { Stars } from './VisitSheet';
+import { visitsOnDay } from '@/lib/memories';
+import ThemeIcon from './ThemeIcon';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const SETUP_MSG = "캘린더 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더' 블록을 실행해 주세요";
@@ -32,7 +35,8 @@ const specialText = (x, long) => (x.kind === 'birthday' ? `🎂 ${x.label}${long
 const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(ymd)]})`;
 
 // 날짜를 누르면: 그날 근무 고치기 + "이때 이거 하자" 계획
-function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate, specials = [],
+// dayVisits: 그날 다녀온 곳 [{ visit, place }] (방문 기록을 읽어서 보여 줌. 일정으로 따로 저장하지 않음)
+function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate, specials = [], dayVisits = [],
   onClose, onChanged, onOpenPlace, onOpenWish, toast }) {
   const [title, setTitle] = useState('');
   const [placeIds, setPlaceIds] = useState([]); // 우리 일정에 붙일 장소들
@@ -61,7 +65,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     ...places.filter((p) => !placeIds.includes(p.id) && !usedPlaces.has(p.id) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)).slice(0, 3)
       .map((p) => ({ kind: 'place', id: p.id, label: `📍 ${p.name}`, sub: p.region_sigungu || '' })),
     ...wishes.filter((w) => !wishIds.includes(w.id) && !usedWishes.has(w.id) && w.content.toLowerCase().includes(q)).slice(0, 3)
-      .map((w) => ({ kind: 'wish', id: w.id, label: `${w.done ? '✓' : '✍️'} ${short(w.content.replace(/\s+/g, ' '), 30)}` })),
+      .map((w) => ({ kind: 'wish', id: w.id, label: `${w.done ? '✓' : '✍️'} ${short(wishLine(w.content), 30)}` })),
   ].slice(0, 5);
   const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const placeOf = (id) => places.find((p) => p.id === id);
@@ -84,7 +88,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
 
   async function addPlan() {
     // 제목을 비우면 붙인 위시 이름들로 (장소는 날짜 창 상세에서만 보이게 제목에 안 넣음). 장소만 붙었으면 첫 장소 이름
-    const names = wishIds.map((id) => wishOf(id)?.content).filter(Boolean).map((x) => x.replace(/\s+/g, ' ').trim());
+    const names = wishIds.map((id) => wishOf(id)?.content).filter(Boolean).map(wishLine); // 일정 제목엔 #태그 빼고
     const t = title.trim() || names.join(' · ') || placeOf(placeIds[0])?.name;
     if (!t || busy) return;
     if (placeIds.some((id) => usedPlaces.has(id)) || wishIds.some((id) => usedWishes.has(id))) {
@@ -183,7 +187,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
             : <span>{label}</span>}
           {!single && ps.length + ws.length > 1 && (
             <div className="cal-plan-links">
-              {ws.map((w) => <button key={w.id} className="cal-plan-chip" onClick={() => openWish(w)}>✍️ {short(w.content.replace(/\s+/g, ' '), 14)} ›</button>)}
+              {ws.map((w) => <button key={w.id} className="cal-plan-chip" onClick={() => openWish(w)}>✍️ {short(wishLine(w.content), 14)} ›</button>)}
               {ps.map((pl) => <button key={pl.id} className="cal-plan-chip" onClick={() => onOpenPlace(pl)}>📍 {short(pl.name, 14)} ›</button>)}
             </div>
           )}
@@ -241,17 +245,42 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         <span key={m.user_id} className="cal-read-shift"><b>{nick(m)}</b><ShiftPill kind="vacation" small /></span>
       )),
     ];
-    const empty = together.length === 0 && personal.length === 0;
+    const empty = together.length === 0 && personal.length === 0 && dayVisits.length === 0;
+    // 만난 날(하트)에 적어 둔 한 줄 (추억 남기기 '만난 날'에서 적은 것). 기본 제목 '데이트'면 안 보여 줌
+    const dateNote = datePlan && datePlan.title && datePlan.title.trim() !== '데이트' ? datePlan.title : '';
     return (
       // 수정 버튼은 창 아래칸(footer)에 고정 (위시 상세와 같이)
       <Sheet side title={head} onClose={onClose}
         footer={<button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button>}>
         {notes}
+        {isDateDay && (
+          <div className="cal-date-note">💕 {dateNote || '우리 만난 날이에요'}</div>
+        )}
         {shiftSummary.length > 0 && <div className="cal-read-shifts">{shiftSummary}</div>}
         {together.length > 0 && (
           <div className="field">
             <label>우리 일정</label>
             {together.map((p) => planRow(p, false))}
+          </div>
+        )}
+        {dayVisits.length > 0 && (
+          <div className="field">
+            <label>다녀온 곳</label>
+            {dayVisits.map(({ visit, place }) => (
+              <button key={visit.id} className="cal-plan-item visit" onClick={() => onOpenPlace(place)}>
+                <ThemeIcon theme={place.theme} size={15} />
+                <span className="cal-visit-body">
+                  <span className="cal-visit-name">{place.name}</span>
+                  {(Number(visit.rating) > 0 || visit.review) && (
+                    <span className="cal-visit-sub">
+                      {Number(visit.rating) > 0 && <><Stars value={visit.rating} size={11} /> {Number(visit.rating).toFixed(1)}</>}
+                      {visit.review && <span className="cal-visit-review">{visit.review}</span>}
+                    </span>
+                  )}
+                </span>
+                <span className="cal-visit-go">›</span>
+              </button>
+            ))}
           </div>
         )}
         {personal.length > 0 && (
@@ -260,7 +289,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
             {personalGroups(false)}
           </div>
         )}
-        {empty && <p className="hint cal-read-empty">아직 이날 일정이 없어요</p>}
+        {empty && !isDateDay && <p className="hint cal-read-empty">아직 이날 일정이 없어요</p>}
       </Sheet>
     );
   }
@@ -330,7 +359,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
         <div className="todo-add">
           <div className="input todo-input">
             {placeIds.map((id) => <span key={id} className="place-chip">📍 {short(placeOf(id)?.name || '', 10)}<button className="chip-x" aria-label="장소 빼기" onClick={() => setPlaceIds(placeIds.filter((x) => x !== id))}>✕</button></span>)}
-            {wishIds.map((id) => <span key={id} className="place-chip wish-link">✍️ {short(wishOf(id)?.content || '', 10)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishIds(wishIds.filter((x) => x !== id))}>✕</button></span>)}
+            {wishIds.map((id) => <span key={id} className="place-chip wish-link">✍️ {short(wishLine(wishOf(id)?.content), 10)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishIds(wishIds.filter((x) => x !== id))}>✕</button></span>)}
             <input maxLength={60} placeholder={placeIds.length || wishIds.length ? '할 일 (비우면 붙인 이름으로) · 더 붙이려면 이름 입력' : '할 일 적기'} value={title}
               onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
               onKeyDown={(e) => {
@@ -352,6 +381,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
                 <span>{r.label}</span>{r.sub && <span className="sub">{r.sub}</span>}
               </button>
             ))}
+            
           </div>
         )}
       </div>
@@ -366,7 +396,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
               <button key={m.user_id} className={`${personCls(members, m.user_id)} ${myWho === m.user_id ? 'on' : ''}`} onClick={() => setMyWho(m.user_id)}>{nick(m)}</button>
             ))}
           </div>
-          <input className="input" maxLength={60} placeholder="예: 회식, 병원, 지동약속" value={myTitle}
+          <input className="input" maxLength={60} placeholder="예: 회식, 병원, 약속" value={myTitle}
             onChange={(e) => setMyTitle(e.target.value)} enterKeyHint="done"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addPersonal(); } }} />
           <button className="btn primary sm todo-add-btn" disabled={busy || !myTitle.trim()} onClick={addPersonal}>추가</button>
@@ -384,24 +414,36 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, f
   const [pattern, setPattern] = useState(who === userId ? 'weekday' : 'cycle');
   const [anchor, setAnchor] = useState(todayYmd());
   const [months, setMonths] = useState(6);
+  // 시작 달: 기본은 넘겨받은 달(이번 달). 지난 달로 바꾸면 과거 근무도 채움
+  const [startYm, setStartYm] = useState(from.slice(0, 7));
+  const [keep, setKeep] = useState(true); // 이미 넣은 날(대근·휴가 등)은 그대로 두기
   const [busy, setBusy] = useState(false);
   const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
-  const end = shiftMonth(+from.slice(0, 4), +from.slice(5, 7), months); // months달 뒤 1일의 전날까지
+  const start = /^\d{4}-\d{2}$/.test(startYm) ? `${startYm}-01` : from;
+  const end = shiftMonth(+start.slice(0, 4), +start.slice(5, 7), months); // months달 뒤 1일의 전날까지
   const to = addDays(`${end.year}-${String(end.month).padStart(2, '0')}-01`, -1);
-  const days = daysBetween(from, to) + 1;
+  const days = daysBetween(start, to) + 1;
+  const ymLabel = (ymd) => `${+ymd.slice(2, 4)}.${+ymd.slice(5, 7)}.${+ymd.slice(8, 10)}`;
 
   async function save() {
     if (pattern === 'cycle' && !anchor) return;
-    if (!confirm(`${nick(members.find((m) => m.user_id === who))}의 근무를 ${from.slice(5).replace('-', '/')}부터 ${to.slice(5).replace('-', '/')}까지 ${days}일 채울까요?\n이미 넣은 날도 덮어써요.`)) return;
+    if (!confirm(`${nick(members.find((m) => m.user_id === who))}의 근무를 ${ymLabel(start)}부터 ${ymLabel(to)}까지 ${days}일 채울까요?\n${keep ? '이미 넣은 날은 그대로 둬요.' : '이미 넣은 날도 덮어써요.'}`)) return;
     setBusy(true);
     const now = new Date().toISOString();
-    const rows = fillPattern(pattern, from, days, anchor).map((r) => ({ couple_id: coupleId, user_id: who, day: r.day, kind: r.kind, updated_at: now }));
+    let rows = fillPattern(pattern, start, days, anchor).map((r) => ({ couple_id: coupleId, user_id: who, day: r.day, kind: r.kind, updated_at: now }));
+    if (keep) {
+      const { data: had, error } = await supabase.from('shifts').select('day').eq('user_id', who).gte('day', start).lte('day', to);
+      if (error) { setBusy(false); toast(/shifts/.test(error.message) ? SETUP_MSG : error.message); return; }
+      const taken = new Set((had || []).map((r) => r.day));
+      rows = rows.filter((r) => !taken.has(r.day));
+      if (!rows.length) { setBusy(false); onDone('그 기간은 이미 다 채워져 있어요'); return; }
+    }
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await supabase.from('shifts').upsert(rows.slice(i, i + 200));
       if (error) { setBusy(false); toast(/shifts/.test(error.message) ? SETUP_MSG : error.message); return; }
     }
     setBusy(false);
-    onDone(`${days}일 근무를 채웠어요 🗓️`);
+    onDone(`${rows.length}일 근무를 채웠어요 🗓️`);
   }
 
   return (
@@ -434,12 +476,21 @@ export function FillSheet({ coupleId, userId, members, onClose, onDone, toast, f
         </div>
       )}
       <div className="field">
+        <label>어느 달부터</label>
+        {/* 지난 달을 고르면 과거 근무도 채워요 (추억·둘 다 쉬는 날 계산에도 쓰임) */}
+        <input className="input" type="month" value={startYm} onChange={(e) => setStartYm(e.target.value)} />
+      </div>
+      <div className="field">
         <label>기간</label>
         <div className="seg">
-          {[3, 6, 12].map((n) => <button key={n} className={months === n ? 'on' : ''} onClick={() => setMonths(n)}>{n}개월</button>)}
+          {[1, 3, 6, 12].map((n) => <button key={n} className={months === n ? 'on' : ''} onClick={() => setMonths(n)}>{n}개월</button>)}
         </div>
-        <p className="hint">{from.slice(0, 7).replace('-', '년 ')}월부터 {days}일 · 하루씩 바뀐 날은 날짜를 눌러 고치면 돼요</p>
+        <p className="hint">{ymLabel(start)} ~ {ymLabel(to)} · {days}일 · 하루씩 바뀐 날은 날짜를 눌러 고치면 돼요</p>
       </div>
+      <label className="fill-keep">
+        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+        이미 넣은 날은 그대로 두기 <span className="hint" style={{ margin: 0 }}>(대근·휴가 고친 날 지킴)</span>
+      </label>
       <button className="btn primary block" disabled={busy || (pattern === 'cycle' && !anchor)} onClick={save}>
         {busy ? <span className="spinner" /> : '채우기'}
       </button>
@@ -611,7 +662,8 @@ function PickDaySheet({ onPick, onClose }) {
   );
 }
 
-export default function CalendarView({ coupleId, userId, members, places, nextDate, startedOn, toast, onOpenSettings, onOpenPlace, onOpenWish, addSignal, resetSignal }) {
+// visits: 방문 기록 (다녀온 곳을 그날 칸·창에 자동으로). focusDay: 열자마자 그 날짜 창 열기 (추억에서 눌러 왔을 때)
+export default function CalendarView({ coupleId, userId, members, places, visits = [], nextDate, startedOn, toast, onOpenSettings, onOpenPlace, onOpenWish, addSignal, resetSignal, focusDay, onFocused }) {
   const today = todayYmd();
   const [ym, setYm] = useState({ year: +today.slice(0, 4), month: +today.slice(5, 7) });
   const grid = useMemo(() => monthGrid(ym.year, ym.month), [ym]);
@@ -629,12 +681,23 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
     setSlide(''); setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) });
     setOpenDay(d);
   };
+  // 추억에서 날짜를 눌러 왔으면 그 달로 옮기고 그날 창 열기
+  useEffect(() => {
+    if (!focusDay) return;
+    setSlide(''); setYm({ year: +focusDay.slice(0, 4), month: +focusDay.slice(5, 7) });
+    setOpenDay(focusDay);
+    onFocused?.();
+  }, [focusDay, onFocused]);
 
+  // 달을 빨리 바꾸면(추억에서 지난 날짜로 바로 올 때 등) 앞 달 응답이 늦게 와서 덮어쓰지 않게, 마지막 요청만 반영
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     const [s, p] = await Promise.all([
       supabase.from('shifts').select('user_id, day, kind').gte('day', first).lte('day', last),
       supabase.from('plans').select('*').gte('day', first).lte('day', last).order('created_at'),
     ]);
+    if (seq !== loadSeq.current) return;
     setOk(!s.error && !p.error);
     setShifts(s.data || []);
     setPlans(p.data || []);
@@ -731,9 +794,10 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
           const vacs = members.filter((m) => !shiftWorkers.includes(m) && byDay[ymd]?.[m.user_id] === 'vacation');
           // 장소만 붙이고 제목을 안 적은 우리 일정(제목 = 장소 이름)은 칸에 안 띄움. 날짜를 누르면 보임
           // 확정된 우리 일정 먼저, 답을 기다리는 제안(분홍 테두리)은 뒤에
-          const items = ps.filter((p) => !p.for_user && !p.is_date && !placeOnly(p))
-            .sort((a, b) => (a.pending ? 1 : 0) - (b.pending ? 1 : 0))
-            .map((p) => ({ k: p.pending ? 'plan pending' : 'plan', t: p.title })); // 칸이 좁아 💌 대신 분홍 테두리로만
+          const shown = ps.filter((p) => !p.for_user && !p.is_date && !placeOnly(p))
+            .sort((a, b) => (a.pending ? 1 : 0) - (b.pending ? 1 : 0));
+          // 다녀온 곳(방문 기록)은 칸엔 안 띄우고 날짜를 눌렀을 때 그날 창에서만
+          const items = shown.map((p) => ({ k: p.pending ? 'plan pending' : 'plan', t: p.title })); // 칸이 좁아 💌 대신 분홍 테두리로만
           // 개인 일정: 칸에선 사람 색 점만 (.cal-personal). 내용은 날짜를 누르면
           const personal = ps.filter((p) => p.for_user).map((p) => {
             const m = members.find((x) => x.user_id === p.for_user);
@@ -785,6 +849,7 @@ export default function CalendarView({ coupleId, userId, members, places, nextDa
           shiftWorkerIds={shiftWorkers.map((m) => m.user_id)}
           baseOf={Object.fromEntries(Object.entries(anchors).map(([u, a]) => [u, a ? cycleKind(a, openDay) : null]))}
           shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} specials={specialsOf(openDay)}
+          dayVisits={visitsOnDay(visits, places, openDay)}
           nextDate={nextDate} onClose={() => setOpenDay(null)} onChanged={load}
           onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} toast={toast} />
       )}

@@ -5,6 +5,7 @@ import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
+import { saveLastPos } from './lastPos';
 
 function Card({ p, onSelect, dist }) {
   const t = THEMES[p.theme] || THEMES.etc;
@@ -87,7 +88,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
     if (!navigator.geolocation) { setLocErr('이 브라우저는 위치를 지원하지 않아요'); return; }
     setLocErr('');
     navigator.geolocation.getCurrentPosition(
-      (pos) => setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (pos) => { const p = { lat: pos.coords.latitude, lng: pos.coords.longitude }; setMe(p); saveLastPos(p); },
       () => setLocErr('위치 권한을 허용해야 가까운 순으로 볼 수 있어요'),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
     );

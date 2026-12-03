@@ -33,10 +33,11 @@ button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-wei
 .mem-item:active { background: var(--bg2); }
 .mem-day { width: 47px; flex: none; font-size: 12px; color: var(--sub); text-align: right; white-space: nowrap; letter-spacing: -0.3px; }
 .mem-dot { position: relative; z-index: 1; width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 16px; box-shadow: 0 0 0 3px #fff; }
-/* 위시·티켓·데이트·일정: 장소 테마 아이콘처럼 선 아이콘 + 연한 색 동그라미 */
-.mem-dot .ico { width: 17px; height: 17px; stroke-width: 2.2; }
-.mem-dot.wish { background: #f3f0ff; color: #7048e8; }
-.mem-dot.ticket { background: #fff4e6; color: #f08c00; }
+/* 위시·티켓·데이트·일정: 장소 테마 아이콘처럼 선 아이콘 + 연한 색 동그라미
+   (mem-k-*: 전역 .wish 카드 스타일과 겹치지 않게 접두어) */
+.mem-dot .ico { display: block; width: 17px; height: 17px; stroke-width: 2.2; }
+.mem-dot.mem-k-wish { background: #f3f0ff; color: #7048e8; }
+.mem-dot.mem-k-ticket { background: #fff4e6; color: #f08c00; }
 .mem-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .mem-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mem-name.clamp { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -50,8 +51,7 @@ button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-wei
 
 /* 하루 묶음: 하루 사이 간격, 하트 찍은 날 */
 .mem-dayblock + .mem-dayblock { margin-top: 4px; }
-.mem-heart { display: block; font-size: 10px; line-height: 1.2; margin-top: 1px; }
 .mem-day { align-self: flex-start; padding-top: 9px; }
-.mem-dot.date { background: #fff0f6; color: #e64980; }
-.mem-dot.plan { background: #e7f5ff; color: #1c7ed6; }
+.mem-dot.mem-k-date { background: #fff0f6; color: #e64980; }
+.mem-dot.mem-k-plan { background: #e7f5ff; color: #1c7ed6; }
 .mem-score { font-size: 12px; font-weight: 700; color: #e09a00; font-variant-numeric: tabular-nums; }
