@@ -262,7 +262,12 @@ a { color: inherit; text-decoration: none; }
 .visit-row-review { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .visit-more { width: 100%; padding: 8px 0 2px; font-size: 13px; color: #2f9e5b; font-weight: 600; border-top: 1px solid #dff3e7; }
 .visit-n { color: #2f9e5b; font-weight: 700; }
-.star-pick { display: flex; align-items: center; gap: 4px; }
+.star-pick { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+/* 별 옆 [− 3.8점 ＋]: 0.1점씩 */
+.star-fine { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; padding: 2px; border-radius: 16px; background: var(--bg2); }
+.star-step { width: 30px; height: 30px; border-radius: 50%; font-size: 17px; line-height: 1; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.star-step:disabled { opacity: .35; box-shadow: none; }
+.star-val { min-width: 52px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .star.big { font-size: 34px; }
 .star .half { position: absolute; top: 0; bottom: 0; width: 50%; padding: 0; background: none; }
 .star .half.left { left: 0; }

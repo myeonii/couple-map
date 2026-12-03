@@ -351,7 +351,7 @@ function BookingChip({ b, onClick }) {
 
 // focusWishId: 다른 화면(캘린더 우리 일정)에서 눌러 들어온 위시 → 불러오면 그 위시 상세를 바로 엶
 export default function WishView({ coupleId, userId, members, places, onOpenPlace, onPlaceAdded, toast, switcher,
-  bookings = [], onReloadBookings, focusWishId, onFocused, addSignal, resetSignal }) {
+  bookings = [], onReloadBookings, focusWishId, onFocused, addSignal, resetSignal, initialView = 'todo' }) {
   const [bookingSheet, setBookingSheet] = useState(null);
   // 하단 ＋ → 다른 탭처럼 아래에서 위시 등록 창 (화면 위 입력칸으로 바로 쓰는 것도 그대로)
   const [composing, setComposing] = useState(false);
@@ -359,7 +359,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const bookingsOf = (wid) => bookings.filter((b) => b.wish_id === wid);
   const [wishes, setWishes] = useState([]);
   const [loaded, setLoaded] = useState(false);
-  const [view, setView] = useState('todo');
+  const [view, setView] = useState(initialView); // todo | done (추억에서 '위시 해봤어요'를 누르고 오면 done)
   const [tag, setTag] = useState('all'); // 태그 칩 (#여행 등)
   const [tagSheet, setTagSheet] = useState(false); // '태그 전부' 창
   const [draft, setDraft] = useState('');

@@ -49,6 +49,7 @@ export default function Home() {
   const [bookings, setBookings] = useState([]);
   const [bookingsLoaded, setBookingsLoaded] = useState(false);
   const [planMode, setPlanMode] = useState('wish'); // 위시 탭 안: wish | booking
+  const [wishStart, setWishStart] = useState('todo'); // 위시 탭을 열 때 처음 보일 쪽 (추억 '위시 해봤어요'를 누르면 done)
   const [focusWishId, setFocusWishId] = useState(null); // 캘린더에서 눌러 열 위시
   const [selectedId, setSelectedId] = useState(null);
   const [visiting, setVisiting] = useState(null); // 방문 기록 시트: { placeId, visit } (visit 없으면 새로 쌓기)
@@ -219,7 +220,7 @@ export default function Home() {
           <WishView coupleId={couple.id} userId={session.user.id} members={members} places={places} toast={toast}
             onPlaceAdded={loadPlaces} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher}
             bookings={bookings} onReloadBookings={loadBookings}
-            focusWishId={focusWishId} onFocused={clearFocusWish} addSignal={addSignal} resetSignal={wishReset} />
+            focusWishId={focusWishId} onFocused={clearFocusWish} addSignal={addSignal} resetSignal={wishReset} initialView={wishStart} />
         ) : (
           <BookingView coupleId={couple.id} bookings={bookings} loaded={bookingsLoaded} places={places} toast={toast}
             onReload={loadBookings} onOpenPlace={(p) => setSelectedId(p.id)} switcher={switcher} addSignal={addSignal} />
@@ -229,7 +230,10 @@ export default function Home() {
         <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings}
           onOpenPlace={(p) => setSelectedId(p.id)}
           onOpenWish={(id) => { setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }}
-          onOpenTickets={() => { setPlanMode('booking'); setTab('wish'); }} />
+          onOpenTickets={() => { setPlanMode('booking'); setTab('wish'); }}
+          onOpenCalendar={() => setTab('calendar')}
+          onOpenVisited={() => { setMapTheme('all'); setFilters({ ...DEFAULT_FILTERS, status: 'visited' }); setListKey((n) => n + 1); showPlaces('list'); }}
+          onOpenDoneWishes={() => { setPlanMode('wish'); setWishStart('done'); setTab('wish'); }} />
       )}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}
@@ -266,6 +270,7 @@ export default function Home() {
         <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => {
           // 위시 탭을 누르면 처음 상태로: 티켓 말고 위시 · 하고 싶은 것 · 태그 전체
           setPlanMode('wish');
+          setWishStart('todo');
           setWishReset((n) => n + 1);
           setTab('wish');
         }}>

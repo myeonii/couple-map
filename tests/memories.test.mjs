@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, summarize, monthLabel } from '../lib/memories.js';
+import { visitsOrLegacy, buildTimeline, groupByDay, timelineYears, inYear, groupByMonth, summarize, monthLabel } from '../lib/memories.js';
 
 const places = [
   { id: 'p1', name: '성수 감자탕', theme: 'food', region_sido: '서울', region_sigungu: '성동구', status: 'visited', visited_on: '2026-11-02', rating: 4.5, review: '맛있다', created_at: '2026-01-01T00:00:00Z' },
@@ -71,4 +71,36 @@ test('월 이름: 올해면 월만', () => {
   assert.equal(monthLabel('2026-11', '2026'), '11월');
   assert.equal(monthLabel('2025-03', '2026'), '2025년 3월');
   assert.equal(monthLabel(null, '2026'), '날짜 없음');
+});
+
+const plans = [
+  { id: 'd1', day: '2026-11-02', title: '데이트', is_date: true, created_at: '2026-10-30T00:00:00Z' },   // 감자탕 간 날
+  { id: 'd2', day: '2026-11-07', title: '데이트', is_date: true, created_at: '2026-11-01T00:00:00Z' },   // 배달 시켜 먹은 날 (장소·위시 없음)
+  { id: 'p1', day: '2026-11-07', title: '넷플릭스 정주행', is_date: false, created_at: '2026-11-01T00:00:00Z' },
+  { id: 'me', day: '2026-11-08', title: '야간 근무', is_date: false, for_user: 'u1', created_at: '2026-11-01T00:00:00Z' }, // 한 사람 일정
+  { id: 'pp', day: '2026-11-09', title: '전시 볼래?', is_date: false, pending: true, created_at: '2026-11-01T00:00:00Z' }, // 제안
+  { id: 'fu', day: '2026-12-25', title: '데이트', is_date: true, created_at: '2026-11-01T00:00:00Z' },   // 아직 안 온 날
+];
+
+test('캘린더: 지난 데이트 날·같이 한 일정만 (한 사람 일정·제안·앞으로 올 날은 빼고)', () => {
+  const t = buildTimeline({ plans, today: '2026-12-03' });
+  assert.deepEqual(t.map((i) => i.key), ['p-d2', 'p-p1', 'p-d1']);
+  assert.deepEqual(t.map((i) => i.kind), ['date', 'plan', 'date']);
+});
+
+test('하루씩 묶기: 같은 날은 데이트·일정 → 다녀온 곳 순, 하트 찍은 날 표시', () => {
+  const t = buildTimeline({ visits, places, wishes, bookings, plans, today: '2026-12-03' });
+  const days = groupByDay(inYear(t, '2026'));
+  const nov2 = days.find((d) => d.date === '2026-11-02');
+  assert.deepEqual(nov2.items.map((i) => i.key), ['p-d1', 'v-v1']);
+  assert.equal(nov2.isDate, true);
+  const nov7 = days.find((d) => d.date === '2026-11-07');
+  assert.deepEqual(nov7.items.map((i) => i.kind), ['date', 'plan']);
+  assert.equal(days.find((d) => d.date === '2026-11-20').isDate, false);
+});
+
+test('만난 날: 서로 다른 날짜 수 (해본 날 안 적은 위시는 안 침)', () => {
+  const t = buildTimeline({ visits, places, wishes, bookings, plans, today: '2026-12-03' });
+  // 2026: 11-02(데이트+감자탕) 11-07(배달) 11-10(위시) 11-15(티켓) 11-20(블루보틀) / 09-03 위시는 날짜 없어서 빼고
+  assert.equal(summarize(inYear(t, '2026')).days, 5);
 });

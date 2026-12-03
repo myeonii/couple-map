@@ -24,9 +24,10 @@ test('방문 요약: 횟수·평균·최근 날짜·최근 한줄평', () => {
   assert.equal(summarizeVisits([v('a', null, 4), v('b', null, 4.5), v('c', null, 4.5)]).avg, 4.3);
 });
 
-test('places 요약 칸: 별점은 0.5 단위', () => {
+test('places 요약 칸: 별점은 평균을 0.1 단위로', () => {
   assert.deepEqual(placePatchFrom([v('a', '2026-05-01', 4), v('b', '2026-06-01', 4.5), v('c', '2026-07-01', 4.5)]),
-    { visited_on: '2026-07-01', rating: 4.5, review: null });
+    { visited_on: '2026-07-01', rating: 4.3, review: null });
+  assert.equal(placePatchFrom([v('a', '2026-05-01', 3.8)]).rating, 3.8);
   assert.deepEqual(placePatchFrom([]), { visited_on: null, rating: null, review: null });
 });
 

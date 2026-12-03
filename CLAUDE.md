@@ -19,8 +19,8 @@
 - 맨 아래에 이미 붙은 블록: '제안'(plans.pending), '방문 기록 쌓기'(visits 테이블 + 예전 places의 별점·리뷰를 첫 방문 기록으로 옮기기), '위시 메모'(wishes.memo).
 
 ## 방문 기록 (visits)
-- 같은 장소를 또 가면 visits에 한 줄씩 쌓인다(날짜·별점 0.5 단위·한줄평 100자).
-- `places.visited_on·rating·review`는 이제 **요약 칸**: VisitSheet가 기록을 저장·수정·삭제할 때마다 `lib/visits.js`의 `placePatchFrom()`으로 최근 날짜·평균 별점(0.5 반올림)·최근 한줄평을 places에 다시 써 둔다. 목록·지도는 이 요약 칸을 읽는다.
+- 같은 장소를 또 가면 visits에 한 줄씩 쌓인다(날짜·별점 0.1 단위(별 반쪽 누르기 + −·＋로 0.1씩)·한줄평 100자).
+- `places.visited_on·rating·review`는 이제 **요약 칸**: VisitSheet가 기록을 저장·수정·삭제할 때마다 `lib/visits.js`의 `placePatchFrom()`으로 최근 날짜·평균 별점(소수 한 자리)·최근 한줄평을 places에 다시 써 둔다. 목록·지도는 이 요약 칸을 읽는다.
 - 방문 기록을 바꾸는 코드를 새로 만들면 places 요약도 같이 맞출 것.
 
 ## 구조
@@ -31,7 +31,7 @@
   - HomeHeader(타이틀·○일·다음 데이트·포스트잇), EasterArt(제목 옆 그림: 두 번 누르면 말풍선, 5번 빠르게 누르면 하트 비)
   - ListView(한 화면 필터·지역 묶음·내 주변·🔍 찾기: 찾는 동안 지역·다녀온 곳 무시, 테마만 따름), Filters, ViewSwitch(장소 탭 [지도|목록])
   - WishView, BookingView(티켓), PlacePicker(위시·일정에 장소 연결), TagTextarea·AutoTextarea
-  - MemoryView(추억 탭: 연도 칩·'올해 우리는' 요약·달마다 묶은 타임라인. 다녀온 기록·해본 위시·다 쓴 티켓을 모음, 계산은 `lib/memories.js`)
+  - MemoryView(추억 탭: 연도 칩·'올해 우리는' 요약(만난 날·다녀온 곳·해본 위시, 누르면 캘린더·목록 다녀온 곳·위시 해본 것으로)·달마다, 하루씩 묶은 타임라인. 캘린더 지난 데이트 날(하트)·같이 한 일정·다녀온 기록·해본 위시·다 쓴 티켓을 모음, 계산은 `lib/memories.js`), VisitPickSheet(추억 ＋: 내 근처 저장한 곳 → 방문 기록)
   - CalendarView: 달력(좌우로 밀어 달 넘김), 공휴일, 둘의 근무(모닝·야간·비·휴가·대근), 일정·제안, 둘 다 쉬는 날
   - DetailSheet(장소 상세: 읽기/수정 분리), VisitSheet(방문 기록 추가·수정), AddSheet(장소 추가, 카카오맵 링크·붙여넣기 해석), CourseSheet(핀 카드 '🧭 코스': 근처 식사→카페→놀거리 잇기)
   - Settings(커플 정보·비밀번호·나가기), Auth, Sheet(바텀시트 공통), InstaLinks, ThemeIcon, TabIcon, useAddSignal

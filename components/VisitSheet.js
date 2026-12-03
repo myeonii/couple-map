@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { todayYmd, formatYmd } from '@/lib/dday';
 import Sheet from './Sheet';
-import { placePatchFrom } from '@/lib/visits';
+import { placePatchFrom, roundHalf } from '@/lib/visits';
 
-// 별 하나가 얼마나 찼는지 (0, 0.5, 1)
+// 별 하나가 얼마나 찼는지 (0 ~ 1, 3.8점이면 네 번째 별이 0.8만큼)
 const fillOf = (value, i) => Math.max(0, Math.min(1, value - i));
 
-// 0.5점 단위 별 표시: ★★★★☆ (반 별 포함)
+// 별 표시: ★★★★☆ (3.8처럼 소수점이면 그만큼만 칠함)
 export function Stars({ value, size = 13 }) {
   const v = Number(value) || 0;
   if (!v) return null;
@@ -22,8 +22,11 @@ export function Stars({ value, size = 13 }) {
 }
 
 // 별 왼쪽 반을 누르면 0.5, 오른쪽 반을 누르면 1점. 같은 점수를 다시 누르면 지우기
+// 옆 [− 3.5 ＋]로 0.1점씩 더 섬세하게 (3.8점처럼). 별을 먼저 골라야 켜짐
+const STEP_HINT = '별을 누른 뒤 −·＋로 0.1점씩';
 function StarPicker({ value, onChange }) {
   const pick = (n) => onChange(value === n ? 0 : n);
+  const step = (d) => onChange(Math.min(5, Math.max(0.1, Math.round((value + d) * 10) / 10)));
   return (
     <div className="star-pick">
       {[0, 1, 2, 3, 4].map((i) => (
@@ -33,7 +36,11 @@ function StarPicker({ value, onChange }) {
           <button className="half right" aria-label={`${i + 1}점`} onClick={() => pick(i + 1)} />
         </span>
       ))}
-      <span className="hint" style={{ margin: '0 0 0 8px' }}>{value ? `${value}점` : '선택 안 함'}</span>
+      <span className="star-fine" title={STEP_HINT}>
+        <button className="star-step" disabled={!value || value <= 0.1} onClick={() => step(-0.1)} aria-label="0.1점 내리기">−</button>
+        <span className="star-val">{value ? `${value.toFixed(1)}점` : '선택 안 함'}</span>
+        <button className="star-step" disabled={!value || value >= 5} onClick={() => step(0.1)} aria-label="0.1점 올리기">＋</button>
+      </span>
     </div>
   );
 }
@@ -71,8 +78,13 @@ export default function VisitSheet({ place, visit = null, visits = [], visitsRea
 
   // 바뀐 기록 목록으로 장소 요약 칸 맞추기
   async function syncPlace(next) {
-    const patch = { status: 'visited', ...placePatchFrom(next) };
-    const { error } = await supabase.from('places').update(patch).eq('id', place.id);
+    let patch = { status: 'visited', ...placePatchFrom(next) };
+    let { error } = await supabase.from('places').update(patch).eq('id', place.id);
+    // '별점 0.1 단위' 블록을 아직 안 돌린 DB: 요약 별점만 예전처럼 0.5 단위로 맞춰 다시
+    if (error && /rating_check/.test(error.message) && patch.rating != null) {
+      patch = { ...patch, rating: roundHalf(patch.rating) };
+      ({ error } = await supabase.from('places').update(patch).eq('id', place.id));
+    }
     if (error) throw error;
     return patch;
   }
@@ -101,7 +113,9 @@ export default function VisitSheet({ place, visit = null, visits = [], visitsRea
       const patch = await syncPlace(next);
       onSaved(visit ? '기록을 고쳤어요' : already ? `${next.length}번째 방문을 남겼어요 🎉` : `'${place.name}' 다녀옴 🎉`, patch);
     } catch (error) {
-      setErr(/visits/.test(error.message) ? VISITS_HINT
+      setErr(/rating_check/.test(error.message)
+        ? "별점을 0.1 단위로 저장하려면 schema.sql 맨 아래 '별점 0.1 단위' 블록을 실행해 주세요"
+        : /visits/.test(error.message) ? VISITS_HINT
         : /visited_on|rating|review|smallint|integer/.test(error.message)
           ? 'DB 설정이 아직 안 됐어요. schema.sql 맨 아래 \'다녀온 기록\'·\'별점 0.5점\' 블록을 실행해 주세요' : error.message);
     } finally {

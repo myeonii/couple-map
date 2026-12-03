@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, summarize, monthLabel } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
+import TabIcon from './TabIcon';
 import { Stars } from './VisitSheet';
 import './MemoryView.css';
 
@@ -18,19 +19,24 @@ const dayLabel = (ymd) => {
 
 const PAGE_MONTHS = 3; // 처음에 보여 줄 달 수 ('지난 달 더 보기'로 같은 만큼씩 더)
 
-// 추억 탭: 위에 '올해 우리는' 요약, 아래에 다녀온 곳·해본 위시·다 쓴 티켓을 달마다 묶은 타임라인
-export default function MemoryView({ places, visits, bookings, onOpenPlace, onOpenWish, onOpenTickets }) {
-  // 해본 위시는 여기서만 써서 이 화면이 열릴 때 읽음
+// 추억 탭: 위에 '올해 우리는' 요약, 아래에 만난 날·다녀온 곳·해본 위시·다 쓴 티켓을 하루씩, 달마다 묶은 타임라인
+// 캘린더 하트(데이트 날)·같이 한 일정도 넣어서 장소·위시 없이 만난 날(배달 시켜 먹은 날 등)도 남음
+export default function MemoryView({ places, visits, bookings, onOpenPlace, onOpenWish, onOpenTickets, onOpenVisited, onOpenDoneWishes, onOpenCalendar }) {
+  // 해본 위시·캘린더 일정은 여기서만 써서 이 화면이 열릴 때 읽음
   const [wishes, setWishes] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const today = todayYmd();
   useEffect(() => {
     supabase.from('wishes').select('id, content, done, done_on, updated_at').eq('done', true)
       .then(({ data }) => setWishes(data || []));
-  }, []);
+    supabase.from('plans').select('*').lte('day', today)
+      .then(({ data }) => setPlans(data || []));
+  }, [today]);
 
-  const thisYear = todayYmd().slice(0, 4);
+  const thisYear = today.slice(0, 4);
   const all = useMemo(
-    () => buildTimeline({ visits: visitsOrLegacy(visits, places), places, wishes, bookings }),
-    [visits, places, wishes, bookings],
+    () => buildTimeline({ visits: visitsOrLegacy(visits, places), places, wishes, bookings, plans, today }),
+    [visits, places, wishes, bookings, plans, today],
   );
   const years = timelineYears(all);
   const [picked, setPicked] = useState(null); // null = 올해 기록이 있으면 올해, 없으면 전체
@@ -42,7 +48,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
   useEffect(() => { setShown(PAGE_MONTHS); }, [year]);
 
   const heroTitle = year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
-  const yearChips = [...years.map((y) => [y, y === thisYear ? `올해` : `${y}`]), ['all', '전체']];
+  const yearChips = [...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
 
   return (
     <div className="screen">
@@ -62,19 +68,20 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
           <div className="mem-none">
             <div className="mem-none-big">📔</div>
             아직 쌓인 추억이 없어요<br />
-            다녀온 곳에 &lsquo;다녀옴&rsquo;을 누르거나 위시를 &lsquo;해봤어요&rsquo;로 바꾸면 여기 모여요
+            캘린더에 데이트 날을 찍거나 ＋로 다녀온 곳을 남기면 여기 모여요
           </div>
         ) : (
           <>
             <div className="mem-hero">
               <div className="mem-hero-title">{heroTitle}</div>
-              {/* 곳 = 서로 다른 장소 수, 같은 곳 또 간 건 아래 작은 글씨로만 */}
+              {/* 숫자를 누르면 그 내용으로: 만난 날 → 캘린더, 다녀온 곳 → 목록 '다녀온 곳', 위시 → 위시 '해본 것' */}
               <div className="mem-stats">
-                <div>
+                <button onClick={onOpenCalendar}><b>{s.days}<small>일</small></b><span>만났어요</span></button>
+                <button onClick={onOpenVisited}>
                   <b>{s.places}<small>곳</small></b><span>다녀왔어요</span>
                   {s.visits > s.places && <span className="mem-stat-sub">또 간 것까지 {s.visits}번</span>}
-                </div>
-                <div><b>{s.wishes}<small>개</small></b><span>위시 해봤어요</span></div>
+                </button>
+                <button onClick={onOpenDoneWishes}><b>{s.wishes}<small>개</small></b><span>위시 해봤어요</span></button>
               </div>
               {(s.best || s.topArea) && (
                 <div className="mem-facts">
@@ -95,14 +102,20 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
             </div>
 
             {items.length === 0 && <div className="mem-none small">이 해에는 아직 기록이 없어요</div>}
-            {months.slice(0, shown).map((g) => (
-              <section key={g.month || 'none'} className="mem-month">
-                <div className="mem-month-title"><span>{monthLabel(g.month, thisYear)}</span><span className="mem-month-n">{g.items.length}</span></div>
-                <div className="mem-line">
-                  {g.items.map((i) => <Item key={i.key} i={i} onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} onOpenTickets={onOpenTickets} />)}
-                </div>
-              </section>
-            ))}
+            {months.slice(0, shown).map((g) => {
+              const days = groupByDay(g.items);
+              return (
+                <section key={g.month || 'none'} className="mem-month">
+                  <div className="mem-month-title"><span>{monthLabel(g.month, thisYear)}</span>{g.month && <span className="mem-month-n">{days.length}일</span>}</div>
+                  <div className="mem-line">
+                    {days.map((d) => (
+                      <Day key={d.date || 'none'} d={d} onOpenPlace={onOpenPlace} onOpenWish={onOpenWish}
+                        onOpenTickets={onOpenTickets} onOpenCalendar={onOpenCalendar} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
             {months.length > shown && (
               <button className="btn block mem-more" onClick={() => setShown((n) => n + PAGE_MONTHS)}>지난 달 더 보기</button>
             )}
@@ -113,18 +126,49 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
   );
 }
 
-function Item({ i, onOpenPlace, onOpenWish, onOpenTickets }) {
-  const day = dayLabel(i.date);
+const isPlainDate = (p) => !p.title || p.title.trim() === '데이트';
+
+// 하루: 날짜는 첫 줄에만. 하트 찍은 날은 날짜 아래 💕
+// 제목이 그냥 '데이트'인 하트는 따로 줄을 안 만듦 (그날 다른 기록이 없을 때만 '만났어요' 한 줄)
+function Day({ d, onOpenPlace, onOpenWish, onOpenTickets, onOpenCalendar }) {
+  const rows = d.items.filter((i) => !(i.kind === 'date' && isPlainDate(i.plan) && d.items.length > 1));
+  return (
+    <div className="mem-dayblock">
+      {rows.map((i, n) => (
+        <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} heart={n === 0 && d.isDate}
+          onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} onOpenTickets={onOpenTickets} onOpenCalendar={onOpenCalendar} />
+      ))}
+    </div>
+  );
+}
+
+function Item({ i, day, heart, onOpenPlace, onOpenWish, onOpenTickets, onOpenCalendar }) {
+  const dayCol = <span className="mem-day">{day}{heart && <span className="mem-heart">💕</span>}</span>;
+  if (i.kind === 'date' || i.kind === 'plan') {
+    const plain = i.kind === 'date' && isPlainDate(i.plan);
+    return (
+      <button className="mem-item" onClick={onOpenCalendar}>
+        {dayCol}
+        <span className={`mem-dot ${i.kind}`}><TabIcon name={i.kind === 'date' ? 'heart' : 'calendar'} /></span>
+        <span className="mem-body">
+          <span className="mem-name">{plain ? '만났어요' : i.plan.title}</span>
+        </span>
+      </button>
+    );
+  }
   if (i.kind === 'visit') {
     const t = THEMES[i.place.theme] || THEMES.etc;
     return (
       <button className="mem-item" onClick={() => onOpenPlace(i.place)}>
-        <span className="mem-day">{day}</span>
+        {dayCol}
         <span className="mem-dot" style={{ background: `linear-gradient(${t.color}22, ${t.color}22), #fff` }}><ThemeIcon theme={i.place.theme} size={17} /></span>
         <span className="mem-body">
           <span className="mem-name">{i.place.name}</span>
           {(i.rating || i.review) && (
-            <span className="mem-sub">{i.rating ? <Stars value={i.rating} size={11} /> : null}{i.review && <span className="mem-review">{i.review}</span>}</span>
+            <span className="mem-sub">
+              {i.rating ? <><Stars value={i.rating} size={11} /><span className="mem-score">{i.rating.toFixed(1)}</span></> : null}
+              {i.review && <span className="mem-review">{i.review}</span>}
+            </span>
           )}
         </span>
       </button>
@@ -133,23 +177,17 @@ function Item({ i, onOpenPlace, onOpenWish, onOpenTickets }) {
   if (i.kind === 'wish') {
     return (
       <button className="mem-item" onClick={() => onOpenWish(i.wish.id)}>
-        <span className="mem-day">{day}</span>
-        <span className="mem-dot wish">✍️</span>
-        <span className="mem-body">
-          <span className="mem-name clamp">{i.wish.content}</span>
-          <span className="mem-sub">위시 해봤어요</span>
-        </span>
+        {dayCol}
+        <span className="mem-dot wish"><TabIcon name="wish" /></span>
+        <span className="mem-body"><span className="mem-name clamp">{i.wish.content}</span></span>
       </button>
     );
   }
   return (
     <button className="mem-item" onClick={onOpenTickets}>
-      <span className="mem-day">{day}</span>
-      <span className="mem-dot ticket">🎫</span>
-      <span className="mem-body">
-        <span className="mem-name">{i.ticket.title}</span>
-        <span className="mem-sub">티켓</span>
-      </span>
+      {dayCol}
+      <span className="mem-dot ticket"><TabIcon name="ticket" /></span>
+      <span className="mem-body"><span className="mem-name">{i.ticket.title}</span></span>
     </button>
   );
 }

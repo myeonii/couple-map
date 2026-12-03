@@ -52,7 +52,7 @@ create table if not exists public.places (
   memo           text,
   insta_urls     text[] not null default '{}',
   visited_on     date,               -- 다녀온 날
-  rating         numeric(2,1),       -- 별점 0.5 ~ 5.0 (0.5 단위)
+  rating         numeric(2,1),       -- 별점 0.1 ~ 5.0 (0.1 단위, 예: 3.8)
   review         text check (char_length(review) <= 100),
   created_by     uuid references auth.users(id) on delete set null,
   created_at     timestamptz not null default now()
@@ -166,11 +166,11 @@ alter table public.plans    add column if not exists is_date boolean not null de
 alter table public.plans    add column if not exists place_ids uuid[] not null default '{}';
 alter table public.plans    add column if not exists wish_ids uuid[] not null default '{}';
 
--- 별점: 0.5 단위 (예전 정수 칸이면 바꿈)
+-- 별점: 0.1 단위 (예전 정수 칸이면 바꿈. numeric(2,1)이라 소수 한 자리까지)
 alter table public.places drop constraint if exists places_rating_check;
 alter table public.places alter column rating type numeric(2,1) using rating::numeric;
 alter table public.places add constraint places_rating_check
-  check (rating between 0.5 and 5 and rating * 2 = floor(rating * 2));
+  check (rating is null or rating between 0.1 and 5);
 
 -- 티켓 종류·방식
 alter table public.bookings drop constraint if exists bookings_kind_check;
@@ -426,7 +426,7 @@ create table if not exists public.visits (
   couple_id   uuid not null references public.couples(id) on delete cascade,
   place_id    uuid not null references public.places(id) on delete cascade,
   visited_on  date,
-  rating      numeric(2,1) check (rating is null or (rating between 0.5 and 5 and rating * 2 = floor(rating * 2))),
+  rating      numeric(2,1) check (rating is null or rating between 0.1 and 5),  -- 0.1 단위 (예: 3.8)
   review      text check (char_length(review) <= 100),
   created_by  uuid default auth.uid() references auth.users(id) on delete set null,
   created_at  timestamptz not null default now()
@@ -457,3 +457,14 @@ where p.status = 'visited'
 --   위시마다 따로 적어 두는 메모 (장소 메모·티켓 메모와 같은 칸)
 -- =========================================================
 alter table public.wishes add column if not exists memo text;
+
+-- =========================================================
+-- 별점 0.1 단위 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   3.8점처럼 소수 한 자리까지 (예전엔 0.5 단위만). 장소 요약 별점도 평균을 0.1 단위로
+-- =========================================================
+alter table public.places drop constraint if exists places_rating_check;
+alter table public.places add constraint places_rating_check
+  check (rating is null or rating between 0.1 and 5);
+alter table public.visits drop constraint if exists visits_rating_check;
+alter table public.visits add constraint visits_rating_check
+  check (rating is null or rating between 0.1 and 5);
