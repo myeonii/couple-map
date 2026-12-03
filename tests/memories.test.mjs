@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visitsOrLegacy, buildTimeline, groupByDay, planCoversPlace, visitsOnDay, timelineYears, inYear, groupByMonth, summarize, monthLabel } from '../lib/memories.js';
+import { visitsOrLegacy, buildTimeline, groupByDay, planCoversPlace, visitsOnDay, timelineYears, inYear, groupByMonth, summarize, monthLabel, pickMemory, memoryLine } from '../lib/memories.js';
 
 const places = [
   { id: 'p1', name: '성수 감자탕', theme: 'food', region_sido: '서울', region_sigungu: '성동구', status: 'visited', visited_on: '2026-11-02', rating: 4.5, review: '맛있다', created_at: '2026-01-01T00:00:00Z' },
@@ -132,4 +132,27 @@ test('그날 다녀온 곳: 날짜 맞는 기록만, 지운 장소는 빼고', (
   assert.deepEqual(r.map((x) => x.place.id), ['p1']);
   assert.deepEqual(visitsOnDay(visits, places, '2026-10-01'), []); // v4는 지운 장소
   assert.deepEqual(visitsOnDay(null, places, '2026-11-02'), []);
+});
+
+test('추억 꺼내기: N년 전 오늘이 있으면 그것, 없으면 날짜 있는 것 중 (짐작한 날짜·앞으로 올 날은 빼고)', () => {
+  const place = { id: 'p1', name: '라멘집' };
+  const items = [
+    { kind: 'visit', date: '2026-05-01', place, review: '국물 최고' },
+    { kind: 'wish', date: '2026-04-01', approx: true, wish: { content: '캠핑 #여행' } },
+    { kind: 'date', date: '2025-12-03', plan: { title: '데이트' } },
+    { kind: 'plan', date: '2027-01-01', plan: { title: '여행' } },
+    { kind: 'ticket', date: null, ticket: { title: '공연' } },
+  ];
+  assert.equal(pickMemory(items, '2026-12-03', () => 0.99).kind, 'date'); // 1년 전 오늘 먼저
+  assert.equal(pickMemory(items, '2026-12-04', () => 0.99).date, '2025-12-03');
+  assert.equal(pickMemory(items, '2026-12-04', () => 0).kind, 'visit');
+  assert.equal(pickMemory([], '2026-12-03'), null);
+});
+
+test('추억 꺼내기 문구: 날짜 표현과 종류별 한 줄 (위시 태그는 뺌)', () => {
+  const t = '2026-12-03';
+  assert.equal(memoryLine({ kind: 'date', date: '2025-12-03', plan: { title: '데이트' } }, t), '1년 전 오늘, 우리 만났던 날이에요 💕');
+  assert.equal(memoryLine({ kind: 'visit', date: '2026-05-01', place: { name: '라멘집' }, review: '국물 최고' }, t), '5월 1일, 📍 라멘집 갔던 거 기억나요? "국물 최고"');
+  assert.equal(memoryLine({ kind: 'wish', date: '2025-04-02', wish: { content: '캠핑 #여행' } }, t), '2025년 4월 2일, ✍️ 캠핑 해 봤어요');
+  assert.equal(memoryLine({ kind: 'plan', date: '2026-11-30', plan: { title: '집들이' } }, t), '11월 30일, 🗓️ 집들이 했던 날이에요');
 });

@@ -15,7 +15,6 @@
 .places-list-filter .list-filter-row { margin-bottom: 0; }
 .places-list-filter .region-select { flex: 0 1 auto; }
 .places-list-tools { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 18px 0 20px; height: 40px; margin-bottom: -6px; }
-.places-list-tools .places-rabbit { width: 30px; height: 43px; flex: none; margin: 0; }
 @media (min-width: 900px) {
   .places-list-scroll > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 }

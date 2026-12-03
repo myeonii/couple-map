@@ -4,7 +4,6 @@ import { THEMES, distanceKm, formatDistance, searchPlaces } from '@/lib/places';
 import { ThemeChips } from './Filters';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon from './ThemeIcon';
-import EasterArt from './EasterArt';
 import { saveLastPos } from './lastPos';
 
 function Card({ p, onSelect, dist }) {
@@ -54,15 +53,8 @@ const PAGE = 5;  // 목록 처음에 보여 줄 장소 수
 const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 
 // header가 있으면 지도 화면과 같은 위쪽(헤더 + 테마 칩 + [지도|목록])을 쓰고, 그 아래 지역 줄·목록만 스크롤
-export default function ListView({ places, allPlaces, filters, setFilters, onSelect, viewSwitch, header }) {
+export default function ListView({ places, allPlaces, filters, setFilters, onSelect, viewSwitch, header, subChips }) {
   const set = (patch) => setFilters({ ...filters, ...patch });
-  // 토끼를 누르면: 가고싶은 곳 하나 랜덤 뽑기 → 누르면 지도로
-  const pickToday = () => {
-    const want = allPlaces.filter((p) => p.status !== 'visited');
-    if (!want.length) return { text: '아직 가고싶은 곳이 없어요. ＋로 하나 담아 볼까요?' };
-    const p = want[Math.floor(Math.random() * want.length)];
-    return { text: `우사기 pick! 📍 ${p.name}`, action: { label: '보러 가기', onClick: () => onSelect(p) } };
-  };
   const visited = filters.status === 'visited';
   const wantNear = filters.sido === 'near' && !visited; // 다녀온 곳은 최근 순이라 위치 불필요
   const [me, setMe] = useState(null);         // { lat, lng }
@@ -225,10 +217,11 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
     <div className="screen home-screen">
       {header}
       <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme: theme === filters.theme ? 'all' : theme })} className="home-chips" />
+      {subChips /* 음식점일 때 한식·술집… */}
       {viewSwitch}
       <div className="places-list-scroll">
         <div className={`places-list-filter ${results ? 'dim' : ''}`}>{filterRow}</div>
-        {/* 얇은 아랫줄: 왼쪽 🔍·모두 접기(🔍를 누르면 입력창으로 펼쳐짐), 오른쪽 토끼(목록 위에 앉아 있는 느낌) */}
+        {/* 얇은 아랫줄: 🔍·모두 접기 (🔍를 누르면 입력창으로 펼쳐짐) */}
         <div className="places-list-tools">
           {searchOpen ? (
             <div className="place-search">
@@ -243,9 +236,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
               <button className="place-search-open" onClick={() => setSearchOpen(true)}>🔍 찾기</button>
               {foldBtn}
             </div>
-          )}
-          <EasterArt bouncy className="list-art places-rabbit" src="/rabbit.png" width={30} height={43} onTap={pickToday} />
-        </div>
+          )}        </div>
         {results ? (
           <div className="list">
             {results.length > 0 ? (
@@ -273,7 +264,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
     <div className="screen">
       <div className="topbar">
         <div className="plan-head">
-          <h1 className="title-with-art">목록 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickToday} /></h1>
+          <h1>목록</h1>
           {viewSwitch}
         </div>
         <ThemeChips places={allPlaces} value={filters.theme} onChange={(theme) => set({ theme })} />

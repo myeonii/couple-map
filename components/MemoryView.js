@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel, pickMemory, memoryLine } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
+import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
 import { wishLine } from '@/lib/tags';
 import { Stars } from './VisitSheet';
@@ -48,13 +49,20 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
   const [shown, setShown] = useState(PAGE_MONTHS);
   useEffect(() => { setShown(PAGE_MONTHS); }, [year]);
 
-  const heroTitle = year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
+  // 토끼를 두 번 누르면: 지난 기록 하나 꺼내기 ('N년 전 오늘' 먼저) → 누르면 그날 캘린더
+  const pickRecall = () => {
+    const i = pickMemory(all, today);
+    if (!i) return { text: '아직 꺼낼 추억이 없어요. ＋로 하나 남겨 볼까요?' };
+    return { text: memoryLine(i, today), action: { label: '그날 보기', onClick: () => onOpenCalendar(i.date) } };
+  };
+
+  const heroTitle =year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
   const yearChips = [...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
 
   return (
     <div className="screen">
       <div className="topbar">
-        <h1>추억</h1>
+        <h1 className="title-with-art">추억 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickRecall} /></h1>
         {years.length > 0 && (
           <div className="chips">
             {yearChips.map(([k, l]) => (

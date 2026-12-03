@@ -1,5 +1,6 @@
 'use client';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 const isWide = () => window.matchMedia('(min-width: 900px)').matches;
 
@@ -37,7 +38,10 @@ export default function Sheet({ title, onClose, children, compact = false, panel
     );
   }
 
-  return (
+  if (typeof document === 'undefined') return null; // 서버 렌더링 땐 그리지 않음
+  // body에 바로 띄움: 창 안에서 또 창을 열면(위시 수정 → 장소 추가) 바깥 창의 층(z-index)에 갇혀
+  // 하단 탭 바 뒤로 저장 버튼이 숨었음
+  return createPortal(
     <>
       <div className={`backdrop ${side ? 'side' : ''}`} onClick={onClose} />
       <div className={`sheet ${compact ? 'compact' : ''} ${side ? 'side' : ''}`} role="dialog" aria-modal={!side}>
@@ -49,6 +53,7 @@ export default function Sheet({ title, onClose, children, compact = false, panel
         <div className={`sheet-body ${footer ? 'has-footer' : ''}`}>{children}</div>
         {footer && <div className="sheet-footer">{footer}</div>}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
