@@ -41,7 +41,7 @@ const countBy = (list, key) => {
 
 // 거르기와 정렬을 나눔
 //  거르기: 테마 칩(page.js) + [📍 지역 ▾][구 ▾] + [✓ 다녀온 곳]  (평소엔 가고싶은 곳만)
-//  정렬: 검색창 오른쪽 [↕ 가까운순 ▾] — 가까운순(기본)·지역별 묶기·최근/오래된 등록순·이름순 (+ 다녀온 곳: 최근 다녀온 순·별점 높은 순)
+//  정렬: 검색창 오른쪽 [가까운순 ▾] — 가까운순(기본)·지역별 묶기·최근/오래된 등록순·이름순 (+ 다녀온 곳: 최근 다녀온 순·별점 높은 순)
 export const DEFAULT_FILTERS = { sido: 'all', sigungu: 'all', status: 'want', sort: 'near' }; // 테마는 page.js themes (지도와 같이)
 const WANT_SORTS = ['near', 'region', 'new', 'old', 'name'];
 const VISITED_SORTS = ['visited', 'rating', 'near', 'region', 'new', 'name'];
@@ -122,7 +122,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
   );
   // 정렬 고르기 (폰 기본 고르기 창)
   const sortChip = (
-    <SelectChip ariaLabel="정렬" on={sort !== sorts[0]} value={sort} label={`↕ ${LIST_SORTS[sort]}`}
+    <SelectChip ariaLabel="정렬" on={sort !== sorts[0]} value={sort} label={LIST_SORTS[sort]}
       onChange={(v) => set({ sort: v })}>
       {sorts.map((k) => <option key={k} value={k}>{k === 'region' ? '지역별로 묶기' : LIST_SORTS[k]}</option>)}
     </SelectChip>
@@ -144,12 +144,13 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             </SelectChip>
           )}
           <div className="filter-right">
+            {/* 모두 접기(지역별일 때만)를 앞에, 다녀온 곳은 맨 오른쪽 끝 */}
+            {foldBtn}
             {/* 다녀온 곳을 켜면 정렬은 최근 다녀온 순, 끄면 가까운순으로 */}
             <button className={`visited-toggle ${visited ? 'on' : ''}`} aria-pressed={visited}
               onClick={() => set(visited ? { status: 'want', sort: 'near' } : { status: 'visited', sort: 'visited' })}>
               ✓ 다녀온 곳 <span className="n">{visitedCount}</span>
             </button>
-            {foldBtn}
           </div>
         </div>
   );
