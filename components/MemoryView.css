@@ -65,18 +65,13 @@ button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-wei
 .mem-report-btn.on { background: var(--text); color: #fff; box-shadow: none; }
 
 /* 우리 리포트 대시보드 */
-.rep { display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+.rep { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
 .rep-card { padding: 14px 16px; border-radius: 20px; background: #fff; border: 1px solid #f1ece9; }
 .rep-k { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 700; margin-bottom: 10px; }
 .rep-k em { font-style: normal; font-size: 12px; font-weight: 600; color: #e09a00; }
 .rep-line { margin: 10px 0 0; font-size: 13.5px; color: #55565a; }
 .rep-line b { color: var(--text); }
 
-.rep-hero { background: linear-gradient(160deg, #fff1eb 0%, #ffeef4 55%, #fff 100%); border-color: #ffe3d8; padding: 18px 16px; }
-.rep-hero-k { font-size: 14px; font-weight: 700; color: #c2255c; }
-.rep-hero-v { margin-top: 6px; font-size: 17px; font-weight: 700; }
-.rep-hero-v b { font-size: 36px; font-weight: 800; color: var(--point); letter-spacing: -1px; margin-right: 2px; }
-.rep-hero-sub { margin-top: 6px; font-size: 13px; color: var(--sub); }
 
 .rep-bars { display: grid; gap: 4px; height: 96px; align-items: end; }
 .rep-bar { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; }
@@ -97,3 +92,24 @@ button.rep-row:active { background: var(--bg2); }
 .rep-tag { flex: none; font-size: 12px; color: var(--sub); min-width: 74px; }
 .rep-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rep-val { flex: none; font-size: 12.5px; color: var(--sub); display: inline-flex; align-items: center; gap: 4px; }
+.rep-k em.sub { color: var(--sub); font-weight: 500; }
+.rep-big { font-size: 15px; font-weight: 600; }
+.rep-big b { font-size: 26px; font-weight: 800; color: var(--point); letter-spacing: -0.5px; margin-right: 1px; }
+.rep-card-btn { display: block; width: 100%; text-align: left; font: inherit; color: inherit; }
+.rep-card-btn:active { background: var(--bg2); }
+.rep-prog { display: flex; align-items: center; gap: 10px; }
+.rep-prog-track { flex: 1; height: 10px; border-radius: 5px; background: #fff1eb; overflow: hidden; }
+.rep-prog-fill { display: block; height: 100%; border-radius: 5px; background: var(--point); }
+.rep-prog b { flex: none; font-size: 14px; color: var(--point); font-variant-numeric: tabular-nums; }
+/* 요일 줄: 막대 아래 동그라미 7개, 진하기 = 만난 날 수 */
+.rep-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed #f1ece9; }
+.rep-wd { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rep-wd-dot {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; color: #c4461f; font-variant-numeric: tabular-nums;
+  background: rgba(255, 122, 89, var(--a));
+}
+.rep-wd.peak .rep-wd-dot { background: var(--point); color: #fff; box-shadow: 0 2px 6px rgba(255,122,89,.4); }
+.rep-wd-l { font-size: 11px; color: var(--sub); }
+.rep-wd:first-child .rep-wd-l { color: #e5484d; }
+.rep-wd:last-child .rep-wd-l { color: #2f6fed; }

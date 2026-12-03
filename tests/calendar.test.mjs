@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern, personSlot, planLinks, nextBothOff, dayRuns,
+  monthGrid, shiftMonth, addDays, weekday, holidayName, isRestDay, cycleKind, weekdayKind, fillPattern, personSlot, planLinks, nextBothOff, bothOffDays, dayRuns,
 } from '../lib/calendar.js';
 
 test('달력 칸: 2026년 12월은 11/29(일)부터 5주', () => {
@@ -110,4 +110,14 @@ test('dayRuns: 이어지는 날짜끼리 묶음 (달 넘어가도)', () => {
   assert.deepEqual(dayRuns(['2027-02-03', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-01']).map((r) => [r.from, r.to]),
     [['2026-12-31', '2027-01-02'], ['2027-02-03', '2027-02-03']]);
   assert.deepEqual(dayRuns([]), []);
+});
+
+test('bothOffDays: 기간 안 둘 다 쉬는 날 모두 (교대 근무 칸이 없는 날은 안 셈)', () => {
+  const shifts = [
+    { day: '2026-12-01', user_id: 'A', kind: 'off' },      // 화: B 근무
+    { day: '2026-12-05', user_id: 'A', kind: 'off' },      // 토: 둘 다 쉼
+    { day: '2026-12-06', user_id: 'A', kind: 'vacation' }, // 일: 둘 다 쉼
+  ];
+  assert.deepEqual(bothOffDays(shifts, ['A', 'B'], ['A'], '2026-12-01', '2026-12-07'), ['2026-12-05', '2026-12-06']);
+  assert.deepEqual(bothOffDays(shifts, ['A'], ['A'], '2026-12-01', '2026-12-07'), []); // 혼자면 없음
 });

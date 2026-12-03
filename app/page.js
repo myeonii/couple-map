@@ -242,7 +242,7 @@ export default function Home() {
         );
       })()}
       {tab === 'memory' && (
-        <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings}
+        <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings} members={members}
           onOpenPlace={(p) => setSelectedId(p.id)}
           onOpenCalendar={(day) => { setCalFocus(day || null); setTab('calendar'); }}
           onOpenVisited={() => { setMapTheme('all'); setFilters({ ...DEFAULT_FILTERS, status: 'visited' }); setListKey((n) => n + 1); showPlaces('list'); }}

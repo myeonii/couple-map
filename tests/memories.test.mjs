@@ -187,8 +187,6 @@ test('우리 리포트: 함께한 날·달·요일·취향·단골·별점', () 
   assert.equal(r.bestRated[0].place.id, 'c');
   assert.equal(r.bestRated[1].rating, 4); // 국밥집 4.5·3.5 평균
   assert.equal(r.avgRating, 4.3);
-  assert.equal(r.firstVisit.place.id, 'b');
-  assert.equal(r.firstWish.wish.id, 'w2');
 });
 
 test('우리 리포트: 기록이 없으면 0과 빈 값', () => {
@@ -199,4 +197,45 @@ test('우리 리포트: 기록이 없으면 0과 빈 값', () => {
   assert.equal(r.taste, null);
   assert.equal(r.avgRating, null);
   assert.deepEqual(r.regulars, []);
+});
+
+test('우리 리포트: 만남 간격·위시 달성률·지역·소화율·쉬는 날 활용', () => {
+  const a = { id: 'a', name: '서울집', theme: 'food', region_sido: '서울', region_sigungu: '마포구', lat: 37.55, lng: 126.92 };
+  const b = { id: 'b', name: '강릉집', theme: 'food', region_sido: '강원', region_sigungu: '강릉시', lat: 37.75, lng: 128.9 };
+  const items = [
+    { kind: 'visit', date: '2026-05-01', place: a },
+    { kind: 'visit', date: '2026-05-05', place: a },
+    { kind: 'visit', date: '2026-05-15', place: b },
+  ];
+  const places = [
+    { ...a, status: 'visited', created_at: '2026-04-01T00:00:00Z' },
+    { ...b, status: 'visited', created_at: '2026-04-02T00:00:00Z' },
+    { id: 'c', name: '묵힌 곳', status: 'want', created_at: '2026-01-10T00:00:00Z' },
+    { id: 'd', name: '새 곳', status: 'want', created_at: '2026-11-01T00:00:00Z' },
+  ];
+  const r = buildReport(items, {
+    wishes: [{ done: true }, { done: false }, { done: true }, { done: false }],
+    places, today: '2026-12-03',
+    home: { lat: 37.56, lng: 126.97 },
+    offDays: ['2026-05-05', '2026-05-09', '2026-05-15'],
+  });
+  assert.deepEqual(r.gaps, { avg: 7, longest: { days: 10, from: '2026-05-05', to: '2026-05-15' } });
+  assert.deepEqual(r.wishRate, { done: 2, total: 4 });
+  assert.equal(r.regions.sidos, 2);
+  assert.equal(r.regions.sigungus, 2);
+  assert.equal(r.regions.farthest.place.id, 'b');
+  assert.equal(r.backlog.total, 4);
+  assert.equal(r.backlog.visited, 2);
+  assert.equal(r.backlog.oldest.place.id, 'c');
+  assert.equal(r.backlog.oldest.days, 327);
+  assert.deepEqual(r.restDays, { total: 3, met: 2 });
+});
+
+test('우리 리포트: 추가 정보가 없으면 그 카드는 비어 있음', () => {
+  const r = buildReport([{ kind: 'date', date: '2026-05-01', plan: { title: '데이트' } }]);
+  assert.equal(r.gaps, null); // 하루뿐이면 간격 없음
+  assert.equal(r.wishRate, null);
+  assert.equal(r.regions, null);
+  assert.equal(r.backlog, null);
+  assert.equal(r.restDays, null);
 });

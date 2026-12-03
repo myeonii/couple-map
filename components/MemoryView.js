@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
+import { bothOffDays } from '@/lib/calendar';
+import { readLastPos } from './lastPos';
 import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel, pickMemory, memoryLine, buildReport } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
@@ -24,16 +26,21 @@ const PAGE_MONTHS = 3; // 처음에 보여 줄 달 수 ('지난 달 더 보기'�
 // 추억 탭: 위에 '올해 우리는' 요약, 아래에 만난 날·다녀온 곳·해본 위시·다 쓴 티켓을 하루씩, 달마다 묶은 타임라인
 // 캘린더 하트(데이트 날)·같이 한 일정도 넣어서 장소·위시 없이 만난 날(배달 시켜 먹은 날 등)도 남음
 // onOpenPlace는 '별점 최고' 줄에서만 (타임라인 줄은 모두 캘린더로)
-export default function MemoryView({ places, visits, bookings, onOpenPlace, onOpenVisited, onOpenDoneWishes, onOpenCalendar }) {
-  // 해본 위시·캘린더 일정은 여기서만 써서 이 화면이 열릴 때 읽음
+export default function MemoryView({ places, visits, bookings, members = [], onOpenPlace, onOpenVisited, onOpenDoneWishes, onOpenCalendar }) {
+  // 위시·캘린더 일정·근무표는 여기서만 써서 이 화면이 열릴 때 읽음
+  // 위시는 전부 읽음 (타임라인엔 해본 것만, 리포트 달성률엔 전체가 필요)
   const [wishes, setWishes] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [shifts, setShifts] = useState([]); // 리포트 '둘 다 쉬는 날' 계산용
   const today = todayYmd();
   useEffect(() => {
-    supabase.from('wishes').select('id, content, done, done_on, updated_at').eq('done', true)
+    supabase.from('wishes').select('id, content, done, done_on, updated_at')
       .then(({ data }) => setWishes(data || []));
     supabase.from('plans').select('*').lte('day', today)
-      .then(({ data }) => setPlans(data || []));  }, [today]);
+      .then(({ data }) => setPlans(data || []));
+    supabase.from('shifts').select('user_id, day, kind').lte('day', today)
+      .then(({ data }) => setShifts(data || []));
+  }, [today]);
 
   const thisYear = today.slice(0, 4);
   const all = useMemo(
@@ -57,7 +64,16 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
   };
 
   const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
-  const rep = useMemo(() => (report ? buildReport(items) : null), [report, items]);
+  const rep = useMemo(() => {
+    if (!report) return null;
+    // 둘 다 쉬는 날: 고른 해(전체면 근무표 첫날부터) ~ 오늘. 교대 근무하는 사람 = 모닝·야간 칸이 있는 사람
+    const shiftIds = [...new Set(shifts.filter((x) => ['morning', 'night', 'sub_morning', 'sub_night'].includes(x.kind)).map((x) => x.user_id))];
+    const firstShift = shifts.reduce((m, x) => (!m || x.day < m ? x.day : m), null);
+    const from = year === 'all' ? firstShift : `${year}-01-01`;
+    const to = year === 'all' || year === thisYear ? today : `${year}-12-31`;
+    const offDays = shiftIds.length ? bothOffDays(shifts, members.map((m) => m.user_id), shiftIds, from, to) : [];
+    return buildReport(items, { wishes, places, today, home: readLastPos(), offDays });
+  }, [report, items, shifts, members, wishes, places, today, year, thisYear]);
   const heroTitle = year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
   const yearChips = [...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
 
@@ -69,7 +85,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
           <h1 className="title-with-art">추억 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickRecall} /></h1>
           {all.length > 0 && (
             <button className={`mem-report-btn ${report ? 'on' : ''}`} aria-pressed={report} onClick={() => setReport(!report)}>
-              {report ? '📔 타임라인' : '📊 우리 리포트'}
+              {report ? '📔 타임라인' : '💌 우리 리포트'}
             </button>
           )}
         </div>
@@ -89,10 +105,9 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
             아직 쌓인 추억이 없어요<br />
             캘린더에 데이트 날을 찍거나 ＋로 다녀온 곳을 남기면 여기 모여요
           </div>
-        ) : rep ? (
-          <Report r={rep} title={heroTitle} onOpenPlace={onOpenPlace} onOpenCalendar={onOpenCalendar} />
         ) : (
           <>
+            {/* 위 요약 카드는 타임라인·리포트가 같이 씀 (리포트에선 별점·동네 줄은 아래 카드와 겹쳐서 뺌) */}
             <div className="mem-hero">
               <div className="mem-hero-title">{heroTitle}</div>
               {/* 만난 날 = 캘린더 하트 찍은 날 수. 숫자를 누르면 그 내용으로: 만난 날 → 캘린더, 다녀온 곳 → 목록 '다녀온 곳', 위시 → 위시 '해본 것' */}
@@ -104,7 +119,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
                 </button>
                 <button onClick={onOpenDoneWishes}><b>{s.wishes}<small>개</small></b><span>위시달성</span></button>
               </div>
-              {(s.best || s.topArea) && (
+              {!rep && (s.best || s.topArea) && (
                 <div className="mem-facts">
                   {s.best && (
                     <button className="mem-fact" onClick={() => onOpenPlace(s.best.place)}>
@@ -122,6 +137,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
               )}
             </div>
 
+            {rep ? <Report r={rep} onOpenPlace={onOpenPlace} onOpenCalendar={onOpenCalendar} onOpenDoneWishes={onOpenDoneWishes} /> : (<>
             {items.length === 0 && <div className="mem-none small">이 해에는 아직 기록이 없어요</div>}
             {months.slice(0, shown).map((g) => {
               const days = groupByDay(g.items);
@@ -139,6 +155,7 @@ export default function MemoryView({ places, visits, bookings, onOpenPlace, onOp
             {months.length > shown && (
               <button className="btn block mem-more" onClick={() => setShown((n) => n + PAGE_MONTHS)}>지난 달 더 보기</button>
             )}
+            </>)}
           </>
         )}
       </div>
@@ -231,34 +248,73 @@ function Bars({ values, labels, peak }) {
   );
 }
 
+// 요일 줄: 일~토 동그라미, 많이 만난 요일일수록 진하게 (제일 많은 요일은 꽉 찬 색)
+function WeekDots({ values, peak }) {
+  const max = Math.max(1, ...values);
+  return (
+    <div className="rep-week">
+      {values.map((v, i) => (
+        <div key={i} className={`rep-wd ${i === peak && v ? 'peak' : ''}`}>
+          <span className="rep-wd-dot" style={{ '--a': v ? 0.15 + (v / max) * 0.6 : 0.06 }}>{v || ''}</span>
+          <span className="rep-wd-l">{WEEK[i]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// 진행 막대: 몇 % 채웠는지
+function Progress({ done, total }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className="rep-prog">
+      <span className="rep-prog-track"><span className="rep-prog-fill" style={{ width: `${pct}%` }} /></span>
+      <b>{pct}%</b>
+    </div>
+  );
+}
+
 // '우리 리포트': 고른 해의 숫자를 카드로 (계산은 lib/memories.js buildReport)
 // 별점·단골 줄은 누르면 장소 상세, 처음 줄은 그날 캘린더
-function Report({ r, title, onOpenPlace, onOpenCalendar }) {
+// 맨 위 숫자(데이트·방문·위시)는 타임라인과 같이 쓰는 요약 카드에 있어서 여기선 그 아래 내용만
+function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
   return (
     <div className="rep">
-      <div className="rep-card rep-hero">
-        <div className="rep-hero-k">{title} 🐰</div>
-        <div className="rep-hero-v"><b>{r.days}</b>일 함께했어요</div>
-        <div className="rep-hero-sub">
-          {[r.met && `💕 데이트 ${r.met}일`, r.places && `📍 ${r.places}곳`, r.wishes && `✍️ 위시 ${r.wishes}개`, r.tickets && `🎫 티켓 ${r.tickets}장`]
-            .filter(Boolean).join(' · ')}
-        </div>
-      </div>
 
       {r.days > 0 && (
         <div className="rep-card">
-          <div className="rep-k">📅 달마다</div>
+          {/* 한 카드에: 달마다는 막대, 요일은 진하기로 보여 주는 동그라미 줄 */}
+          <div className="rep-k">📅 언제 만났을까</div>
           <Bars values={r.months} labels={MONTH_SHORT} peak={r.peakMonth ? r.peakMonth - 1 : -1} />
-          {r.peakMonth && <p className="rep-line">제일 자주 만난 달은 <b>{r.peakMonth}월</b>이에요</p>}
+          <WeekDots values={r.weekdays} peak={r.topWeekday ?? -1} />
+          <p className="rep-line">
+            {r.peakMonth && <>제일 자주 만난 달은 <b>{r.peakMonth}월</b></>}
+            {r.peakMonth && r.topWeekday != null && ', '}
+            {r.topWeekday != null && <>우리는 <b>{WEEK[r.topWeekday]}요일파</b> 🙌</>}
+          </p>
         </div>
       )}
 
-      {r.days > 0 && (
+      {r.gaps && (
         <div className="rep-card">
-          <div className="rep-k">🗓️ 요일</div>
-          <Bars values={r.weekdays} labels={WEEK} peak={r.topWeekday ?? -1} />
-          {r.topWeekday != null && <p className="rep-line">우리는 <b>{WEEK[r.topWeekday]}요일파</b> 🙌</p>}
+          <div className="rep-k">⏱️ 만남 간격</div>
+          <div className="rep-big"><b>{r.gaps.avg}</b>일마다 만났어요</div>
+          {r.gaps.longest && r.gaps.longest.days > 1 && (
+            <button className="rep-row" onClick={() => onOpenCalendar(r.gaps.longest.to)}>
+              <span className="rep-tag">제일 오래 못 본 건</span>
+              <span className="rep-name">{r.gaps.longest.days}일</span>
+              <span className="rep-val">{fmtDay(r.gaps.longest.from)} ~ {fmtDay(r.gaps.longest.to)}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {r.restDays && (
+        <div className="rep-card">
+          <div className="rep-k">🛋️ 둘 다 쉬는 날</div>
+          <Progress done={r.restDays.met} total={r.restDays.total} />
+          <p className="rep-line">둘 다 쉰 <b>{r.restDays.total}일</b> 중 <b>{r.restDays.met}일</b> 만났어요{r.restDays.met === r.restDays.total ? ' — 하루도 안 놓쳤어요 💕' : ''}</p>
         </div>
       )}
 
@@ -279,6 +335,20 @@ function Report({ r, title, onOpenPlace, onOpenCalendar }) {
             <p className="rep-line">
               최애 음식은 <b>{r.taste}</b>{r.foods.length > 1 && <> · 그다음 {r.foods.slice(1).map((f) => f.label).join(', ')}</>}
             </p>
+          )}
+        </div>
+      )}
+
+      {r.regions && (
+        <div className="rep-card">
+          <div className="rep-k">🗺️ 가 본 지역</div>
+          <div className="rep-big"><b>{r.regions.sidos}</b>개 시·도 · <b>{r.regions.sigungus}</b>개 구·시·군</div>
+          {r.regions.farthest && (
+            <button className="rep-row" onClick={() => onOpenPlace(r.regions.farthest.place)}>
+              <span className="rep-tag">제일 멀리 간 곳</span>
+              <span className="rep-name">{r.regions.farthest.place.name}</span>
+              <span className="rep-val">{Math.round(r.regions.farthest.km)}km</span>
+            </button>
           )}
         </div>
       )}
@@ -322,21 +392,24 @@ function Report({ r, title, onOpenPlace, onOpenCalendar }) {
         </div>
       )}
 
-      {(r.firstVisit || r.firstWish) && (
+      {r.wishRate && (
+        <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
+          <div className="rep-k">🎯 위시 달성률 <em className="sub">지금까지</em></div>
+          <Progress done={r.wishRate.done} total={r.wishRate.total} />
+          <p className="rep-line">하고 싶은 것 <b>{r.wishRate.total}개</b> 중 <b>{r.wishRate.done}개</b> 해 봤어요</p>
+        </button>
+      )}
+
+      {r.backlog && (
         <div className="rep-card">
-          <div className="rep-k">🌱 이 기간의 처음</div>
-          {r.firstVisit && (
-            <button className="rep-row" onClick={() => onOpenCalendar(r.firstVisit.date)}>
-              <span className="rep-tag">처음 간 곳</span>
-              <span className="rep-name">{r.firstVisit.place.name}</span>
-              <span className="rep-val">{fmtDay(r.firstVisit.date)}</span>
-            </button>
-          )}
-          {r.firstWish && (
-            <button className="rep-row" onClick={() => onOpenCalendar(r.firstWish.date)}>
-              <span className="rep-tag">처음 해본 위시</span>
-              <span className="rep-name">{wishLine(r.firstWish.wish.content)}</span>
-              <span className="rep-val">{fmtDay(r.firstWish.date)}</span>
+          <div className="rep-k">💭 가고 싶은 곳 <em className="sub">지금까지</em></div>
+          <Progress done={r.backlog.visited} total={r.backlog.total} />
+          <p className="rep-line">저장한 <b>{r.backlog.total}곳</b> 중 <b>{r.backlog.visited}곳</b> 가 봤어요</p>
+          {r.backlog.oldest && (
+            <button className="rep-row" onClick={() => onOpenPlace(r.backlog.oldest.place)}>
+              <span className="rep-tag">제일 오래 기다린 곳</span>
+              <span className="rep-name">{r.backlog.oldest.place.name}</span>
+              <span className="rep-val">{r.backlog.oldest.days}일째</span>
             </button>
           )}
         </div>
