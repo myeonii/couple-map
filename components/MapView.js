@@ -9,6 +9,7 @@ import DetailSheet from './DetailSheet';
 import { saveLastPos } from './lastPos';
 
 const CLAW_RADIUS = 3000; // '뽑기방' 버튼: 지도 가운데에서 이 거리(m) 안을 찾음
+const CLAW_MOVE_KM = 1;   // 켜 둔 채 지도를 이만큼 넘게 옮기면 새 가운데로 다시 찾음
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
 let sdkPromise = null;
@@ -86,6 +87,12 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   const [claw, setClaw] = useState(null);         // null(꺼짐) | 'busy' | 검색 결과 docs 배열
   const [clawPick, setClawPick] = useState(null); // 누른 뽑기방 핀 → 아래 작은 카드
   const clawOverlays = useRef([]);
+  const clawSeq = useRef(0);        // 검색 요청 번호 (늦게 온 결과 버림)
+  const clawCenter = useRef(null);  // 마지막으로 찾은 지도 가운데 (null이면 꺼짐)
+  const clawFitting = useRef(false); // 처음 켤 때 지도를 맞추는 중 (그 움직임으론 다시 찾지 않음)
+  const clawFollow = useRef(null);
+  const allPlacesRef = useRef(allPlaces);
+  allPlacesRef.current = allPlaces;
   const [courseId, setCourseId] = useState(null); // '🧭 코스' 창의 출발 장소
   const courseStart = courseId ? allPlaces.find((p) => p.id === courseId) : null;
   const pinNodes = useRef(new Map());          // 장소 id → { node, ov } (선택 표시·맨 위로)
@@ -222,7 +229,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       const markFar = () => el.current?.classList.toggle('far', mapRef.current.getLevel() >= CLUSTER_MIN_LEVEL);
       markFar();
       kakao.maps.event.addListener(mapRef.current, 'zoom_changed', markFar);
-      kakao.maps.event.addListener(mapRef.current, 'idle', () => { checkHere(); reportVisible(); });
+      kakao.maps.event.addListener(mapRef.current, 'idle', () => { checkHere(); reportVisible(); clawFollow.current?.(); });
       // 처음엔 내 위치 기준으로 (권한 거절·실패하면 조용히 서울 그대로)
       // 고른 장소로 가는 중이면 화면은 그 장소에 두고 내 위치 점만 찍기
       showMyLocation({ level: START_LEVEL, silent: true, move: !focusRef.current });
@@ -374,23 +381,29 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
 
   // 내 위치 버튼: 열려 있던 미니 카드·상세 칸·묶음 카드는 닫고 내 위치로
   function clearClaw() {
+    clawSeq.current++; // 오던 검색 결과는 버림
+    clawCenter.current = null;
     clawOverlays.current.forEach((o) => o.setMap(null));
     clawOverlays.current = [];
     setClaw(null); setClawPick(null);
   }
 
-  // 뽑기방 버튼: 켜져 있으면 끄고, 꺼져 있으면 지금 지도 가운데 근처를 찾아 핀으로 (최대 45곳, 가까운 순)
-  function toggleClaw() {
+  // 지도 가운데 근처 뽑기방을 찾아 핀으로 (최대 45곳, 가까운 순)
+  // fit: 처음 켤 때만 찾은 곳이 다 보이게 지도를 맞춤. 지도를 옮겨서 다시 찾을 땐 지도는 그대로 두고 핀만 바꿈
+  function searchClaw({ fit }) {
     const kakao = window.kakao, map = mapRef.current;
-    if (claw) { clearClaw(); return; }
     if (!map || !kakao?.maps?.services) return;
-    setPeekId(null); setClusterIds(null); setClaw('busy');
+    const seq = ++clawSeq.current;
     const center = map.getCenter();
+    clawCenter.current = { lat: center.getLat(), lng: center.getLng() };
+    if (fit) setClaw('busy');
     const ps = new kakao.maps.services.Places();
     const found = [];
     const done = () => {
-      const docs = dropSavedDocs(found, allPlaces);
-      if (!docs.length) { setClaw(null); alert(`이 근처 ${CLAW_RADIUS / 1000}km 안엔 뽑기방이 없어요`); return; }
+      if (seq !== clawSeq.current) return; // 그 사이 또 옮겼거나 껐음
+      const docs = dropSavedDocs(found, allPlacesRef.current);
+      if (fit && !docs.length) { clawCenter.current = null; setClaw(null); alert(`이 근처 ${CLAW_RADIUS / 1000}km 안엔 뽑기방이 없어요`); return; }
+      clawOverlays.current.forEach((o) => o.setMap(null));
       const bounds = new kakao.maps.LatLngBounds();
       bounds.extend(center);
       clawOverlays.current = docs.map((d) => {
@@ -405,16 +418,37 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         return ov;
       });
       setClaw(docs);
-      map.setBounds(bounds, 60, 40, 60, 40);
+      if (fit) { clawFitting.current = true; map.setBounds(bounds, 60, 40, 60, 40); }
     };
     const onPage = (data, status, page) => {
+      if (seq !== clawSeq.current) return;
       if (status === kakao.maps.services.Status.OK) found.push(...data);
-      if (status === kakao.maps.services.Status.ERROR) { setClaw(null); alert('뽑기방을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
+      if (status === kakao.maps.services.Status.ERROR) {
+        if (fit) { clawCenter.current = null; setClaw(null); alert('뽑기방을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요'); }
+        return;
+      }
       if (status === kakao.maps.services.Status.OK && page?.hasNextPage && page.current < 3) page.nextPage();
       else done();
     };
     ps.keywordSearch('인형뽑기', onPage, { location: center, radius: CLAW_RADIUS, sort: kakao.maps.services.SortBy.DISTANCE });
   }
+
+  // 뽑기방 버튼: 켜져 있으면 끄고, 꺼져 있으면 지금 지도 가운데 기준으로 찾기
+  function toggleClaw() {
+    if (claw) { clearClaw(); return; }
+    setPeekId(null); setClusterIds(null);
+    searchClaw({ fit: true });
+  }
+
+  // 켜 둔 채 지도를 옮기면(멈출 때마다 'idle') 지난번 찾은 자리에서 1km 넘게 벗어났을 때 새 가운데로 다시 찾음
+  // 처음 켤 때 찾은 곳에 맞춰 지도를 움직인 건 빼고
+  clawFollow.current = () => {
+    const map = mapRef.current;
+    if (!map || !clawCenter.current) return;
+    const c = map.getCenter();
+    if (clawFitting.current) { clawFitting.current = false; clawCenter.current = { lat: c.getLat(), lng: c.getLng() }; return; }
+    if (distanceKm(clawCenter.current.lat, clawCenter.current.lng, c.getLat(), c.getLng()) > CLAW_MOVE_KM) searchClaw({ fit: false });
+  };
 
   function locate() { setPeekId(null); setClusterIds(null); setClawPick(null); showMyLocation({ level: START_LEVEL, silent: false }); }
 
