@@ -1028,7 +1028,7 @@ html.kb-open .backdrop { bottom: 0; }
   display: inline-flex; align-items: center; gap: 6px;
   background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.18); font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap;
 }
-.fab-claw.on { background: var(--text); color: #fff; }
+.fab-claw.on { background: #ff6b9d; color: #fff; } /* 켜졌을 땐 뽑기방 핀 색(CLAW_COLOR)으로 채움 */
 .fab-claw-x { font-size: 10px; opacity: .6; margin-left: 2px; }
 .fab-claw:disabled { color: var(--sub); }
 

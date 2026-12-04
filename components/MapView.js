@@ -563,7 +563,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
                 <button className="peek-x" onClick={() => setClawPick(null)} aria-label="닫기">✕</button>
               </div>
               <div className="peek-actions">
-                {d.place_url && <a className="btn sm" href={d.place_url} target="_blank" rel="noopener noreferrer">지도</a>}
+                {d.place_url && <a className="btn sm" href={d.place_url} target="_blank" rel="noopener noreferrer">카카오맵</a>}
                 <a className="btn sm" href={`https://map.kakao.com/link/to/${encodeURIComponent(d.place_name)},${d.y},${d.x}`}
                   target="_blank" rel="noopener noreferrer">길찾기</a>
                 {onAddPlace && d.place_url && <button className="btn sm dark" onClick={() => onAddPlace(d.place_url)}>저장하기</button>}
@@ -625,7 +625,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
                 <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
               </div>
               <div className="peek-actions">
-                {kakaoView && <a className="btn sm" href={kakaoView} target="_blank" rel="noopener noreferrer">지도</a>}
+                {kakaoView && <a className="btn sm" href={kakaoView} target="_blank" rel="noopener noreferrer">카카오맵</a>}
                 {/* 코스는 잘 안 써서 상세 창으로 옮기고, 그 자리엔 길찾기 */}
                 {peek.lat != null && (
                   <a className="btn sm" href={`https://map.kakao.com/link/to/${encodeURIComponent(peek.name)},${peek.lat},${peek.lng}`}
