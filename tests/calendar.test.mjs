@@ -144,3 +144,18 @@ test('groupProposals: 한 번에 보낸 날짜들을 한 제안으로', async ()
   assert.deepEqual([g[1].from, g[1].to, g[1].ids.sort(), g[1].first.id], ['2026-12-05', '2026-12-06', ['a', 'b'], 'a']);
   assert.equal(g[2].from, '2026-12-07');
 });
+
+test('해본 위시: 해본 날·기간 안에만 캘린더에', async () => {
+  const { doneWishOn } = await import('../lib/calendar.js');
+  const one = { done: true, done_on: '2026-12-05' };
+  assert.equal(doneWishOn(one, '2026-12-05'), true);
+  assert.equal(doneWishOn(one, '2026-12-06'), false);
+  const trip = { done: true, done_on: '2026-12-05', done_until: '2026-12-07' };
+  assert.equal(doneWishOn(trip, '2026-12-04'), false);
+  assert.equal(doneWishOn(trip, '2026-12-06'), true);
+  assert.equal(doneWishOn(trip, '2026-12-07'), true);
+  assert.equal(doneWishOn(trip, '2026-12-08'), false);
+  assert.equal(doneWishOn({ done: false, done_on: '2026-12-05' }, '2026-12-05'), false); // 아직 안 한 건 없음
+  assert.equal(doneWishOn({ done: true, done_on: null }, '2026-12-05'), false); // 날짜 없이 해본 건 안 띄움
+  assert.equal(doneWishOn({ done: true, done_on: '2026-12-05', done_until: '2026-12-01' }, '2026-12-05'), true); // 끝이 앞이면 하루로
+});

@@ -393,3 +393,15 @@ test('우리 리포트: 위시 취향은 #태그 비율 (많은 순 5개 + 그 �
   assert.equal(r.wishTags.mostDone, '여행'); // 여행 1 · 실내 1 → 같으면 많이 쓴 태그가 먼저
   assert.equal(buildReport([], { wishes: [{ content: '태그 없음' }] }).wishTags, null);
 });
+
+test('리포트: 볼 것은 위시 달성률에서 빼고 같이 본 편수로', async () => {
+  const { buildReport } = await import('../lib/memories.js');
+  const r = buildReport([], { wishes: [
+    { id: 1, content: '강릉 여행', done: true },
+    { id: 2, content: '캠핑', done: false, kind: 'do' },
+    { id: 3, content: '듄', done: true, kind: 'watch' },
+    { id: 4, content: '오펜하이머', done: false, kind: 'watch' },
+  ] });
+  assert.deepEqual(r.wishRate, { done: 1, total: 2 });
+  assert.equal(r.watched, 1);
+});

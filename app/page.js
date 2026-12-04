@@ -129,7 +129,7 @@ export default function Home() {
   // 위시 곰을 누르면: 아직 안 한 위시 하나 랜덤 뽑기 → 누르면 그 위시 열기
   const pickWish = async () => {
     const { data } = await supabase.from('wishes').select('id, content').eq('done', false);
-    if (!data?.length) return { text: '하고 싶은 걸 하나 적어 볼까요? ✍️' };
+    if (!data?.length) return { text: '같이 할 걸 하나 적어 볼까요? ✍️' };
     const w = data[Math.floor(Math.random() * data.length)];
     const t = wishLine(w.content); // 말풍선엔 #태그 빼고
     return { text: `이거 해볼까? ✍️ ${t.length > 40 ? `${t.slice(0, 40)}…` : t}`, action: { label: '열어 보기', onClick: () => setFocusWishId(w.id) } };
@@ -350,7 +350,7 @@ export default function Home() {
             else setAdding({ text: '' });
           }}><span>＋</span></button>
         <button className={`tab ${tab === 'wish' ? 'on' : ''}`} onClick={() => {
-          // 위시 탭을 누르면 처음 상태로: 티켓 말고 위시 · 하고 싶은 것 · 태그 전체
+          // 위시 탭을 누르면 처음 상태로: 티켓 말고 위시 · 할 것 · 태그 전체
           setPlanMode('wish');
           setWishStart('todo');
           setWishReset((n) => n + 1);

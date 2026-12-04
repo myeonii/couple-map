@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import Sheet from './Sheet';
 import { planLinks, dayRuns, addDays, daysBetween, groupProposals } from '@/lib/calendar';
@@ -12,6 +12,11 @@ import { BookingSheet } from './BookingView';
 import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
 import { todayYmd, shortYmd } from '@/lib/dday';
 import { wishDoneRange, doneRangeLabel } from '@/lib/memories';
+import { isWatch, guessWishKind } from '@/lib/wishes';
+
+const KIND_HINT = "볼 것을 나누려면 schema.sql 맨 아래 '위시 볼 것' 블록을 실행해 주세요";
+const noKindCol = (error) => /kind/.test(error?.message || '');
+const WATCH_PLACEHOLDER = '같이 보고 싶은 걸 적어요\n예: 흑백요리사 정주행 #예능';
 
 const DONE_ON_HINT = "해본 날을 남기려면 schema.sql 맨 아래 '위시 해본 날' 블록을 실행해 주세요";
 const noDoneOnCol = (error) => /done_on/.test(error?.message || '');
@@ -29,7 +34,7 @@ const runLabel = (r, today) => (r.from === r.to ? shortYmd(r.from, today) : `${s
 const PAGE = 5;  // 위시 목록 처음에 보여 줄 개수
 const MORE = 10; // '더보기' 한 번에 더 보여 줄 수
 // 위 입력칸·＋ 등록 창 같은 안내 (두 줄 칸에 맞게 짧게)
-const WISH_PLACEHOLDER = '하고 싶은 걸 적어요\n예: 강릉 기차여행 #여행';
+const WISH_PLACEHOLDER = '같이 할 걸 적어요\n예: 강릉 기차여행 #여행';
 const MAX_RUN = 31; // 기간으로 한 번에 넣을 수 있는 최대 날 수
 const TOP_TAGS = 5;  // 필터 줄에 바로 보일 태그 수 (나머지는 '태그 전부' 창에서)
 const TAG_SEARCH_FROM = 12; // 태그가 이만큼 넘으면 '태그 전부' 창에 찾기 칸
@@ -64,10 +69,16 @@ function fmtDate(iso) {
 // 위시를 누르면 먼저 읽기 모드, '수정'을 눌러야 수정 모드
 // isNew(하단 ＋): 같은 수정 화면으로 새 위시. 장소·인스타·할 날은 창 안에 모아 두고 '위시 추가'에서 한꺼번에 저장
 //   티켓은 위시가 있어야 붙으니, 티켓 등록을 누르면 먼저 저장하고 onCreated(id, { booking: true })
-function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings = [], onBooking, onOpenPlace, writer,
+// initialKind: 새 위시를 '볼 것' 화면에서 열면 'watch'로 시작
+function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags = [], places, coupleId, userId, onPlaceAdded, onChanged, toast, bookings = [], onBooking, onOpenPlace, writer,
   plans = [], onPlanChanged }) {
   const [mode, setMode] = useState(isNew ? 'edit' : 'read');
   const [text, setText] = useState(wish?.content || '');
+  // 종류: 할 것(do) | 볼 것(watch). 새 위시는 글을 보고 짐작해 두되, 직접 고르면 그대로
+  const [wkind, setWkind] = useState(isNew ? initialKind : wish?.kind || 'do');
+  const [kindTouched, setKindTouched] = useState(false);
+  const watch = wkind === 'watch';
+  const onText = (v) => { setText(v); if (isNew && !kindTouched) setWkind(initialKind === 'watch' ? 'watch' : guessWishKind(v)); };
   const [placeIds, setPlaceIds] = useState(wish?.place_ids || []);
   const [insta, setInsta] = useState(wish?.insta_urls || []);
   const [doneOn, setDoneOn] = useState(wish?.done_on || '');
@@ -87,8 +98,18 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     const { error } = await supabase.from('wishes')
       .update({ ...fields, updated_at: new Date().toISOString() }).eq('id', wish.id);
     setBusy(false);
-    if (error) setErr(noUntilCol(error) ? UNTIL_HINT : noDoneOnCol(error) ? DONE_ON_HINT : noMemoCol(error) ? MEMO_HINT : error.message);
+    if (error) setErr(noUntilCol(error) ? UNTIL_HINT : noDoneOnCol(error) ? DONE_ON_HINT : noMemoCol(error) ? MEMO_HINT : noKindCol(error) ? KIND_HINT : error.message);
     return !error;
+  }
+  // 할 것 ↔ 볼 것 바꾸기 (새 위시는 화면에만, 저장은 create()에서)
+  async function changeKind(k) {
+    if (k === wkind) return;
+    setKindTouched(true);
+    const prev = wkind;
+    setWkind(k);
+    if (isNew) return;
+    if (await patch({ kind: k })) toast(k === 'watch' ? '볼 것으로 옮겼어요 🎬' : '할 것으로 옮겼어요 ✍️');
+    else setWkind(prev);
   }
   // 할 날: 캘린더 우리 일정(plans)에 날짜마다 한 줄씩 (DB 칸 추가 없이 캘린더와 같이 씀)
   // 여러 날·기간 가능. 이어지는 날은 '1.1~1.3'으로 묶어서 보여 줌
@@ -181,15 +202,16 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
   // 새 위시 저장: 글·장소·인스타 → 위시 한 줄, 고른 할 날 → 캘린더 우리 일정. 만든 id를 돌려줌
   async function create() {
     const content = text.trim();
-    if (!content) { setErr('하고 싶은 걸 먼저 적어 주세요'); return null; }
+    if (!content) { setErr(watch ? '보고 싶은 걸 먼저 적어 주세요' : '할 걸 먼저 적어 주세요'); return null; }
     setBusy(true); setErr('');
     const row = { couple_id: coupleId, content };
-    if (placeIds.length) row.place_ids = placeIds;
+    if (watch) row.kind = 'watch'; // 할 것은 기본값이라 안 넣음 (블록 실행 전 DB도 되게)
+    if (!watch && placeIds.length) row.place_ids = placeIds;
     if (insta.length) row.insta_urls = insta;
     if (memo.trim()) row.memo = memo.trim();
     const { data, error } = await supabase.from('wishes').insert(row).select('id').single();
-    if (error) { setBusy(false); setErr(noMemoCol(error) ? MEMO_HINT : error.message); return null; }
-    if (newDays.length) {
+    if (error) { setBusy(false); setErr(noKindCol(error) ? KIND_HINT : noMemoCol(error) ? MEMO_HINT : error.message); return null; }
+    if (newDays.length && !watch) {
       const title = stripTags(content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
       const { error: pe } = await supabase.from('plans')
         .insert(newDays.map((day) => ({ couple_id: coupleId, day, title, wish_id: data.id, created_by: userId })));
@@ -214,8 +236,8 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     const linked = placeIds.map((id) => places.find((p) => p.id === id)).filter(Boolean);
     return (
       // 수정 버튼은 창 아래칸(footer)에 고정: 스크롤 끝에 묻히거나 아래쪽에 가리지 않게
-      <Sheet side title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}
-        footer={wish.done ? <button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button> : (
+      <Sheet side title={watch ? (wish.done ? '본 것 ✓' : '🎬 볼 것') : wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}
+        footer={wish.done || watch ? <button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button> : (
           <div className="wish-foot-btns">
             <button className="btn" onClick={() => setProposing(true)}>💌 제안하기</button>
             <button className="btn dark" onClick={() => setMode('edit')}>✏️ 수정</button>
@@ -252,7 +274,7 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
         )}
         {wish.done && doneOn && (
           <div className="field wish-done-on">
-            <label>✓ 해본 날</label>
+            <label>✓ {watch ? '본 날' : '해본 날'}</label>
             <div className="wish-runs"><span className="wish-run done">✓ {doneRangeLabel(doneOn, doneUntil) || shortYmd(doneOn, today)}</span></div>
           </div>
         )}
@@ -288,19 +310,25 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     <Sheet side title={isNew ? '위시 추가' : '위시 수정'} onClose={() => onChanged(null)}
       footer={isNew && (
         <button className="btn primary block" disabled={busy || !text.trim()} onClick={() => createAnd()}>
-          {busy ? <span className="spinner" /> : '위시 추가'}
+          {busy ? <span className="spinner" /> : watch ? '볼 것 추가' : '위시 추가'}
         </button>
       )}>
+      {/* 종류: 할 것(같이 나가서 할 일) | 볼 것(영화·드라마 등). 새 위시는 글을 보고 미리 골라 둠 */}
+      <div className="seg wish-kind-seg">
+        <button type="button" className={!watch ? 'on' : ''} disabled={busy} onClick={() => changeKind('do')}>✍️ 할 것</button>
+        <button type="button" className={watch ? 'on' : ''} disabled={busy} onClick={() => changeKind('watch')}>🎬 볼 것</button>
+      </div>
       {/* 키보드는 칸을 눌렀을 때만 (＋로 창이 열릴 때 저절로 올라오지 않게) */}
-      <TagTextarea minRows={2} className="wish-input" value={text} onValue={setText} allTags={allTags}
-        placeholder={isNew ? WISH_PLACEHOLDER : undefined} />
+      <TagTextarea minRows={2} className="wish-input" value={text} onValue={onText} allTags={allTags}
+        placeholder={isNew ? (watch ? WATCH_PLACEHOLDER : WISH_PLACEHOLDER) : undefined} />
       {!isNew && text.trim() !== wish.content && (
         <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !text.trim()} onClick={save}>
           {busy ? <span className="spinner" /> : '글 저장'}
         </button>
       )}
       <div style={{ height: 14 }} />
-      <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={(q) => setAdding({ q })} />
+      {/* 볼 것은 장소·할 날 없이 (집에서 보는 거라). 메모·인스타·티켓(영화 예매)만 */}
+      {!watch && <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={(q) => setAdding({ q })} />}
       <div className="field">
         {/* 장소 상세 메모와 같은 모양: 저장 버튼은 '메모' 제목 줄 오른쪽에 (새 위시는 '위시 추가'에서 같이 저장) */}
         <label className="label-row">
@@ -312,7 +340,7 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
         <AutoTextarea minRows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={MEMO_PLACEHOLDER} />
       </div>
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
-      {!wish?.done && (
+      {!wish?.done && !watch && (
         <div className="field wish-done-on">
           <label htmlFor="wish-plan-day">할 날</label>
           {runs.length > 0 && (
@@ -342,7 +370,7 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
       )}
       {wish?.done && (
         <div className="field wish-done-on">
-          <label htmlFor="wish-done-on">✓ 해본 날</label>
+          <label htmlFor="wish-done-on">✓ {watch ? '본 날' : '해본 날'}</label>
           {/* 여행처럼 며칠에 걸쳐 했으면 '기간' */}
           <div className="seg wish-run-mode">
             <button className={doneMode === 'one' ? 'on' : ''} onClick={() => { setDoneMode('one'); if (doneUntil) changeDone(doneOn, ''); }}>하루</button>
@@ -383,6 +411,46 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
   );
 }
 
+// 위시 카드 밀어서 지우기: 왼쪽으로 반 넘게 밀면 오른쪽에 빨간 '삭제'가 드러나고, 그걸 눌러야 지워짐
+// 열린 동안 카드를 누르면 상세 대신 닫힘. 세로 스크롤과 헷갈리지 않게 처음 움직인 방향으로 가로/세로를 정함
+const SWIPE_W = 84;
+function SwipeRow({ open, onOpen, onClose, onDelete, children }) {
+  const [dx, setDx] = useState(null); // 미는 중 위치 (null: 손 뗌 → 열림/닫힘 자리로 스르륵)
+  const start = useRef(null);
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    start.current = { x: t.clientX, y: t.clientY, base: open ? -SWIPE_W : 0, lock: null };
+  };
+  const onTouchMove = (e) => {
+    const s = start.current;
+    if (!s) return;
+    const t = e.touches[0];
+    const mx = t.clientX - s.x, my = t.clientY - s.y;
+    if (!s.lock && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s.lock = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
+    if (s.lock !== 'x') return;
+    setDx(Math.max(-SWIPE_W - 24, Math.min(0, s.base + mx)));
+  };
+  const onTouchEnd = () => {
+    const s = start.current;
+    start.current = null;
+    if (!s || s.lock !== 'x' || dx === null) { setDx(null); return; }
+    const willOpen = dx < -SWIPE_W / 2;
+    setDx(null);
+    if (willOpen) onOpen(); else onClose();
+  };
+  const x = dx ?? (open ? -SWIPE_W : 0);
+  return (
+    <div className="wish-swipe">
+      {x < 0 && <button className="wish-swipe-del" style={{ width: SWIPE_W }} onClick={onDelete}>삭제</button>}
+      <div className={`wish-swipe-front ${dx === null ? 'snap' : ''}`} style={{ transform: x ? `translateX(${x}px)` : undefined }}
+        onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+        onClickCapture={(e) => { if (open) { e.stopPropagation(); e.preventDefault(); onClose(); } }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function BookingChip({ b, onClick }) {
   const st = bookingStatus(b, todayYmd());
   return (
@@ -403,6 +471,8 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const [wishes, setWishes] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState(initialView); // todo | done (추억에서 '위시 해봤어요'를 누르고 오면 done)
+  const [kind, setKind] = useState('do'); // do: 할 것 | watch: 볼 것 (영화·드라마 등은 따로 모아 봄)
+  const [swiped, setSwiped] = useState(null); // 왼쪽으로 밀어 '삭제'가 드러난 위시 id (한 번에 하나)
   const [tag, setTag] = useState('all'); // 태그 칩 (#여행 등)
   const [tagSheet, setTagSheet] = useState(false); // '태그 전부' 창
   const [draft, setDraft] = useState('');
@@ -441,13 +511,24 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   async function add() {
     const content = draft.trim();
     if (!content) return;
+    // 볼 것 화면에서 적으면 볼 것, 할 것 화면에선 글을 보고 짐작 (영화·드라마면 볼 것으로 옮기고 알려 줌)
+    const k = kind === 'watch' ? 'watch' : guessWishKind(content);
     setBusy(true);
-    const { error } = await supabase.from('wishes').insert({ couple_id: coupleId, content });
+    const { error } = await supabase.from('wishes').insert({ couple_id: coupleId, content, ...(k === 'watch' ? { kind: 'watch' } : {}) });
     setBusy(false);
-    if (error) { toast(error.message); return; }
+    if (error) { toast(noKindCol(error) ? KIND_HINT : error.message); return; }
     setDraft('');
     setView('todo');
+    if (k !== kind) { setKind(k); toast('영화·드라마 같아서 🎬 볼 것에 넣었어요 (위시를 눌러 바꿀 수 있어요)'); }
     load();
+  }
+  // 밀어서 지우기: 왼쪽으로 밀면 드러나는 '삭제'를 눌러야 지워짐 (실수로 밀어도 바로 안 지워지게)
+  async function removeWish(w) {
+    setSwiped(null);
+    setWishes((ws) => ws.filter((x) => x.id !== w.id));
+    const { error } = await supabase.from('wishes').delete().eq('id', w.id);
+    if (error) { toast(error.message); load(); return; }
+    toast('위시를 지웠어요');
   }
 
   // 해봤어요를 누르면 '해본 날'은 이 위시의 할 날(캘린더 일정)로: 지난 것 중 가장 최근, 없으면 앞으로 가장 가까운, 그것도 없으면 오늘
@@ -469,7 +550,8 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     let noCol = false;
     if (error && noDoneOnCol(error)) { noCol = true; ({ error } = await upd({ done: fields.done })); } // DB 칸이 아직 없으면 날짜 없이
     if (error) { toast(error.message); load(); return; }
-    if (w.done) { toast('다시 하고 싶은 것으로 옮겼어요'); return; }
+    if (w.done) { toast(isWatch(w) ? '다시 볼 것으로 옮겼어요' : '다시 할 것으로 옮겼어요'); return; }
+    if (isWatch(w)) { toast('봤어요 🎬 본 날은 위시를 눌러 바꿀 수 있어요'); return; }
     // 붙인 장소가 있으면 그곳들도 다녀옴으로: 장소마다 방문 기록 창(별점·한줄평)이 차례로 뜸
     const linked = (w.place_ids || []).filter((id) => placeOf(id));
     if (linked.length) {
@@ -482,35 +564,38 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
 
   const nick = (uid) => members.find((m) => m.user_id === uid)?.nickname || '';
   const placeOf = (id) => places.find((p) => p.id === id);
-  // 하고 싶은 것: 할 날이 정해진 것(임박한 순)을 위로, 나머지는 원래 순서(최근에 적은 순)
+  // 할 것 / 볼 것 중 지금 보는 쪽만
+  const ofKind = wishes.filter((w) => (kind === 'watch') === isWatch(w));
+  const watchN = wishes.filter((w) => isWatch(w) && !w.done).length;
+  // 할 것: 할 날이 정해진 것(임박한 순)을 위로, 나머지는 원래 순서(최근에 적은 순)
   const nextDay = (w) => plans[w.id]?.[0]?.day || '';
-  const todo = wishes.filter((w) => !w.done)
+  const todo = ofKind.filter((w) => !w.done)
     .sort((a, b) => (nextDay(a) && nextDay(b) ? nextDay(a).localeCompare(nextDay(b)) : nextDay(a) ? -1 : nextDay(b) ? 1 : 0));
   // 해본 것은 최근에 해본 순 (날짜 없는 예전 것은 뒤로)
-  const done = wishes.filter((w) => w.done)
+  const done = ofKind.filter((w) => w.done)
     .sort((a, b) => (b.done_on || '').localeCompare(a.done_on || ''));
   const today = todayYmd();
   const inView = view === 'todo' ? todo : done;
-  // 태그(#여행 등)로 거르기: 지금 보는 목록(하고 싶은 것/해본 것)에서 쓴 태그만 칩으로
+  // 태그(#여행 등)로 거르기: 지금 보는 목록(할·볼 것/해본 것)에서 쓴 태그만 칩으로
   const tagCounts = countTags(inView, (w) => w.content);
   const activeTag = tagCounts.some(([t]) => t === tag) ? tag : 'all';
   const shown = activeTag === 'all' ? inView : inView.filter((w) => extractTags(w.content).includes(activeTag));
   const editing = wishes.find((w) => w.id === editingId);
-  // 태그 추천용: 하고 싶은 것·해본 것 전부에서 많이 쓴 순
+  // 태그 추천용: 할 것·볼 것·해본 것 전부에서 많이 쓴 순
   const allTags = countTags(wishes, (w) => w.content).map(([t]) => t);
   // 처음엔 PAGE개만, '더보기'로 MORE개씩 더 (끝없이 길어지지 않게). 보기·태그를 바꾸면 처음부터
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => { setLimit(PAGE); }, [view, activeTag]);
-  // 위시 탭을 다시 누르면 처음 상태로: 하고 싶은 것 · 태그 전체 · 처음 개수
+  useEffect(() => { setLimit(PAGE); setSwiped(null); }, [view, activeTag, kind]);
+  // 위시 탭을 다시 누르면 처음 상태로: 할 것 · 태그 전체 · 처음 개수
   // 열린 창(위시·새 위시·티켓)도 닫음
   useAddSignal(resetSignal, () => {
-    setView('todo'); setTag('all'); setLimit(PAGE); setTagSheet(false);
+    setView('todo'); setKind('do'); setTag('all'); setLimit(PAGE); setTagSheet(false); setSwiped(null);
     setEditingId(null); setComposing(false); setBookingSheet(null);
   });
   useEffect(() => {
     if (!focusWishId || !loaded) return;
     const w = wishes.find((x) => x.id === focusWishId);
-    if (w) { setView(w.done ? 'done' : 'todo'); setEditingId(w.id); }
+    if (w) { setView(w.done ? 'done' : 'todo'); setKind(isWatch(w) ? 'watch' : 'do'); setEditingId(w.id); }
     onFocused?.();
   }, [focusWishId, loaded, wishes, onFocused]);
 
@@ -518,15 +603,23 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     <div className="screen">
       <div className="topbar">
         {switcher || <h1>위시리스트</h1>}
-        {/* 평소엔 하고 싶은 것만, '해본 것' 칩을 켜면 해본 것만 (목록 탭 '다녀온 곳'과 같은 방식) */}
+        {/* 평소엔 할 것만. '🎬 볼 것'을 켜면 영화·드라마 등만, '완료'를 켜면 해본(본) 것만 (목록 탭 '다녀온 곳'과 같은 방식) */}
         <div className="wish-filter-row">
           <span className="wish-count">
-            {view === 'todo' ? `하고 싶은 것 ${todo.length}` : `해본 것 ${done.length}`}
+            {kind === 'watch'
+              ? (view === 'todo' ? `볼 것 ${todo.length}` : `본 것 ${done.length}`)
+              : (view === 'todo' ? `할 것 ${todo.length}` : `해본 것 ${done.length}`)}
           </span>
-          <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
-            onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
-            ✓ 완료 <span className="n">{done.length}</span>
-          </button>
+          <span className="wish-filter-btns">
+            <button className={`visited-toggle watch ${kind === 'watch' ? 'on' : ''}`} aria-pressed={kind === 'watch'}
+              onClick={() => setKind(kind === 'watch' ? 'do' : 'watch')}>
+              🎬 볼 것 <span className="n">{watchN}</span>
+            </button>
+            <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
+              onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
+              ✓ 완료 <span className="n">{done.length}</span>
+            </button>
+          </span>
         </div>
         {/* 많이 쓴 태그 TOP_TAGS개만 줄에, 나머지는 '태그 전부' 창. 고른 태그는 줄 밖이어도 맨 앞에 */}
         {tagCounts.length > 0 && (
@@ -547,26 +640,30 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       <div className="list">
         <div className="wish-compose">
           <TagTextarea minRows={2} className="wish-input" value={draft} onValue={setDraft} allTags={allTags}
-            placeholder={WISH_PLACEHOLDER} />
+            placeholder={kind === 'watch' ? WATCH_PLACEHOLDER : WISH_PLACEHOLDER} />
           <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !draft.trim()} onClick={add}>
-            {busy ? <span className="spinner" /> : '위시 추가'}
+            {busy ? <span className="spinner" /> : kind === 'watch' ? '볼 것 추가' : '위시 추가'}
           </button>
         </div>
 
         {loaded && shown.length === 0 && (
           <div className="empty">
-            <div className="big">{view === 'todo' ? '🌱' : '🏁'}</div>
-            {view === 'todo' ? '아직 적은 위시가 없어요' : '아직 해본 위시가 없어요'}
+            <div className="big">{kind === 'watch' ? '🎬' : view === 'todo' ? '🌱' : '🏁'}</div>
+            {kind === 'watch'
+              ? (view === 'todo' ? '같이 보고 싶은 영화·드라마를 적어 봐요' : '아직 같이 본 게 없어요')
+              : (view === 'todo' ? '아직 적은 위시가 없어요' : '아직 해본 위시가 없어요')}
           </div>
         )}
-
         {shown.slice(0, limit).map((w) => {
           const linked = (w.place_ids || []).map(placeOf).filter(Boolean);
           const instaN = (w.insta_urls || []).length;
           const bks = bookingsOf(w.id);
           return (
-            <div key={w.id} className={`wish ${w.done ? 'done' : ''}`}>
-              <button className="check" onClick={() => toggle(w)} aria-label={w.done ? '하고 싶은 것으로 되돌리기' : '해봤어요'}>
+            <SwipeRow key={w.id} open={swiped === w.id} onOpen={() => setSwiped(w.id)} onClose={() => setSwiped(null)}
+              onDelete={() => removeWish(w)}>
+            <div className={`wish ${w.done ? 'done' : ''}`}>
+              <button className="check" onClick={() => toggle(w)}
+                aria-label={w.done ? (isWatch(w) ? '볼 것으로 되돌리기' : '할 것으로 되돌리기') : isWatch(w) ? '봤어요' : '해봤어요'}>
                 {w.done ? '✓' : ''}
               </button>
               {/* 한 줄 카드: 내용은 한 줄로 자르고, 붙은 장소·티켓·인스타는 개수만. 누르면 자세히(수정 창) */}
@@ -600,6 +697,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                 })()}
               </button>
             </div>
+            </SwipeRow>
           );
         })}
         {shown.length > limit && (
@@ -627,7 +725,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       )}
       {composing && (
         // 하단 ＋: 수정 화면과 같은 모양으로 새 위시 (장소·인스타·할 날·티켓까지)
-        <EditSheet key="wish-new" isNew allTags={allTags} places={places} toast={toast} onOpenPlace={onOpenPlace}
+        <EditSheet key="wish-new" isNew initialKind={kind} allTags={allTags} places={places} toast={toast} onOpenPlace={onOpenPlace}
           coupleId={coupleId} userId={userId} onPlaceAdded={onPlaceAdded}
           onChanged={() => setComposing(false)}
           onCreated={async (id, opts) => {

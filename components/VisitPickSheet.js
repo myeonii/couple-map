@@ -16,7 +16,7 @@ const DATE_HINT = "만난 날 DB 설정이 아직 안 됐어요. schema.sql 맨 
 
 // 추억 탭 ＋: 추억 남기기 — [다녀온 곳 | 해본 위시 | 만난 날]
 // - 다녀온 곳: 저장한 곳에서 찾아 고르면 방문 기록 창(onPick). 없으면 새로 검색해서 추가(onAddNew) → 저장 뒤 방문 기록 창
-// - 해본 위시: 하고 싶은 것에서 골라 '해봤어요'(날짜와 함께), 없으면 해본 걸로 새로 적기
+// - 해본 위시: 아직 안 한 위시에서 골라 '해봤어요'(날짜와 함께), 없으면 해본 걸로 새로 적기
 // - 만난 날: 날짜 + 한 줄(예: 배달 시켜 먹음) → 캘린더 하트(데이트 날)로
 // onSaved(메시지): 위시·만난 날을 저장했을 때 (추억을 다시 읽음)
 export default function VisitPickSheet({ places, coupleId, userId, onPick, onAddNew, onSaved, onClose }) {
@@ -169,16 +169,16 @@ function WishPart({ coupleId, onSaved }) {
           </>}
         </div>
       </div>
-      <input className="input" type="search" placeholder="하고 싶은 것에서 찾기 · 없으면 새로 적기"
+      <input className="input" type="search" placeholder="위시에서 찾기 · 없으면 새로 적기"
         value={q} onChange={(e) => setQ(e.target.value)} disabled={busy} />
-      <div className="vpick-label">{todo === null ? '불러오는 중…' : query ? '하고 싶은 것에서 찾았어요' : '하고 싶은 것 (누르면 해봤어요)'}</div>
+      <div className="vpick-label">{todo === null ? '불러오는 중…' : query ? '위시에서 찾았어요' : '아직 안 한 위시 (누르면 해봤어요)'}</div>
       {list.map((w) => (
         <button key={w.id} className="cand vpick-row" disabled={busy} onClick={() => markDone(w)}>
           <span className="vpick-em vpick-em-wish"><TabIcon name="badge" /></span>
           <span className="vpick-body"><span className="vpick-name">{oneLine(w.content)}</span></span>
         </button>
       ))}
-      {todo && !query && todo.length === 0 && <p className="hint">하고 싶은 것이 비어 있어요. 위에 적어서 바로 남겨도 돼요</p>}
+      {todo && !query && todo.length === 0 && <p className="hint">아직 안 한 위시가 없어요. 위에 적어서 바로 남겨도 돼요</p>}
       {q.trim() && (
         <button className="btn block vpick-new" disabled={busy} onClick={addDone}>✨ &lsquo;{short(q.trim())}&rsquo; 해본 걸로 새로 남기기</button>
       )}

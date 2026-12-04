@@ -498,3 +498,11 @@ alter table public.wishes add column if not exists done_until date;
 alter table public.wishes drop constraint if exists wishes_done_until_check;
 alter table public.wishes add constraint wishes_done_until_check
   check (done_until is null or (done_on is not null and done_until >= done_on));
+
+-- =========================================================
+-- 위시 볼 것 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   위시 종류: do(할 것: 같이 나가서 할 일) | watch(볼 것: 영화·드라마·예능 등). 예전 위시는 모두 할 것
+-- =========================================================
+alter table public.wishes add column if not exists kind text not null default 'do';
+alter table public.wishes drop constraint if exists wishes_kind_check;
+alter table public.wishes add constraint wishes_kind_check check (kind in ('do', 'watch'));

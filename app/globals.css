@@ -603,6 +603,16 @@ html.kb-open .propose-quick { display: none; }
 .visited-toggle.ticket.on { background: #6741d9; }
 /* 위시: 개수 + 오른쪽 '해본 것' 칩 */
 .wish-filter-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.wish-filter-btns { display: flex; gap: 6px; }
+.visited-toggle.watch.on { background: #364fc7; }
+/* 위시 종류 고르기 (수정·추가 창 맨 위) */
+.wish-kind-seg { margin-bottom: 10px; }
+/* 위시 카드 밀어서 지우기: 뒤에 빨간 '삭제', 앞 카드를 왼쪽으로 밀어 드러냄 */
+.wish-swipe { position: relative; margin-bottom: 8px; border-radius: var(--radius); overflow: hidden; }
+.wish-swipe .wish { margin-bottom: 0; }
+.wish-swipe-del { position: absolute; top: 0; right: 0; bottom: 0; background: #fa5252; color: #fff; font-size: 14px; font-weight: 700; border-radius: 0 var(--radius) var(--radius) 0; }
+.wish-swipe-front { position: relative; touch-action: pan-y; }
+.wish-swipe-front.snap { transition: transform .2s ease; }
 .wish-count { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--sub); padding-left: 2px; }
 
 /* ---------- 캘린더 ---------- */
@@ -707,8 +717,7 @@ html.kb-open .propose-quick { display: none; }
   background: #ffe8df; color: #d9480f; }
 /* 우리 일정은 파랑: 둘 다 쉬는 날 칸 바탕(연한 주황)과 겹쳐 안 보이던 것 */
 .cal-bar.plan { background: #e1edff; color: #1c5fc9; }
-.cal-bar.booking { background: #efe8ff; color: #6741d9; }
-.cal-bar.date { background: #ffe3ec; color: #c2255c; }
+.cal-bar.booking { background: #efe8ff; color: #6741d9; }.cal-bar.date { background: #ffe3ec; color: #c2255c; }
 .cal-more { font-size: 10px; color: var(--sub); }
 /* 날짜 창 */
 .cal-hol-title { color: #e5484d; font-size: 15px; }
@@ -929,6 +938,8 @@ html.kb-open .propose-quick { display: none; }
 }
 /* 캘린더: 다녀온 곳(방문 기록에서 자동) — 그날 창에서만 */
 .cal-plan-item.visit { width: 100%; text-align: left; background: #fff4ec; }
+.cal-plan-item.done-wish { width: 100%; text-align: left; background: #e6f7ea; }
+.cal-done-wish-check { color: #2b8a3e; font-weight: 800; flex: none; }
 .cal-visit-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cal-visit-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-visit-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); min-width: 0; }

@@ -491,7 +491,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
       )}
 
 
-      {(r.wishRate || r.wishTags) && <div className="rep-sec">✍️ 위시</div>}
+      {(r.wishRate || r.wishTags || r.watched > 0) && <div className="rep-sec">✍️ 위시</div>}
       {r.wishRate && (<>
         <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
           <div className="rep-k">🎯 위시 달성</div>
@@ -499,6 +499,13 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
           <p className="rep-line"><b>{r.wishRate.done}</b>/{r.wishRate.total}개 해 봤어요</p>
         </button>
       </>)}
+      {/* 볼 것(영화·드라마)은 달성률에 안 섞고 편수만 */}
+      {r.watched > 0 && (
+        <div className="rep-card">
+          <div className="rep-k">🎬 같이 본 것</div>
+          <p className="rep-line">지금까지 <b>{r.watched}</b>편 같이 봤어요</p>
+        </div>
+      )}
       {r.wishTags && (
         // 위시 취향: #태그 비율 (태그마다 색을 돌려 씀, 나머지는 회색 '그 밖')
         <div className="rep-card">

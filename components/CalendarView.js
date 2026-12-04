@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import useAddSignal from './useAddSignal';
 import { todayYmd, specialDays, nextDateLabel } from '@/lib/dday';
 import {
-  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind, personSlot, planLinks, nextBothOff, rangeDays, groupProposals,
+  monthGrid, shiftMonth, weekday, holidayName, SHIFT_KINDS, fillPattern, daysBetween, addDays, isOffKind, weekdayKind, inferCycleAnchor, cycleKind, personSlot, planLinks, nextBothOff, rangeDays, groupProposals, doneWishOn,
 } from '@/lib/calendar';
 import Sheet from './Sheet';
 import { stripTags, wishLine } from '@/lib/tags';
@@ -41,7 +41,8 @@ const md = (ymd) => `${+ymd.slice(5, 7)}월 ${+ymd.slice(8)}일 (${WEEK[weekday(
 // dayVisits: 그날 다녀온 곳 [{ visit, place }] (방문 기록을 읽어서 보여 줌. 일정으로 따로 저장하지 않음)
 // memo: 그날 메모 (day_memos, 아무 날에나 한 칸). 지난 날·오늘은 '일기', 앞으로 올 날은 '메모'로 보여 줌
 // memoBy·memoAt: 마지막으로 쓴 사람·시각 (일기 아래 작게)
-function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate, specials = [], dayVisits = [], memo = '',
+// doneWishes: 그날(또는 그 기간에) 해본 위시 (위시에 해본 날을 넣으면 자동으로. 일정으로 따로 저장하지 않음)
+function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf = {}, shiftsOf, plans, places, nextDate, specials = [], dayVisits = [], doneWishes = [], memo = '',
   memoBy, memoAt, onClose, onChanged, onOpenPlace, onOpenWish, toast }) {
   const [title, setTitle] = useState('');
   const [placeIds, setPlaceIds] = useState([]); // 우리 일정에 붙일 장소들
@@ -285,7 +286,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       return dayVisits.some(({ place }) => planCoversPlace(p, place)); // 장소 없이 이름만 적은 일정
     };
     const togetherLeft = together.filter((p) => p.pending || !done(p));
-    const empty = togetherLeft.length === 0 && personal.length === 0 && dayVisits.length === 0 && !memo && !dateNote;
+    const empty = togetherLeft.length === 0 && personal.length === 0 && dayVisits.length === 0 && doneWishes.length === 0 && !memo && !dateNote;
     return (
       // 수정 버튼은 창 아래칸(footer)에 고정 (위시 상세와 같이)
       <Sheet side title={head} onClose={onClose}
@@ -312,6 +313,23 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
                       {Number(visit.rating) > 0 && <><Stars value={visit.rating} size={11} /> {Number(visit.rating).toFixed(1)}</>}
                       {visit.review && <span className="cal-visit-review">{visit.review}</span>}
                     </span>
+                  )}
+                </span>
+                <span className="cal-visit-go">›</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {doneWishes.length > 0 && (
+          <div className="field">
+            <label>해본 위시</label>
+            {doneWishes.map((w) => (
+              <button key={w.id} className="cal-plan-item done-wish" onClick={() => onOpenWish && onOpenWish(w.id)}>
+                <span className="cal-done-wish-check" aria-hidden>{w.kind === 'watch' ? '🎬' : '✓'}</span>
+                <span className="cal-visit-body">
+                  <span className="cal-visit-name">{wishLine(w.content)}</span>
+                  {w.done_until && w.done_until > w.done_on && (
+                    <span className="cal-visit-sub">{+w.done_on.slice(5, 7)}/{+w.done_on.slice(8)} ~ {+w.done_until.slice(5, 7)}/{+w.done_until.slice(8)}</span>
                   )}
                 </span>
                 <span className="cal-visit-go">›</span>
@@ -575,8 +593,9 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
   const [wishes, setWishes] = useState(wish ? [wish] : []);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    supabase.from('wishes').select('id, content, place_ids').eq('done', false).order('created_at', { ascending: false })
-      .then(({ data }) => setWishes((data || []).concat(wish && !(data || []).some((w) => w.id === wish.id) ? [wish] : [])));
+    // 볼 것(영화·드라마, kind 'watch')은 제안 후보에서 뺌. kind 칸이 아직 없는 DB도 되게 * 로 읽음
+    supabase.from('wishes').select('*').eq('done', false).order('created_at', { ascending: false })
+      .then(({ data }) => setWishes((data || []).filter((w) => w.kind !== 'watch').concat(wish && !(data || []).some((w) => w.id === wish.id) ? [wish] : [])));
   }, [wish]);
   const days = mode === 'range' ? rangeDays(day, until, PROPOSE_MAX_DAYS) : [day];
   // 지난 날엔 제안 못 보냄 (iOS 날짜 고르기는 min을 무시해서 여기서 막음). 오늘은 됨
@@ -826,6 +845,7 @@ export default function CalendarView({ coupleId, userId, members, places, visits
   const [shifts, setShifts] = useState([]);
   const [plans, setPlans] = useState([]);
   const [memos, setMemos] = useState({}); // 날짜 → 메모
+  const [doneWishes, setDoneWishes] = useState([]); // 이 달에 걸친 해본 위시 (위시에 해본 날을 넣으면 캘린더에도)
   const [ok, setOk] = useState(true);
   const [openDay, setOpenDay] = useState(null);
   // 하단 ＋ → 날짜 고르기 → 그날 창 (거기서 일정 추가). 달력도 그 달로 옮김
@@ -849,15 +869,20 @@ export default function CalendarView({ coupleId, userId, members, places, visits
   const loadSeq = useRef(0);
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
-    const [s, p, mm] = await Promise.all([
+    // 해본 위시: 해본 날(기간이면 끝 날)이 이 달 칸에 걸리는 것 (* 로 읽어 칸이 아직 없는 DB도 되게)
+    const doneQ = () => supabase.from('wishes').select('*').eq('done', true).not('done_on', 'is', null)
+      .lte('done_on', last).gte('done_on', addDays(first, -60));
+    const [s, p, mm, dw] = await Promise.all([
       supabase.from('shifts').select('user_id, day, kind').gte('day', first).lte('day', last),
       supabase.from('plans').select('*').gte('day', first).lte('day', last).order('created_at'),
       supabase.from('day_memos').select('day, memo, updated_by, updated_at').gte('day', first).lte('day', last),
+      doneQ(),
     ]);
     if (seq !== loadSeq.current) return;
     setOk(!s.error && !p.error);
     setShifts(s.data || []);
     setPlans(p.data || []);
+    setDoneWishes(dw.data || []); // done_on 칸이 아직 없으면 빈 채로
     setMemos(Object.fromEntries((mm.data || []).map((r) => [r.day, r]))); // 메모 테이블이 아직 없으면 빈 채로
   }, [first, last]);
 
@@ -867,6 +892,7 @@ export default function CalendarView({ coupleId, userId, members, places, visits
       .on('postgres_changes', { event: '*', schema: 'public', table: 'shifts', filter: `couple_id=eq.${coupleId}` }, () => load())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `couple_id=eq.${coupleId}` }, () => load())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'day_memos', filter: `couple_id=eq.${coupleId}` }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wishes', filter: `couple_id=eq.${coupleId}` }, () => load())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [coupleId, load]);
@@ -887,6 +913,11 @@ export default function CalendarView({ coupleId, userId, members, places, visits
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [shifts, members]);
   const plansOf = (d) => plans.filter((p) => p.day === d);
+  // 그날 해본 위시. 같은 날 우리 일정에 이미 붙은 위시는 일정 줄에 있으니 한 번 더 안 띄움
+  const doneWishesOf = (d) => {
+    const linked = new Set(plansOf(d).filter((p) => !p.for_user && !p.pending).flatMap((p) => planLinks(p).wishIds));
+    return doneWishes.filter((w) => doneWishOn(w, d) && !linked.has(w.id));
+  };
   // 기념일: 100일 단위·주년(시작한 날 기준), 생일(members.birthday, 양력)
   const bdList = members.map((m) => ({ name: m.nickname || (m.user_id === userId ? '나' : '상대'), ymd: m.birthday }));
   const specialsOf = (d) => specialDays(d, startedOn, bdList);
@@ -930,7 +961,7 @@ export default function CalendarView({ coupleId, userId, members, places, visits
           shiftWorkerIds={shownWorkers.map((m) => m.user_id)}
           baseOf={Object.fromEntries(Object.entries(anchors).map(([u, a]) => [u, a ? cycleKind(a, openDay) : null]))}
           shiftsOf={byDay[openDay] || {}} plans={plansOf(openDay)} places={places} specials={specialsOf(openDay)}
-          dayVisits={visitsOnDay(visits, places, openDay)} memo={memos[openDay]?.memo || ''}
+          dayVisits={visitsOnDay(visits, places, openDay)} doneWishes={doneWishesOf(openDay)} memo={memos[openDay]?.memo || ''}
           memoBy={memos[openDay]?.updated_by} memoAt={memos[openDay]?.updated_at}
           nextDate={nextDate} onClose={() => { setOpenDay(null); if (dayOnly) onDayClose?.(); }} onChanged={load}
           onOpenPlace={onOpenPlace} onOpenWish={onOpenWish} toast={toast} />
@@ -971,6 +1002,7 @@ export default function CalendarView({ coupleId, userId, members, places, visits
           // 답을 기다리는 제안(분홍 테두리)은 우리 일정 줄과 따로 그 위에 한 줄 (일정이 있어도 +n에 안 묻히게)
           const asks = shown.filter((p) => p.pending);
           // 다녀온 곳(방문 기록)은 칸엔 안 띄우고 날짜를 눌렀을 때 그날 창에서만
+          // 해본 위시도 다녀온 곳처럼 칸엔 안 띄우고 날짜를 눌렀을 때 그날 창에서만
           const items = shown.filter((p) => !p.pending).map((p) => ({ k: 'plan', t: p.title }));
           // 개인 일정: 칸에선 사람 색 점만 (.cal-personal). 내용은 날짜를 누르면
           const personal = ps.filter((p) => p.for_user).map((p) => {
