@@ -10,6 +10,7 @@ import { saveLastPos } from './lastPos';
 
 const CLAW_RADIUS = 3000; // '뽑기방' 버튼: 지도 가운데에서 이 거리(m) 안을 찾음
 const CLAW_COLOR = '#ff6b9d'; // 뽑기방 핀 색 (우리 테마 색과 안 겹치게 분홍)
+const CLAW_FIT = 8;       // 처음 켤 때 지도에 맞출 가까운 뽑기방 수
 const CLAW_MOVE_KM = 1;   // 켜 둔 채 지도를 이만큼 넘게 옮기면 새 가운데로 다시 찾음
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -447,12 +448,13 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   }
 
   // 지도 가운데 근처 뽑기방을 찾아 핀으로 (최대 45곳, 가까운 순)
-  // fit: 처음 켤 때만 찾은 곳이 다 보이게 지도를 맞춤. 지도를 옮겨서 다시 찾을 땐 지도는 그대로 두고 핀만 바꿈
-  function searchClaw({ fit }) {
+  // fit: 처음 켤 때만 가까운 몇 곳이 보이게 지도를 맞춤. 지도를 옮겨서 다시 찾을 땐 지도는 그대로 두고 핀만 바꿈
+  // from: 찾을 기준점 (우리 핀을 보고 있었으면 그 장소, 아니면 지금 지도 가운데)
+  function searchClaw({ fit, from }) {
     const kakao = window.kakao, map = mapRef.current;
     if (!map || !kakao?.maps?.services) return;
     const seq = ++clawSeq.current;
-    const center = map.getCenter();
+    const center = from ? new kakao.maps.LatLng(from.lat, from.lng) : map.getCenter();
     clawCenter.current = { lat: center.getLat(), lng: center.getLng() };
     if (fit) setClaw('busy');
     const ps = new kakao.maps.services.Places();
@@ -466,10 +468,11 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       clawOverlays.current.forEach((o) => o.setMap(null));
       clawNodes.current.clear();
       const bounds = new kakao.maps.LatLngBounds();
+      // 지도는 기준점 + 가까운 CLAW_FIT곳만 보이게 (45곳 다 맞추면 3km 넘게 넓어져 보던 동네를 잃음)
       bounds.extend(center);
-      clawOverlays.current = docs.map((d) => {
+      clawOverlays.current = docs.map((d, i) => {
         const pos = new kakao.maps.LatLng(Number(d.y), Number(d.x));
-        bounds.extend(pos);
+        if (i < CLAW_FIT) bounds.extend(pos);
         const anchor = document.createElement('div');
         anchor.className = 'pin-anchor';
         // 생김새·동작은 우리 핀과 똑같이 (이름표 + 물방울, 멀리선 점, 누르면 가운데로·크게). 색만 분홍, 우리 핀(2) 아래로 깔림
@@ -514,8 +517,10 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   // 뽑기방 버튼: 켜져 있으면 끄고, 꺼져 있으면 지금 지도 가운데 기준으로 찾기
   function toggleClaw() {
     if (claw) { clearClaw(); return; }
+    // 우리 핀을 보던 중이면 그 장소 근처를 찾음 (지도 가운데는 카드 자리만큼 비켜 있어서)
+    const from = peek && peek.lat != null ? { lat: peek.lat, lng: peek.lng } : null;
     setPeekId(null); setClusterIds(null);
-    searchClaw({ fit: true });
+    searchClaw({ fit: true, from });
   }
 
   // 켜 둔 채 지도를 옮기면(멈출 때마다 'idle') 지난번 찾은 자리에서 1km 넘게 벗어났을 때 새 가운데로 다시 찾음
