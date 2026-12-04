@@ -590,13 +590,13 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
   const [mode, setMode] = useState('one'); // one: 하루 | range: 기간
   const [until, setUntil] = useState('');
   const [title, setTitle] = useState('');
-  const [pick, setPick] = useState(wish ? { kind: 'wish', id: wish.id } : null); // { kind: 'wish' | 'place', id }
+  const [pick, setPick] = useState(wish ? { kind: 'wish', id: wish.id } : null); // { kind: 'wish' | 'place', id, fromWish? }
   const [wishes, setWishes] = useState(wish ? [wish] : []);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    // 볼 것(영화·드라마, kind 'watch')은 제안 후보에서 뺌. kind 칸이 아직 없는 DB도 되게 * 로 읽음
+    // 할 것·볼 것 모두 제안 후보 (볼 것은 🎬). kind 칸이 아직 없는 DB도 되게 * 로 읽음
     supabase.from('wishes').select('*').eq('done', false).order('created_at', { ascending: false })
-      .then(({ data }) => setWishes((data || []).filter((w) => w.kind !== 'watch').concat(wish && !(data || []).some((w) => w.id === wish.id) ? [wish] : [])));
+      .then(({ data }) => setWishes((data || []).concat(wish && !(data || []).some((w) => w.id === wish.id) ? [wish] : [])));
   }, [wish]);
   const days = mode === 'range' ? rangeDays(day, until, PROPOSE_MAX_DAYS) : [day];
   // 지난 날엔 제안 못 보냄 (iOS 날짜 고르기는 min을 무시해서 여기서 막음). 오늘은 됨
@@ -607,17 +607,17 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
   const pickedWish = pick?.kind === 'wish' ? wishes.find((w) => w.id === pick.id) : null;
   const pickedPlace = pick?.kind === 'place' ? places.find((p) => p.id === pick.id) : null;
   const picked = pickedWish || pickedPlace;
-  // 위시에 후보 장소가 붙어 있으면 '어디서?'로 하나 골라 같이 제안 (안 골라도 됨)
+  // 위시에 후보 장소가 붙어 있으면 '어디서?'로 고를 수 있음 → 고르면 그 장소 제안으로 바뀜 (위시는 fromWish로 같이 붙음)
+  // ✕를 누르면 다시 그 위시로
   const wishPlaces = (pickedWish?.place_ids || []).map((id) => places.find((p) => p.id === id)).filter(Boolean);
-  const [at, setAt] = useState(null);
-  useEffect(() => { setAt(null); }, [pick?.id]); // 장소는 늘 안 고른 채로 시작 (고를 때만 같이 제안)
+  const viaWish = pick?.fromWish ? wishes.find((w) => w.id === pick.fromWish) : null;
   const pickedText = pickedWish ? wishText(pickedWish) : pickedPlace?.name;
   const q = title.trim().toLowerCase();
   const suggestions = !q ? [] : [
     ...places.filter((p) => `${p.name} ${p.address || ''}`.toLowerCase().includes(q)).slice(0, 3)
       .map((p) => ({ kind: 'place', id: p.id, theme: p.theme, label: p.name, sub: p.region_sigungu || '' })),
     ...wishes.filter((w) => wishText(w).toLowerCase().includes(q)).slice(0, 3)
-      .map((w) => ({ kind: 'wish', id: w.id, label: wishText(w) })),
+      .map((w) => ({ kind: 'wish', id: w.id, label: wishText(w), watch: w.kind === 'watch' })),
   ].slice(0, 5);
 
   async function send() {
@@ -627,7 +627,7 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
     const sentAt = new Date().toISOString(); // 기간이면 줄마다 같은 시각 → 한 제안으로 묶임
     const { error } = await supabase.from('plans').insert(days.map((d) => ({
       couple_id: coupleId, day: d, title: t.slice(0, 60), pending: true, created_by: userId, created_at: sentAt,
-      wish_id: pickedWish?.id || null, place_id: pickedPlace?.id || (pickedWish && at) || null,
+      wish_id: pickedWish?.id || viaWish?.id || null, place_id: pickedPlace?.id || null,
     })));
     setBusy(false);
     if (error) { toast(/pending/.test(error.message) ? PROPOSE_SETUP : error.message); return; }
@@ -664,17 +664,19 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
         {picked ? (
           <div className="input propose-picked">
             <span className="propose-picked-text">
-              {pickedPlace ? <ThemeIcon theme={pickedPlace.theme} size={15} /> : '✍️'} {pickedText}
+              {pickedPlace ? <ThemeIcon theme={pickedPlace.theme} size={15} /> : pickedWish?.kind === 'watch' ? '🎬' : '✍️'} {pickedText}
             </span>
-            <button className="chip-x" aria-label="고른 것 풀기" onClick={() => setPick(null)}>✕</button>
+            <button className="chip-x" aria-label="고른 것 풀기"
+              onClick={() => setPick(viaWish ? { kind: 'wish', id: viaWish.id } : null)}>✕</button>
           </div>
         ) : null}
+        {viaWish && <div className="hint propose-hint">✍️ '{wishText(viaWish)}' 위시에서 고른 곳이에요</div>}
         {picked && wishPlaces.length > 0 ? (
           <div className="propose-at">
-            <div className="hint">어디서? <span>(안 골라도 돼요)</span></div>
+            <div className="hint">어디서? <span>(고르면 그 장소로 제안해요 · 안 골라도 돼요)</span></div>
             <div className="propose-at-chips">
               {wishPlaces.map((pl) => (
-                <button key={pl.id} className={`chip ${at === pl.id ? 'on' : ''}`} onClick={() => setAt(at === pl.id ? null : pl.id)}>
+                <button key={pl.id} className="chip" onClick={() => setPick({ kind: 'place', id: pl.id, fromWish: pickedWish.id })}>
                   <ThemeIcon theme={pl.theme} size={13} /> {pl.name}
                 </button>
               ))}
@@ -685,23 +687,11 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
             <input className="input" maxLength={60} placeholder="예: 한강에서 피크닉" value={title}
               onChange={(e) => setTitle(e.target.value)} />
             {!q && <div className="hint propose-hint">저장한 장소·위시는 이름을 치면 찾아져요</div>}
-            {!q && wishes.length > 0 && (
-              <div className="propose-quick">
-                <div className="hint">위시에서 고르기</div>
-                <div className="propose-at-chips">
-                  {wishes.slice(0, 4).map((w) => (
-                    <button key={w.id} type="button" className="chip" onClick={() => setPick({ kind: 'wish', id: w.id })}>
-                      ✍️ {wishText(w).length > 12 ? `${wishText(w).slice(0, 12)}…` : wishText(w)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
             {suggestions.length > 0 && (
               <div className="todo-search">
                 {suggestions.map((r) => (
                   <button key={r.kind + r.id} className="todo-search-item" onClick={() => { setPick({ kind: r.kind, id: r.id }); setTitle(''); }}>
-                    <span>{r.kind === 'place' ? <ThemeIcon theme={r.theme} size={14} /> : '✍️'} {r.label}</span>
+                    <span>{r.kind === 'place' ? <ThemeIcon theme={r.theme} size={14} /> : r.watch ? '🎬' : '✍️'} {r.label}</span>
                     {r.sub && <span className="sub">{r.sub}</span>}
                   </button>
                 ))}

@@ -41,7 +41,7 @@ export function Login() {
     <div className="page">
       <div className="hero">
         <img className="logo" src="/icon-192.png" alt="" />
-        <h1>우리 갈 곳</h1>
+        <h1>우리의 서랍장</h1>
         <p>둘이 가고 싶은 곳을 한 지도에</p>
       </div>
       <div className="seg">

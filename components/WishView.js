@@ -235,7 +235,7 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
     return (
       // 수정 버튼은 창 아래칸(footer)에 고정: 스크롤 끝에 묻히거나 아래쪽에 가리지 않게
       <Sheet side title={watch ? (wish.done ? '본 것 ✓' : '🎬 볼 것') : wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}
-        footer={wish.done || watch ? <button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button> : (
+        footer={wish.done ? <button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button> : (
           <div className="wish-foot-btns">
             <button className="btn" onClick={() => setProposing(true)}>💌 제안하기</button>
             <button className="btn dark" onClick={() => setMode('edit')}>✏️ 수정</button>

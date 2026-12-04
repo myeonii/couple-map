@@ -235,6 +235,6 @@ export async function drawReport(r, m) {
   let y = HEAD;
   blocks.forEach((b) => { b.draw(y); y += b.h; });
 
-  text(`우리 갈 곳 · ${m.issued}${m.since ? ` · D+${m.since}` : ''}`, W / 2, H - 22, `11px ${SANS}`, '#b3a79c', 'center');
+  text(`우리의 서랍장 · ${m.issued}${m.since ? ` · D+${m.since}` : ''}`, W / 2, H - 22, `11px ${SANS}`, '#b3a79c', 'center');
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }

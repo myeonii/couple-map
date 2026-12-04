@@ -45,7 +45,7 @@ export default function Settings({ couple, members, me, toast, onEditCouple, onL
     catch { toast(couple.invite_code); }
   }
   async function share() {
-    const text = `'우리 갈 곳' 초대코드: ${couple.invite_code}\n${window.location.origin}`;
+    const text = `'우리의 서랍장' 초대코드: ${couple.invite_code}\n${window.location.origin}`;
     if (navigator.share) { try { await navigator.share({ text }); } catch {} } else copy();
   }
 

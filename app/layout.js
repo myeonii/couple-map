@@ -6,10 +6,10 @@ const titleFont = Black_Han_Sans({ weight: '400', subsets: ['latin'], display: '
 
 
 export const metadata = {
-  title: '우리 갈 곳',
+  title: '우리의 서랍장',
   description: '둘이 가고 싶은 곳 모음',
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: '우리 갈 곳', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: '우리의 서랍장', statusBarStyle: 'default' },
   icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
 };
 

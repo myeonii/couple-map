@@ -1,7 +1,7 @@
 export default function manifest() {
   return {
-    name: '우리 갈 곳',
-    short_name: '우리 갈 곳',
+    name: '우리의 서랍장',
+    short_name: '우리의 서랍장',
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',
