@@ -579,7 +579,9 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
       .then(({ data }) => setWishes((data || []).concat(wish && !(data || []).some((w) => w.id === wish.id) ? [wish] : [])));
   }, [wish]);
   const days = mode === 'range' ? rangeDays(day, until, PROPOSE_MAX_DAYS) : [day];
-  const rangeOk = mode === 'one' || (until && until > day && daysBetween(day, until) < PROPOSE_MAX_DAYS);
+  // 지난 날엔 제안 못 보냄 (iOS 날짜 고르기는 min을 무시해서 여기서 막음). 오늘은 됨
+  const pastDay = !!day && day < today;
+  const rangeOk = !pastDay && (mode === 'one' || (until && until > day && daysBetween(day, until) < PROPOSE_MAX_DAYS));
   const wishText = (w) => stripTags(w.content).replace(/\s+/g, ' ').trim();
   // 둘 중 하나만: 장소·위시를 고르면 그게 입력칸 자리를 대신함 / 칸에 적으면 새로 제안
   const pickedWish = pick?.kind === 'wish' ? wishes.find((w) => w.id === pick.id) : null;
@@ -634,7 +636,8 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
               onChange={(e) => setUntil(e.target.value)} />
           </div>
         )}
-        {mode === 'range' && until && !rangeOk && <div className="hint">기간은 {PROPOSE_MAX_DAYS}일까지 제안할 수 있어요</div>}
+        {pastDay && <div className="hint propose-warn">지난 날엔 제안할 수 없어요. 오늘이나 그 뒤로 골라 주세요</div>}
+        {mode === 'range' && until && !pastDay && !rangeOk && <div className="hint">기간은 {PROPOSE_MAX_DAYS}일까지 제안할 수 있어요</div>}
       </div>
       <div className="field">
         <label>하고 싶은 것</label>
@@ -661,9 +664,10 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
           <>
             <input className="input" maxLength={60} placeholder="예: 한강에서 피크닉" value={title}
               onChange={(e) => setTitle(e.target.value)} />
+            {!q && <div className="hint propose-hint">저장한 장소·위시는 이름을 치면 찾아져요</div>}
             {!q && wishes.length > 0 && (
               <div className="propose-quick">
-                <div className="hint">위시에서 고르기 <span>· 저장한 장소·위시는 이름을 쳐도 찾아져요</span></div>
+                <div className="hint">위시에서 고르기</div>
                 <div className="propose-at-chips">
                   {wishes.slice(0, 4).map((w) => (
                     <button key={w.id} type="button" className="chip" onClick={() => setPick({ kind: 'wish', id: w.id })}>
@@ -673,7 +677,6 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
                 </div>
               </div>
             )}
-            {!q && wishes.length === 0 && <div className="hint propose-hint">저장한 장소·위시는 이름을 치면 찾아져요</div>}
             {suggestions.length > 0 && (
               <div className="todo-search">
                 {suggestions.map((r) => (

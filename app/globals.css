@@ -454,6 +454,12 @@ html.kb-open .tabbar { display: none; }
 /* 키보드가 떠 있는 동안: 창을 보이는 칸(키보드 위)에 꽉 맞춤. 위는 안 잘리고, 아래 끝 = 키보드 위라 누른 칸이 안 가림 */
 html.kb-open .sheet { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100dvh); max-height: none; border-radius: 0; animation: none; }
 html.kb-open .sheet .sheet-body { flex: 1 1 auto; min-height: 0; }
+/* iOS 키보드(위 ^ ∨ ✓ 막대 포함)는 반투명이라, 창 아래 끝이 키보드 위에서 끊기면 뒤 달력이 비쳐 네모로 잘린 듯 보였음
+   → 창 아래로 흰 판을 이어 붙여 키보드 뒤도 하얗게, 어두운 막도 화면 끝까지 */
+html.kb-open .sheet::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: #fff; pointer-events: none; }
+html.kb-open .backdrop { bottom: 0; }
+/* 키보드가 떠 있는 동안엔 위시 칩을 접어 '제안 보내기'가 키보드 위에 보이게 (치면 찾아 주니 칩은 키보드 내렸을 때만) */
+html.kb-open .propose-quick { display: none; }
 .sheet.side.compact .sheet-body { padding-bottom: 14px; }
 .sheet.side .sheet-body.has-footer { padding-bottom: 12px; }
 .sheet.side .sheet-footer { padding-bottom: 12px; }
@@ -971,6 +977,7 @@ html.kb-open .sheet .sheet-body { flex: 1 1 auto; min-height: 0; }
 .propose-quick .hint span { opacity: .7; }
 .propose-quick .chip { max-width: 100%; }
 .propose-hint { margin-top: 8px; }
+.propose-warn { color: #e03131; }
 .propose-range { display: flex; align-items: center; gap: 6px; }
 .propose-range .input { flex: 1; min-width: 0; }
 .propose-range > span { color: var(--sub); }
