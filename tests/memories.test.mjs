@@ -105,18 +105,76 @@ test('만난 날: 캘린더 하트(데이트 날)만 셈 (앞으로 올 하트�
   assert.equal(summarize(inYear(t, '2026')).days, 2);
 });
 
-test('캘린더 일정과 같은 날 실제 기록이 겹치면 일정 줄은 빼고 기록만', () => {
+test('일정 제목이 그날 다녀온 곳 이름과 똑같을 때만 일정 줄을 빼고, 나머지 일정은 남김', () => {
   const ps = [
-    { id: 'x1', day: '2026-11-02', title: '감자탕 먹기', is_date: false, place_ids: ['p1'] },   // 장소 붙인 일정 → 감자탕 기록과 겹침
-    { id: 'x2', day: '2026-11-20', title: '블루보틀', is_date: false },                          // 이름만 같은 일정 → 겹침
-    { id: 'x3', day: '2026-11-10', title: '피크닉', is_date: false, wish_ids: ['w1'] },           // 위시 붙인 일정 → 해본 위시와 겹침
-    { id: 'x4', day: '2026-11-02', title: '영화', is_date: false, place_ids: ['p3'] },           // 다른 곳 → 남김
-    { id: 'x5', day: '2026-11-21', title: '감자탕 먹기', is_date: false, place_ids: ['p1'] },   // 다른 날 → 남김
+    { id: 'x1', day: '2026-11-02', title: '감자탕 먹기', is_date: false, place_ids: ['p1'] },   // 장소 붙인 일정 → 남김 (화면에서 합침)
+    { id: 'x2', day: '2026-11-20', title: '블루보틀', is_date: false },                          // 이름이 같은 일정 → 뺌
+    { id: 'x3', day: '2026-11-10', title: '피크닉', is_date: false, wish_ids: ['w1'] },           // 위시 붙인 일정 → 남김
+    { id: 'x4', day: '2026-11-02', title: '영화', is_date: false, place_ids: ['p3'] },
   ];
   const keys = buildTimeline({ visits, places, wishes, plans: ps, today: '2026-12-03' }).map((i) => i.key);
-  assert.ok(!keys.includes('p-x1') && !keys.includes('p-x2') && !keys.includes('p-x3'));
-  assert.ok(keys.includes('p-x4') && keys.includes('p-x5'));
+  assert.ok(!keys.includes('p-x2'));
+  assert.ok(keys.includes('p-x1') && keys.includes('p-x3') && keys.includes('p-x4'));
   assert.ok(keys.includes('v-v1') && keys.includes('v-v3') && keys.includes('w-w1'));
+});
+
+test('mergeDay: 일정에 붙인 장소 방문·위시는 일정 줄 아래로, 위시에 붙은 방문은 위시 아래로', async () => {
+  const { mergeDay } = await import('../lib/memories.js');
+  const p1 = { id: 'p1', name: 'A' }, p2 = { id: 'p2', name: 'B' }, p3 = { id: 'p3', name: 'C' };
+  const items = [
+    { key: 'p-1', kind: 'plan', plan: { title: '성수 데이트', place_ids: ['p1'], wish_id: 'w1' } },
+    { key: 'v-1', kind: 'visit', place: p1 },
+    { key: 'v-2', kind: 'visit', place: p2 },
+    { key: 'v-3', kind: 'visit', place: p3 },
+    { key: 'w-1', kind: 'wish', wish: { id: 'w1', place_ids: ['p2'] } },
+  ];
+  const out = mergeDay(items);
+  // 안 붙인 v-3은 따로 (위시를 해본 일정이 그날 맨 위)
+  assert.deepEqual(out.map((i) => i.key), ['p-1', 'v-3']);
+  assert.deepEqual(out[0].children.map((c) => c.key), ['v-1', 'w-1']);
+  assert.deepEqual(out[0].children[1].children.map((v) => v.key), ['v-2']);
+});
+
+test('mergeDay: 관련 없는 일정·다녀온 곳은 따로, 해본 위시(일정)는 하트 다음 맨 위로', async () => {
+  const { mergeDay } = await import('../lib/memories.js');
+  const p1 = { id: 'p1', name: '칼국수' };
+  const items = [
+    { key: 'd-1', kind: 'date', plan: { title: '데이트' } },
+    { key: 'p-2', kind: 'plan', plan: { title: '금강신관공원 자전거' } },
+    { key: 'v-1', kind: 'visit', place: p1 },
+    { key: 'w-1', kind: 'wish', wish: { id: 'w1', content: '공주' } },
+  ];
+  const out = mergeDay(items);
+  assert.deepEqual(out.map((i) => i.key), ['d-1', 'w-1', 'p-2', 'v-1']);
+});
+
+test('mergeDay: 일정·위시·다녀온 곳 이름이 다 같으면 한 줄 + 별점 (이모지·띄어쓰기 무시)', async () => {
+  const { mergeDay } = await import('../lib/memories.js');
+  const p1 = { id: 'p1', name: '경주월드' };
+  const items = [
+    { key: 'p-1', kind: 'plan', plan: { title: '경주월드 🎡', place_ids: ['p1'] } },
+    { key: 'v-1', kind: 'visit', place: p1, rating: 5 },
+    { key: 'w-1', kind: 'wish', wish: { id: 'w1', content: '경주월드🎡', place_ids: ['p1'] } },
+  ];
+  const out = mergeDay(items);
+  assert.equal(out.length, 1);
+  assert.deepEqual(out[0].children, []);
+  assert.equal(out[0].rating, 5);
+  assert.ok(out[0].kind === 'wish' || out[0].done); // 해본 위시 줄(또는 해봄 표시된 일정)
+});
+
+test('mergeDay: 일정 제목이 붙인 위시 글과 같으면 위시 줄은 또 안 쓰고 그 위시의 장소만 일정 아래로', async () => {
+  const { mergeDay } = await import('../lib/memories.js');
+  const p1 = { id: 'p1', name: 'A' };
+  const items = [
+    { key: 'p-1', kind: 'plan', plan: { title: '한강 피크닉', wish_id: 'w1', place_ids: ['p1'] } },
+    { key: 'v-1', kind: 'visit', place: p1 },
+    { key: 'w-1', kind: 'wish', wish: { id: 'w1', content: '한강 피크닉 #여름', place_ids: ['p1'] } },
+  ];
+  const out = mergeDay(items);
+  assert.deepEqual(out.map((i) => i.key), ['p-1']);
+  assert.deepEqual(out[0].children.map((c) => c.key), ['v-1']);
+  assert.equal(out[0].done, true);
 });
 
 test('일정이 장소를 가리키는지: 붙인 장소·예전 place_id·같은 이름', () => {
@@ -263,4 +321,36 @@ test('요약: 별점 최고는 음식점만', () => {
   const s = summarize([{ kind: 'visit', date: '2026-05-01', place: cafe, rating: 5 }, { kind: 'visit', date: '2026-05-02', place: food, rating: 3.5 }]);
   assert.equal(s.best.place.id, 'f');
   assert.equal(summarize([{ kind: 'visit', date: '2026-05-01', place: cafe, rating: 5 }]).best, null);
+});
+
+
+test('mergeWishVisits: 해본 위시에 붙은 장소의 같은 날 방문은 위시 줄 아래로', async () => {
+  const { mergeWishVisits } = await import('../lib/memories.js');
+  const p1 = { id: 'p1', name: 'A' }, p2 = { id: 'p2', name: 'B' };
+  const items = [
+    { key: 'v-1', kind: 'visit', place: p1 },
+    { key: 'v-2', kind: 'visit', place: p2 },
+    { key: 'w-1', kind: 'wish', wish: { id: 'w1', place_ids: ['p1'] } },
+  ];
+  const out = mergeWishVisits(items);
+  assert.deepEqual(out.map((i) => i.key), ['v-2', 'w-1']);
+  assert.deepEqual(out[1].visits.map((v) => v.key), ['v-1']);
+  // 날짜 짐작한 위시·장소 없는 위시는 그대로
+  const approx = [{ key: 'v-1', kind: 'visit', place: p1 }, { key: 'w-1', kind: 'wish', approx: true, wish: { place_ids: ['p1'] } }];
+  assert.equal(mergeWishVisits(approx).length, 2);
+});
+
+test('wishDoneRange: 할 날이 있으면 그 날(이어진 며칠이면 기간 전체)로', async () => {
+  const { wishDoneRange, doneRangeLabel } = await import('../lib/memories.js');
+  const T = '2026-12-04';
+  assert.deepEqual(wishDoneRange(['2026-12-01', '2026-12-02', '2026-12-03'], T), { from: '2026-12-01', to: '2026-12-03' });
+  assert.deepEqual(wishDoneRange(['2026-12-03'], T), { from: '2026-12-03', to: null });
+  assert.deepEqual(wishDoneRange(['2026-11-01'], T), { from: '2026-11-01', to: null });   // 오래전이어도 등록한 날
+  assert.deepEqual(wishDoneRange(['2026-12-03', '2026-12-04', '2026-12-05'], T), { from: '2026-12-03', to: '2026-12-05' }); // 진행 중인 기간 전체
+  assert.deepEqual(wishDoneRange(['2026-12-01', '2026-12-10'], T), { from: '2026-12-01', to: null }); // 지난 것 우선
+  assert.deepEqual(wishDoneRange(['2026-12-20', '2026-12-10', '2026-12-11'], T), { from: '2026-12-10', to: '2026-12-11' }); // 앞으로만 있으면 가장 가까운
+  assert.deepEqual(wishDoneRange([], T), { from: T, to: null });
+  assert.equal(doneRangeLabel('2026-12-01', '2026-12-03'), '12.1~3');
+  assert.equal(doneRangeLabel('2026-11-30', '2026-12-02'), '11.30~12.2');
+  assert.equal(doneRangeLabel('2026-12-01', null), null);
 });

@@ -10,9 +10,12 @@ import PlacePicker from './PlacePicker';
 import { BookingSheet } from './BookingView';
 import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
 import { todayYmd, shortYmd } from '@/lib/dday';
+import { wishDoneRange, doneRangeLabel } from '@/lib/memories';
 
 const DONE_ON_HINT = "해본 날을 남기려면 schema.sql 맨 아래 '위시 해본 날' 블록을 실행해 주세요";
 const noDoneOnCol = (error) => /done_on/.test(error?.message || '');
+const UNTIL_HINT = "기간으로 남기려면 schema.sql 맨 아래 '위시 해본 기간' 블록을 실행해 주세요";
+const noUntilCol = (error) => /done_until/.test(error?.message || '');
 const MEMO_HINT = "메모를 남기려면 schema.sql 맨 아래 '위시 메모' 블록을 실행해 주세요";
 const noMemoCol = (error) => /memo/.test(error?.message || '');
 const MEMO_PLACEHOLDER = '준비물, 예산, 가고 싶은 시기 등';
@@ -67,6 +70,8 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
   const [placeIds, setPlaceIds] = useState(wish?.place_ids || []);
   const [insta, setInsta] = useState(wish?.insta_urls || []);
   const [doneOn, setDoneOn] = useState(wish?.done_on || '');
+  const [doneUntil, setDoneUntil] = useState(wish?.done_until || ''); // 기간으로 해봤으면 끝 날 (여행 등)
+  const [doneMode, setDoneMode] = useState(wish?.done_until ? 'range' : 'one'); // 해본 날: 하루 | 기간
   const [memo, setMemo] = useState(wish?.memo || '');
   const [savedMemo, setSavedMemo] = useState(wish?.memo || ''); // 저장된 메모 (다르면 '저장' 버튼)
   const [newDays, setNewDays] = useState([]); // 새 위시: 저장 전 고른 할 날
@@ -81,13 +86,29 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     const { error } = await supabase.from('wishes')
       .update({ ...fields, updated_at: new Date().toISOString() }).eq('id', wish.id);
     setBusy(false);
-    if (error) setErr(noDoneOnCol(error) ? DONE_ON_HINT : noMemoCol(error) ? MEMO_HINT : error.message);
+    if (error) setErr(noUntilCol(error) ? UNTIL_HINT : noDoneOnCol(error) ? DONE_ON_HINT : noMemoCol(error) ? MEMO_HINT : error.message);
     return !error;
   }
   // 할 날: 캘린더 우리 일정(plans)에 날짜마다 한 줄씩 (DB 칸 추가 없이 캘린더와 같이 씀)
   // 여러 날·기간 가능. 이어지는 날은 '1.1~1.3'으로 묶어서 보여 줌
   const today = todayYmd();
-  const runs = dayRuns(isNew ? newDays : plans.map((p) => p.day));
+  // 제안(pending)은 '할 날'에 안 섞고 따로 '제안 중'으로
+  const runs = dayRuns(isNew ? newDays : plans.filter((p) => !p.pending).map((p) => p.day));
+  const proposed = isNew ? [] : plans.filter((p) => p.pending);
+  // 이 위시로 바로 제안 보내기: 날짜만 고르면 캘린더 제안(plans.pending)으로
+  const [proposeDay, setProposeDay] = useState(null); // null: 닫힘 | '' 또는 날짜: 날짜 고르는 중
+  async function propose() {
+    if (!proposeDay || busy) return;
+    const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('plans')
+      .insert({ couple_id: coupleId, day: proposeDay, title, wish_id: wish.id, pending: true, created_by: userId });
+    setBusy(false);
+    if (error) { setErr(/pending/.test(error.message) ? "제안 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '제안' 블록을 실행해 주세요" : error.message); return; }
+    setProposeDay(null);
+    onPlanChanged();
+    toast('제안을 보냈어요 💌');
+  }
   const [addMode, setAddMode] = useState('one'); // one: 하루 | range: 기간
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -131,11 +152,15 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     onPlanChanged();
     toast('캘린더에서 뺐어요');
   }
-  async function changeDoneOn(v) {
-    const prev = doneOn;
-    setDoneOn(v);
-    if (await patch({ done_on: v || null })) toast('해본 날을 바꿨어요');
-    else setDoneOn(prev);
+  // 해본 날·기간 바꾸기: 시작 날을 끝 날 뒤로 옮기면 끝 날은 비움
+  async function changeDone(from, until) {
+    const prev = [doneOn, doneUntil];
+    const u = until && from && until > from ? until : '';
+    setDoneOn(from); setDoneUntil(u);
+    const f = { done_on: from || null };
+    if (u || doneUntil) f.done_until = u || null; // 기간을 안 쓰면 칸을 안 건드림 (블록 실행 전 DB도 되게)
+    if (await patch(f)) toast(u ? '해본 기간을 바꿨어요' : '해본 날을 바꿨어요');
+    else { setDoneOn(prev[0]); setDoneUntil(prev[1]); }
   }
 
   async function save() {
@@ -219,10 +244,30 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
             </div>
           </div>
         )}
+        {/* 이 위시로 상대에게 제안: 날짜 고르고 보내기 → 상대 캘린더 아래에 '좋아·다음에' */}
+        {!wish.done && (
+          <div className="field">
+            {proposed.length > 0 && (
+              <div className="wish-runs" style={{ marginBottom: 8 }}>
+                {proposed.map((p) => <span key={p.id} className="wish-run proposed">💌 {shortYmd(p.day, today)} 제안 중</span>)}
+              </div>
+            )}
+            {proposeDay === null ? (
+              <button className="btn sm block add-new-place" disabled={busy} onClick={() => setProposeDay('')}>💌 이날 하자고 제안하기</button>
+            ) : (
+              <div className="wish-plan-row">
+                <input className="input" type="date" value={proposeDay} min={today} disabled={busy} aria-label="제안할 날"
+                  onChange={(e) => setProposeDay(e.target.value)} />
+                <button className="btn primary sm" disabled={busy || !proposeDay} onClick={propose}>보내기</button>
+                <button className="btn sm" disabled={busy} onClick={() => setProposeDay(null)}>취소</button>
+              </div>
+            )}
+          </div>
+        )}
         {wish.done && doneOn && (
           <div className="field wish-done-on">
             <label>✓ 해본 날</label>
-            <div className="wish-runs"><span className="wish-run done">✓ {shortYmd(doneOn, today)}</span></div>
+            <div className="wish-runs"><span className="wish-run done">✓ {doneRangeLabel(doneOn, doneUntil) || shortYmd(doneOn, today)}</span></div>
           </div>
         )}
         {savedMemo && (
@@ -312,8 +357,20 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
       {wish?.done && (
         <div className="field wish-done-on">
           <label htmlFor="wish-done-on">✓ 해본 날</label>
-          <input id="wish-done-on" className="input" type="date" value={doneOn} max={todayYmd()} disabled={busy}
-            onChange={(e) => changeDoneOn(e.target.value)} />
+          {/* 여행처럼 며칠에 걸쳐 했으면 '기간' */}
+          <div className="seg wish-run-mode">
+            <button className={doneMode === 'one' ? 'on' : ''} onClick={() => { setDoneMode('one'); if (doneUntil) changeDone(doneOn, ''); }}>하루</button>
+            <button className={doneMode === 'range' ? 'on' : ''} onClick={() => setDoneMode('range')}>기간</button>
+          </div>
+          <div className="wish-plan-row">
+            <input id="wish-done-on" className="input" type="date" value={doneOn} max={todayYmd()} disabled={busy}
+              onChange={(e) => changeDone(e.target.value, doneUntil)} />
+            {doneMode === 'range' && <>
+              <span className="wish-run-tilde">~</span>
+              <input className="input" type="date" value={doneUntil} min={doneOn || undefined} max={todayYmd()} disabled={busy || !doneOn} aria-label="끝난 날"
+                onChange={(e) => changeDone(doneOn, e.target.value)} />
+            </>}
+          </div>
         </div>
       )}
       <div className="field">
@@ -407,12 +464,22 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     load();
   }
 
-  // 해봤어요를 누르면 오늘 날짜를 '해본 날'로 (위시를 눌러 바꿀 수 있음), 되돌리면 비움
+  // 해봤어요를 누르면 '해본 날'은 이 위시의 할 날(캘린더 일정)로: 지난 것 중 가장 최근, 없으면 앞으로 가장 가까운, 그것도 없으면 오늘
+  //   이어진 날(1.1~1.3)이면 기간 전체로. 날짜는 위시를 눌러 바꿀 수 있음. 되돌리면 비움
+  async function planDaysOf(id) {
+    const q = (or) => supabase.from('plans').select('day, pending').or(or).is('for_user', null);
+    let { data, error } = await q(`wish_id.eq.${id},wish_ids.cs.{${id}}`);
+    if (error) ({ data } = await q(`wish_id.eq.${id}`)); // 여러 개 칸(wish_ids)이 아직 없는 DB
+    return (data || []).filter((p) => !p.pending).map((p) => p.day);
+  }
   async function toggle(w) {
-    const fields = { done: !w.done, done_on: w.done ? null : todayYmd() };
+    const range = w.done ? null : wishDoneRange(await planDaysOf(w.id), todayYmd());
+    const fields = { done: !w.done, done_on: range ? range.from : null };
+    if (range?.to || w.done_until) fields.done_until = range?.to || null; // 기간이 있을 때만 (블록 실행 전 DB도 되게)
     setWishes((ws) => ws.map((x) => (x.id === w.id ? { ...x, ...fields } : x)));
     const upd = (f) => supabase.from('wishes').update(f).eq('id', w.id);
     let { error } = await upd(fields);
+    if (error && noUntilCol(error)) { delete fields.done_until; ({ error } = await upd(fields)); } // 기간 칸이 아직 없으면 시작 날만
     let noCol = false;
     if (error && noDoneOnCol(error)) { noCol = true; ({ error } = await upd({ done: fields.done })); } // DB 칸이 아직 없으면 날짜 없이
     if (error) { toast(error.message); load(); return; }
@@ -422,7 +489,9 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     if (linked.length) {
       toast(`해봤어요 🎉 ${linked.length > 1 ? `붙인 ${linked.length}곳` : '붙인 곳'} 별점도 남겨 주세요 (닫으면 건너뛰어요)`);
       onWishDone?.(w, fields.done_on);
-    } else toast(noCol ? `해봤어요 🎉 (${DONE_ON_HINT})` : '해봤어요 🎉 날짜는 위시를 눌러 바꿀 수 있어요');
+    } else toast(noCol ? `해봤어요 🎉 (${DONE_ON_HINT})`
+      : fields.done_on !== todayYmd() || fields.done_until ? `해봤어요 🎉 등록한 날(${doneRangeLabel(fields.done_on, fields.done_until) || shortYmd(fields.done_on, todayYmd())})로 남겼어요`
+        : '해봤어요 🎉 날짜는 위시를 눌러 바꿀 수 있어요');
   }
 
   const nick = (uid) => members.find((m) => m.user_id === uid)?.nickname || '';
@@ -533,7 +602,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                     {instaN > 0 && <span>📷{instaN}</span>}
                   </span>
                 )}
-                {w.done && w.done_on && <span className="wish-done-date">{shortYmd(w.done_on, today)}</span>}
+                {w.done && w.done_on && <span className="wish-done-date">{doneRangeLabel(w.done_on, w.done_until) || shortYmd(w.done_on, today)}</span>}
                 {!w.done && plans[w.id]?.length > 0 && (() => {
                   const rs = dayRuns(plans[w.id].map((p) => p.day));
                   return <span className="wish-plan-date">📅 {runLabel(rs[0], today)}{rs.length > 1 ? ` 외 ${rs.length - 1}` : ''}</span>;

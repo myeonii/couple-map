@@ -16,7 +16,7 @@
 - DB 칸이 아직 없을 때를 대비해, 저장 실패 시 "schema.sql 맨 아래 'OO' 블록을 실행해 주세요" 같은 안내를 띄우는 패턴을 쓰고 있다.
 - RLS: 모든 테이블은 `couple_id = my_couple_id()`로 내 커플 데이터만. 새 테이블도 같은 정책을 붙일 것.
 - 테이블: couples, members(생일 포함), places, wishes, bookings(티켓), notes·note_replies(포스트잇 쪽지·답장), shifts(근무), plans(일정·`pending` 제안), visits(방문 기록), day_memos(캘린더 날짜 메모, 커플·날짜당 한 칸).
-- 맨 아래에 이미 붙은 블록: '제안'(plans.pending), '방문 기록 쌓기'(visits 테이블 + 예전 places의 별점·리뷰를 첫 방문 기록으로 옮기기), '위시 메모'(wishes.memo), '별점 0.1 단위', '캘린더 메모'(day_memos).
+- 맨 아래에 이미 붙은 블록: '제안'(plans.pending), '방문 기록 쌓기'(visits 테이블 + 예전 places의 별점·리뷰를 첫 방문 기록으로 옮기기), '위시 메모'(wishes.memo), '별점 0.1 단위', '캘린더 메모'(day_memos), '위시 해본 기간'(wishes.done_until).
 
 ## 방문 기록 (visits)
 - 같은 장소를 또 가면 visits에 한 줄씩 쌓인다(날짜·별점 0.1 단위(별 반쪽 누르기 + −·＋로 0.1씩)·한줄평 100자).

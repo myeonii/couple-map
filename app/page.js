@@ -355,6 +355,13 @@ export default function Home() {
       {selected && (
         <DetailSheet key={`detail-${selected.id}`} place={selected} members={members}
           onClose={() => setSelectedId(null)} onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit}
+          // 지도 탭이 아닐 때만 '지도에서 보기': 창 닫고 지도로 가서 그 핀에 미니 카드 (테마에 가려지면 풀기)
+          onShowMap={tab === 'map' ? undefined : (p) => {
+            setSelectedId(null);
+            if (!inTheme(p)) clearThemes();
+            showPlaces('map');
+            setFocusId(p.id);
+          }}
           visits={visitsOf(selected.id)} visitsReady={visits !== null} />
       )}
       {visiting && places.find((p) => p.id === visiting.placeId) && (() => {

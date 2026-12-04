@@ -14,7 +14,7 @@ import { wishLine } from '@/lib/tags';
 const VISIT_PAGE = 3; // 상세 창에 바로 보일 방문 기록 수 (나머지는 '더 보기')
 
 // panel: PC 지도 오른쪽 칸에 바로 보여 줄 때 (extra: 길찾기 줄 아래 붙일 버튼들)
-export default function DetailSheet({ place, members, onClose, onChanged, onVisit, panel = false, extra = null,
+export default function DetailSheet({ place, members, onClose, onChanged, onVisit, onShowMap, panel = false, extra = null,
   visits = [], visitsReady = false }) {
   const [memo, setMemo] = useState(place.memo || '');
   const sum = summarizeVisits(visits);
@@ -50,6 +50,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
     ? `https://map.kakao.com/link/to/${encodeURIComponent(place.name)},${place.lat},${place.lng}`
     : null;
   const kakaoView = place.external_id ? `https://place.map.kakao.com/${place.external_id}` : null;
+  const showMap = !!onShowMap && place.lat != null;
 
   return (
     <Sheet title={<span className="title-ti"><ThemeIcon theme={theme} size={20} />{t.label}</span>} onClose={onClose} panel={panel}>
@@ -60,7 +61,9 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
       </div>
 
       {/* 링크는 카카오맵 하나로 (예전에 네이버 링크로 저장한 곳도 카카오맵으로 열림) */}
-      <div className="actions two">
+      {/* onShowMap: 지도 밖(위시·캘린더·추억 등)에서 열었을 때만 — 앱 지도로 가서 이 핀 띄우기 */}
+      <div className={`actions ${showMap ? '' : 'two'}`}>
+        {showMap && <button onClick={() => onShowMap(place)}><span className="e">📍</span>지도에서 보기</button>}
         {kakaoView
           ? <a href={kakaoView} target="_blank" rel="noopener noreferrer"><span className="e">🗺️</span>카카오맵</a>
           : place.source_url

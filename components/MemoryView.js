@@ -5,7 +5,7 @@ import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
 import { bothOffDays } from '@/lib/calendar';
 import { readLastPos } from './lastPos';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, summarize, monthLabel, pickMemory, memoryLine, buildReport } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
@@ -35,7 +35,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   const [startedOn, setStartedOn] = useState(null); // 사귄 첫날 (리포트 만남 간격은 이날부터)
   const today = todayYmd();
   useEffect(() => {
-    supabase.from('wishes').select('id, content, done, done_on, updated_at')
+    supabase.from('wishes').select('*')
       .then(({ data }) => setWishes(data || []));
     supabase.from('plans').select('*').lte('day', today)
       .then(({ data }) => setPlans(data || []));
@@ -173,13 +173,54 @@ const isPlainDate = (p) => !p.title || p.title.trim() === '데이트';
 // 타임라인 줄은 뭘 눌러도 그 날짜 캘린더 창으로 (날짜 없는 건 캘린더 이번 달)
 // 캘린더 날짜 메모는 타임라인에 안 띄움 (캘린더 그날 창에서만)
 function Day({ d, onOpenCalendar }) {
-  const rows = d.items.filter((i) => !(i.kind === 'date' && isPlainDate(i.plan) && d.items.length > 1));
+  // 같은 날 한 일은 한 줄로: 일정 아래에 붙인 장소 방문·위시, 위시 아래에 붙인 장소 방문
+  const merged = mergeDay(d.items);
+  const rows = merged.filter((i) => !(i.kind === 'date' && isPlainDate(i.plan) && merged.length > 1));
   return (
     <div className="mem-dayblock">
       {rows.map((i, n) => (
         <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} onOpenCalendar={onOpenCalendar} />
       ))}    </div>
   );
+}
+
+// 줄 아래 작은 한 줄: 다녀온 장소 이름 · ★ 별점
+function PlaceSub({ v }) {
+  return (
+    <span className="mem-sub">
+      <span className="mem-wish-place"><ThemeIcon theme={v.place.theme} size={12} /> {v.place.name}</span>
+      {v.rating ? <span className="mem-score">★ {v.rating.toFixed(1)}</span> : null}
+    </span>
+  );
+}
+
+// 윗줄 이름 (+ 같은 이름 장소를 다녀왔으면 옆에 ★ 별점)
+function TopName({ text, rating, clamp = false }) {
+  if (!rating) return <span className={`mem-name ${clamp ? 'clamp' : ''}`}>{text}</span>;
+  return (
+    <span className="mem-body-row">
+      <span className="mem-name">{text}</span>
+      <span className="mem-score">★ {rating.toFixed(1)}</span>
+    </span>
+  );
+}
+
+// 줄 아래 작은 줄들: 다녀온 곳 / 해본 위시 / 같이 한 일정 (각자 붙은 장소는 그 아래로 이어서)
+const SUB_ICO = { wish: ['mem-k-wish', 'badge'], plan: ['mem-k-plan', 'calendar'] };
+function SubLines({ items = [] }) {
+  return items.map((c) => {
+    if (c.kind === 'visit') return <PlaceSub key={c.key} v={c} />;
+    const [cls, ico] = SUB_ICO[c.kind] || SUB_ICO.plan;
+    const ico2 = c.kind === 'plan' && c.done ? SUB_ICO.wish : [cls, ico];
+    return (
+      <span key={c.key} className="mem-sub-group">
+        <span className="mem-sub"><span className="mem-wish-place">
+          <span className={`mem-sub-ico ${ico2[0]}`}><TabIcon name={ico2[1]} /></span> {c.kind === 'wish' ? wishLine(c.wish.content) : c.plan.title}
+        </span></span>
+        <SubLines items={c.children || c.visits} />
+      </span>
+    );
+  });
 }
 
 function Item({ i, day, onOpenCalendar }) {
@@ -189,9 +230,14 @@ function Item({ i, day, onOpenCalendar }) {
     return (
       <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
         {dayCol}
-        <span className={`mem-dot mem-k-${i.kind}`}><TabIcon name={i.kind === 'date' ? 'heart' : 'calendar'} /></span>
+        {/* 붙인 위시를 해본 일정은 위시 달성 아이콘으로 (위시 줄을 따로 안 띄우니) */}
+        <span className={`mem-dot mem-k-${i.kind === 'plan' && i.done ? 'wish' : i.kind}`}>
+          <TabIcon name={i.kind === 'date' ? 'heart' : i.done ? 'badge' : 'calendar'} />
+        </span>
         <span className="mem-body">
-          <span className="mem-name">{plain ? '만났어요' : i.plan.title}</span>
+          <TopName text={plain ? '만났어요' : i.plan.title} rating={i.rating} />
+          {i.until && <span className="mem-sub">📅 {doneRangeLabel(i.date, i.until)}</span>}
+          <SubLines items={i.children} />
         </span>
       </button>
     );
@@ -201,15 +247,11 @@ function Item({ i, day, onOpenCalendar }) {
     return (
       <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
         {dayCol}
-        <span className="mem-dot" style={{ background: `linear-gradient(${t.color}22, ${t.color}22), #fff` }}><ThemeIcon theme={i.place.theme} size={17} /></span>
-        <span className="mem-body">
+        <span className="mem-dot" style={{ color: t.color }}><ThemeIcon theme={i.place.theme} size={17} /></span>
+        {/* 장소 이름(너비 고정) 옆에 ★ 숫자만 (한줄평은 캘린더 그날 창·장소 상세에서) */}
+        <span className="mem-body mem-body-row">
           <span className="mem-name">{i.place.name}</span>
-          {(i.rating || i.review) && (
-            <span className="mem-sub">
-              {i.rating ? <><Stars value={i.rating} size={11} /><span className="mem-score">{i.rating.toFixed(1)}</span></> : null}
-              {i.review && <span className="mem-review">{i.review}</span>}
-            </span>
-          )}
+          {i.rating ? <span className="mem-score">★ {i.rating.toFixed(1)}</span> : null}
         </span>
       </button>
     );
@@ -219,7 +261,13 @@ function Item({ i, day, onOpenCalendar }) {
       <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
         {dayCol}
         <span className="mem-dot mem-k-wish"><TabIcon name="badge" /></span>
-        <span className="mem-body"><span className="mem-name clamp">{wishLine(i.wish.content)}</span></span>
+        <span className="mem-body">
+          <TopName text={wishLine(i.wish.content)} rating={i.rating} clamp />
+          {/* 기간으로 해본 위시(여행 등): 12.1~3 */}
+          {i.until && <span className="mem-sub">📅 {doneRangeLabel(i.date, i.until)}</span>}
+          {/* 같은 날 다녀온 붙인 장소 (visits), 그날 다른 일정·다녀온 곳 (children) */}
+          <SubLines items={i.children || i.visits} />
+        </span>
       </button>
     );
   }

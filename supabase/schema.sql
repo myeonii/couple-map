@@ -489,3 +489,12 @@ create policy day_memos_all on public.day_memos
   with check (couple_id = public.my_couple_id());
 
 do $$ begin alter publication supabase_realtime add table public.day_memos; exception when others then null; end $$;
+
+-- =========================================================
+-- 위시 해본 기간 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   여행처럼 며칠에 걸쳐 해본 위시: done_on(시작) ~ done_until(끝). 하루면 done_until은 비움
+-- =========================================================
+alter table public.wishes add column if not exists done_until date;
+alter table public.wishes drop constraint if exists wishes_done_until_check;
+alter table public.wishes add constraint wishes_done_until_check
+  check (done_until is null or (done_on is not null and done_until >= done_on));

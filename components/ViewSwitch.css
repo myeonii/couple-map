@@ -10,7 +10,7 @@
 @media (min-width: 900px) { .view-switch { margin-left: 28px; margin-right: 28px; } }
 
 /* 목록 쪽: 지도 카드 자리에 지역 줄 + 목록 (이 칸만 스크롤) */
-.places-list-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.places-list-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
 .places-list-filter { padding: 0 16px; }
 .places-list-filter .list-filter-row { margin-bottom: 0; }
 .places-list-filter .region-select { flex: 0 1 auto; }

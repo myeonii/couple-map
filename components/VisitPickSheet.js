@@ -112,6 +112,8 @@ function WishPart({ coupleId, onSaved }) {
   const [todo, setTodo] = useState(null); // 아직 안 한 위시 (최근에 적은 순)
   const [q, setQ] = useState('');
   const [day, setDay] = useState(todayYmd());
+  const [range, setRange] = useState(false); // 여행처럼 며칠에 걸쳐 해봤으면 기간
+  const [until, setUntil] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -121,10 +123,19 @@ function WishPart({ coupleId, onSaved }) {
   const query = q.trim().toLowerCase().replace(/\s+/g, '');
   const list = (todo || []).filter((w) => !query || oneLine(w.content).toLowerCase().replace(/\s+/g, '').includes(query)).slice(0, 8);
 
-  // 해본 날 칸(done_on)이 아직 없는 DB면 날짜 없이
+  // 해본 날 칸(done_on)이 아직 없는 DB면 날짜 없이. 기간 칸(done_until)이 없으면 시작 날만 + 안내
+  const end = range && until > day ? until : null;
+  let noUntil = false; // 기간 칸이 없어 시작 날로만 남겼으면 알림에 덧붙임
+  const tail = () => (noUntil ? " (기간은 schema.sql 맨 아래 '위시 해본 기간' 블록 실행 뒤에 남아요)" : '');
   async function run(fn) {
     setBusy(true); setErr('');
-    let { error } = await fn({ done: true, done_on: day });
+    const f = { done: true, done_on: day };
+    if (end) f.done_until = end;
+    let { error } = await fn(f);
+    if (error && /done_until/.test(error.message)) {
+      ({ error } = await fn({ done: true, done_on: day }));
+      noUntil = !error;
+    }
     if (error && /done_on/.test(error.message)) ({ error } = await fn({ done: true }));
     setBusy(false);
     if (error) { setErr(error.message); return false; }
@@ -133,17 +144,31 @@ function WishPart({ coupleId, onSaved }) {
   const markDone = async (w) => {
     // 붙인 장소가 있으면 page가 그곳들 방문 기록 창을 차례로 띄움 (그날 날짜로)
     if (await run((f) => supabase.from('wishes').update(f).eq('id', w.id))) {
-      onSaved(`'${short(oneLine(w.content))}' 해봤어요 ✨`, w.place_ids?.length ? { placeIds: w.place_ids, day } : null);
+      onSaved(`'${short(oneLine(w.content))}' 해봤어요 ✨${tail()}`, w.place_ids?.length ? { placeIds: w.place_ids, day } : null);
     }
   };
   const addDone = async () => {
     const content = q.trim();
-    if (await run((f) => supabase.from('wishes').insert({ couple_id: coupleId, content, ...f }))) onSaved(`'${short(content)}' 해봤어요 ✨`);
+    if (await run((f) => supabase.from('wishes').insert({ couple_id: coupleId, content, ...f }))) onSaved(`'${short(content)}' 해봤어요 ✨${tail()}`);
   };
 
   return (
     <>
-      <DayField label="언제 해봤어요?" value={day} onChange={setDay} />
+      <div className="field">
+        <label>언제 해봤어요?</label>
+        {/* 여행처럼 며칠이면 '기간' (추억 타임라인엔 첫날에 한 줄) */}
+        <div className="seg wish-run-mode">
+          <button className={!range ? 'on' : ''} onClick={() => setRange(false)}>하루</button>
+          <button className={range ? 'on' : ''} onClick={() => setRange(true)}>기간</button>
+        </div>
+        <div className="wish-plan-row">
+          <input className="input" type="date" value={day} max={todayYmd()} onChange={(e) => setDay(e.target.value || todayYmd())} aria-label="해본 날" />
+          {range && <>
+            <span className="wish-run-tilde">~</span>
+            <input className="input" type="date" value={until} min={day} max={todayYmd()} onChange={(e) => setUntil(e.target.value)} aria-label="끝난 날" />
+          </>}
+        </div>
+      </div>
       <input className="input" type="search" placeholder="하고 싶은 것에서 찾기 · 없으면 새로 적기"
         value={q} onChange={(e) => setQ(e.target.value)} disabled={busy} />
       <div className="vpick-label">{todo === null ? '불러오는 중…' : query ? '하고 싶은 것에서 찾았어요' : '하고 싶은 것 (누르면 해봤어요)'}</div>
