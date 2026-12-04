@@ -459,3 +459,14 @@ test('리포트: 함께한 날·하트 날 목록', async () => {
   assert.deepEqual(r.dates, ['2026-12-01', '2026-12-03']);
   assert.deepEqual(r.metDates, ['2026-12-01', '2026-12-03']);
 });
+
+test('타임라인: 볼 것만 붙은 일정은 watch', async () => {
+  const { mergeDay } = await import('../lib/memories.js');
+  const plan = { key: 'p1', kind: 'plan', date: '2026-12-01', plan: { title: '영화', wish_id: 'w1', wish_ids: ['w1'] } };
+  const wish = { key: 'w1', kind: 'wish', date: '2026-12-01', wish: { id: 'w1', content: '듄 #영화', kind: 'watch' } };
+  const [row] = mergeDay([plan, wish]);
+  assert.equal(row.done, true);
+  assert.equal(row.watch, true);
+  const [row2] = mergeDay([plan, { ...wish, wish: { ...wish.wish, kind: 'do' } }]);
+  assert.equal(row2.watch, false);
+});

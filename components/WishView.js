@@ -175,7 +175,7 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
     const { error } = await supabase.from('wishes').update(f).eq('id', wish.id);
     if (error) { setBusy(false); setErrFrom(error); return; }
     let planFail = null;
-    if (addedDays.length && !watch) {
+    if (addedDays.length) {
       const title = stripTags(content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
       const { error: pe } = await supabase.from('plans')
         .insert(addedDays.map((day) => ({ couple_id: coupleId, day, title, wish_id: wish.id, created_by: userId })));
@@ -209,7 +209,7 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
     if (memo.trim()) row.memo = memo.trim();
     const { data, error } = await supabase.from('wishes').insert(row).select('id').single();
     if (error) { setBusy(false); setErr(noKindCol(error) ? KIND_HINT : noMemoCol(error) ? MEMO_HINT : error.message); return null; }
-    if (newDays.length && !watch) {
+    if (newDays.length) {
       const title = stripTags(content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
       const { error: pe } = await supabase.from('plans')
         .insert(newDays.map((day) => ({ couple_id: coupleId, day, title, wish_id: data.id, created_by: userId })));
@@ -252,7 +252,7 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
         {/* 읽기: 날짜만 보여 줌 (넣고 빼기·해본 날 바꾸기는 '수정'에서) */}
         {!wish.done && runs.length > 0 && (
           <div className="field wish-done-on">
-            <label>할 날</label>
+            <label>{watch ? '볼 날' : '할 날'}</label>
             <div className="wish-runs">
               {runs.map((r) => <span key={r.from} className="wish-run">📅 {runLabel(r, today)}</span>)}
             </div>
@@ -325,16 +325,16 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
       <TagTextarea minRows={2} className="wish-input" value={text} onValue={onText} allTags={allTags}
         placeholder={isNew ? (watch ? WATCH_PLACEHOLDER : WISH_PLACEHOLDER) : undefined} />
       <div style={{ height: 14 }} />
-      {/* 볼 것은 장소·할 날 없이 (집에서 보는 거라). 메모·인스타·티켓(영화 예매)만 */}
+      {/* 볼 것은 장소 없이 (집에서 보는 거라). 할 날·메모·인스타·티켓(영화 예매)은 같이 */}
       {!watch && <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={(q) => setAdding({ q })} />}
       <div className="field">
         <label>메모</label>
         <AutoTextarea minRows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={MEMO_PLACEHOLDER} />
       </div>
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
-      {!wish?.done && !watch && (
+      {!wish?.done && (
         <div className="field wish-done-on">
-          <label htmlFor="wish-plan-day">할 날</label>
+          <label htmlFor="wish-plan-day">{watch ? '볼 날' : '할 날'}</label>
           {runs.length > 0 && (
             <div className="wish-runs">
               {runs.map((r) => (
@@ -403,7 +403,7 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
   );
 }
 
-// 위시 카드 밀어서 지우기: 왼쪽으로 반 넘게 밀면 오른쪽에 빨간 '삭제'가 드러나고, 그걸 눌러야 지워짐
+// 위시 카드 밀어서 지우기: 왼쪽으로 반 넘게 밀면 카드가 줄고 오른쪽에 빨간 '삭제'가 드러나고, 그걸 눌러야 지워짐
 // 열린 동안 카드를 누르면 상세 대신 닫힘. 세로 스크롤과 헷갈리지 않게 처음 움직인 방향으로 가로/세로를 정함
 const SWIPE_W = 84;
 function SwipeRow({ open, onOpen, onClose, onDelete, children }) {
@@ -433,8 +433,16 @@ function SwipeRow({ open, onOpen, onClose, onDelete, children }) {
   const x = dx ?? (open ? -SWIPE_W : 0);
   return (
     <div className="wish-swipe">
-      {x < 0 && <button className="wish-swipe-del" style={{ width: SWIPE_W }} onClick={onDelete}>삭제</button>}
-      <div className={`wish-swipe-front ${dx === null ? 'snap' : ''}`} style={{ transform: x ? `translateX(${x}px)` : undefined }}
+      {/* 카드는 밀리는 대신 오른쪽이 줄어듦 (둥근 모서리 그대로) → 옆에 떨어진 둥근 빨간 버튼 */}
+      {x < 0 && (
+        <button className="wish-swipe-del" style={{ width: SWIPE_W - 8, opacity: Math.min(1, -x / SWIPE_W) }} onClick={onDelete}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+          </svg>
+          삭제
+        </button>
+      )}
+      <div className={`wish-swipe-front ${dx === null ? 'snap' : ''}`} style={{ marginRight: x ? -x : undefined }}
         onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
         onClickCapture={(e) => { if (open) { e.stopPropagation(); e.preventDefault(); onClose(); } }}>
         {children}

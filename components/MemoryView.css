@@ -38,6 +38,7 @@ button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-wei
    (mem-k-*: 전역 .wish 카드 스타일과 겹치지 않게 접두어) */
 .mem-dot .ico { display: block; width: 17px; height: 17px; stroke-width: 2.2; }
 .mem-dot.mem-k-wish { color: #7048e8; }
+.mem-dot.mem-k-watch { color: #0ca678; }
 .mem-dot.mem-k-ticket { color: #f08c00; }
 .mem-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .mem-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -48,6 +49,7 @@ button.mem-fact .mem-fact-v::after { content: '›'; color: var(--sub); font-wei
 .mem-sub-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mem-sub-ico { display: inline-grid; place-items: center; }
 .mem-sub-ico.mem-k-wish { color: #7048e8; }
+.mem-sub-ico.mem-k-watch { color: #0ca678; }
 .mem-sub-ico.mem-k-plan { color: #1c7ed6; }
 .mem-sub-ico .ico { width: 12px; height: 12px; stroke-width: 2.2; }
 /* 다녀온 곳 줄: 이름 옆에 별점 (한 줄) */

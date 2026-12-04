@@ -252,12 +252,13 @@ function TopName({ text, rating, clamp = false }) {
 }
 
 // 줄 아래 작은 줄들: 다녀온 곳 / 해본 위시 / 같이 한 일정 (각자 붙은 장소는 그 아래로 이어서)
-const SUB_ICO = { wish: ['mem-k-wish', 'badge'], plan: ['mem-k-plan', 'calendar'] };
+// 본 것(볼 것 위시)은 위시 보라 배지 대신 청록 TV 아이콘 (위시 탭 '볼 것'과 같은 아이콘)
+const SUB_ICO = { wish: ['mem-k-wish', 'badge'], watch: ['mem-k-watch', 'tv'], plan: ['mem-k-plan', 'calendar'] };
 function SubLines({ items = [] }) {
   return items.map((c) => {
     if (c.kind === 'visit') return <PlaceSub key={c.key} v={c} />;
-    const [cls, ico] = SUB_ICO[c.kind] || SUB_ICO.plan;
-    const ico2 = c.kind === 'plan' && c.done ? SUB_ICO.wish : [cls, ico];
+    const [cls, ico] = c.kind === 'wish' && c.wish.kind === 'watch' ? SUB_ICO.watch : SUB_ICO[c.kind] || SUB_ICO.plan;
+    const ico2 = c.kind === 'plan' && c.done ? (c.watch ? SUB_ICO.watch : SUB_ICO.wish) : [cls, ico];
     return (
       <span key={c.key} className="mem-sub-group">
         <span className="mem-sub"><span className="mem-wish-place">
@@ -277,8 +278,8 @@ function Item({ i, day, onOpenDay }) {
       <button className="mem-item" onClick={() => onOpenDay(i.date)}>
         {dayCol}
         {/* 붙인 위시를 해본 일정은 위시 달성 아이콘으로 (위시 줄을 따로 안 띄우니) */}
-        <span className={`mem-dot mem-k-${i.kind === 'plan' && i.done ? 'wish' : i.kind}`}>
-          <TabIcon name={i.kind === 'date' ? 'heart' : i.done ? 'badge' : 'calendar'} />
+        <span className={`mem-dot mem-k-${i.kind === 'plan' && i.done ? (i.watch ? 'watch' : 'wish') : i.kind}`}>
+          <TabIcon name={i.kind === 'date' ? 'heart' : i.done ? (i.watch ? 'tv' : 'badge') : 'calendar'} />
         </span>
         <span className="mem-body">
           <TopName text={plain ? '만났어요' : i.plan.title} rating={i.rating} />
@@ -306,7 +307,9 @@ function Item({ i, day, onOpenDay }) {
     return (
       <button className="mem-item" onClick={() => onOpenDay(i.date)}>
         {dayCol}
-        <span className="mem-dot mem-k-wish"><TabIcon name="badge" /></span>
+        {i.wish.kind === 'watch'
+          ? <span className="mem-dot mem-k-watch"><TabIcon name="tv" /></span>
+          : <span className="mem-dot mem-k-wish"><TabIcon name="badge" /></span>}
         <span className="mem-body">
           <TopName text={wishLine(i.wish.content)} rating={i.rating} clamp />
           {/* 기간으로 해본 위시(여행 등): 12.1~3 */}
