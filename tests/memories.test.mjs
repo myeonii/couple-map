@@ -430,9 +430,11 @@ test('연말정산 줄: 값 있는 것만, 순서대로', async () => {
   });
   assert.deepEqual(lines.map((l) => l.label), ['만난 날', '다녀온 곳', '제일 자주 간 곳', '자주 간 동네', '최애 맛집', '우리 입맛', '제일 자주 만난 달', '우리 요일', '제일 오래 못 본 날', '제일 멀리 간 곳', '다 쓴 티켓']);
   assert.equal(lines[1].value, '5곳 · 7번');
-  assert.equal(lines[4].value, '한옥집 ★4.8');
+  assert.deepEqual(lines[4], { label: '최애 맛집', value: '한옥집', tail: '★4.8' }); // 별점은 이름이 길어도 안 잘리게 따로
   assert.equal(lines[7].value, '토요일파');
-  assert.equal(lines[9].value, '해운대 320km');
+  assert.equal(lines[9].value, '해운대');
+  assert.equal(lines[9].tail, '320km');
+  assert.equal(lines[2].tail, '3번');
   assert.deepEqual(receiptLines({ met: 0, places: 0, visits: 0, wishes: 0, tickets: 0 }), []);
 });
 

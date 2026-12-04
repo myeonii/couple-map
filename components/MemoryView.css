@@ -196,3 +196,7 @@ button.mem-fact { padding: 0; }
   background: #fff; border: 1px solid #e6e0dc;
 }
 .mem-month-step button:disabled { opacity: .3; }
+
+/* 월별 '언제 만났을까' 카드 아래 지난달과 비교 */
+.rep-compare { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #eee6e1; }
+.rep-compare-k { font-size: 12.5px; font-weight: 700; color: var(--sub); margin-bottom: 2px; }

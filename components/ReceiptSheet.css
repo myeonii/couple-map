@@ -30,7 +30,9 @@
 .rcpt-line { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; font-size: 14px; }
 .rcpt-line span { flex: none; color: #55504b; }
 .rcpt-line i { flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--rule); transform: translateY(-4px); }
-.rcpt-line b { flex: none; max-width: 62%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcpt-line b { flex: 0 1 auto; min-width: 0; max-width: 66%; display: flex; gap: 5px; justify-content: flex-end; white-space: nowrap; }
+.rcpt-line .rcpt-v { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: inherit; }
+.rcpt-tail { flex: none; font-style: normal; color: #ff7a59; }
 
 .rcpt-total {
   display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; margin: 14px 0 8px;

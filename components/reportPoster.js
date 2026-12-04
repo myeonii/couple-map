@@ -4,6 +4,7 @@
 import { tasteColor, tasteLabel, TAG_COLORS } from './reportColors';
 import { monthGrid } from '@/lib/calendar';
 import { diffWord } from '@/lib/memories';
+import { wishLine } from '@/lib/tags';
 
 const W = 360, S = 3, PAD = 18, IN = 16; // 폭 360 기준 × 3배 / 바깥 여백 / 카드 안 여백
 const CW = W - PAD * 2, BW = CW - IN * 2; // 카드 폭, 카드 안 폭
@@ -38,7 +39,7 @@ export async function drawReport(r, m) {
   const text = (t, x, y, font, color = INK, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
 
   // ── 카드 안 조각: { h, draw(x, y) } ──
-  const line = (t, color = SUB) => ({ h: 18, draw: (x, y) => text(t, x, y + 13, `12.5px ${SANS}`, color) });
+  const line = (t, color = SUB) => ({ h: 18, draw: (x, y) => text(fit(t, `12.5px ${SANS}`, BW), x, y + 13, `12.5px ${SANS}`, color) });
   const kv = (k, v) => ({
     h: 22,
     draw: (x, y) => {
@@ -177,10 +178,16 @@ export async function drawReport(r, m) {
 
   // 만남
   if (r.days > 0 || r.gaps || r.restDays || r.compare?.length) section('💕 만남');
-  if (r.compare?.length) card('📈 지난달과 비교', r.compare.map((c) => kv(c.label, `${c.now}${c.unit}  (${diffWord(c.diff, c.unit)})`)));
-  if (r.days > 0) {
-    const tail = [r.peakMonth && `제일 자주 만난 달은 ${r.peakMonth}월`, r.topWeekday != null && `${WEEK[r.topWeekday]}요일파`].filter(Boolean).join(' · ');
-    card('📅 언제 만났을까', [r.month ? monthCal(r.month, r.dates, r.metDates) : bars(r.months, r.peakMonth ? r.peakMonth - 1 : -1), weekDots(r.weekdays, r.topWeekday ?? -1), tail && line(tail)]);
+  if (r.days > 0 || r.compare?.length) {
+    // 월별이면 그 달 달력 + 아래 지난달과 비교 ('OO요일파'·'제일 자주 만난 달'은 월별엔 뜻이 없어서 뺌)
+    const tail = r.month ? '' : [r.peakMonth && `제일 자주 만난 달은 ${r.peakMonth}월`, r.topWeekday != null && `${WEEK[r.topWeekday]}요일파`].filter(Boolean).join(' · ');
+    card('📅 언제 만났을까', [
+      r.days > 0 && (r.month ? monthCal(r.month, r.dates, r.metDates) : bars(r.months, r.peakMonth ? r.peakMonth - 1 : -1)),
+      r.days > 0 && weekDots(r.weekdays, r.topWeekday ?? -1),
+      tail && line(tail),
+      r.compare?.length && line('지난달과 비교', SUB),
+      ...(r.compare || []).map((c) => kv(c.label, `${c.now}${c.unit}  (${diffWord(c.diff, c.unit)})`)),
+    ]);
   }
   if (r.gaps) {
     const lg = r.gaps.longest && r.gaps.longest.days > 1 ? r.gaps.longest : null;
@@ -212,7 +219,10 @@ export async function drawReport(r, m) {
     stack(t.top.map((x, i) => ({ label: `#${x.tag}`, ratio: x.ratio, color: TAG_COLORS[i] })), t.rest),
     t.mostDone && line(`제일 많이 ${doneWord} 건 #${t.mostDone}`, INK),
   ]);
-  if (r.wishRate || r.wishTags || r.watchRate || r.watchTags) section('✍️ 위시');
+  if (r.wishRate || r.wishTags || r.watchRate || r.watchTags || r.monthWishes?.length) section('✍️ 위시');
+  if (r.monthWishes?.length) { // 월별: 그 달에 해본 것·본 것
+    card(`✅ 이 달 해본 것 · ${r.monthWishes.length}개`, r.monthWishes.map((w) => line(`${w.kind === 'watch' ? '🎬' : '✓'}  ${wishLine(w.content)}`, INK)));
+  }
   if (r.wishRate) card('🎯 할 것 달성', [progress(r.wishRate.done, r.wishRate.total, '개 해 봤어요')]);
   if (r.wishTags) tagCard('🏷️ 할 것 취향', r.wishTags, '해 본');
   if (r.watchRate) card('🎬 같이 본 것', [progress(r.watchRate.done, r.watchRate.total, '편 봤어요')]);

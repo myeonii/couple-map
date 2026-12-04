@@ -87,7 +87,11 @@ export default function ReceiptSheet({ r, cover, onClose }) {
           <div className="rcpt-meta"><span>발행</span><span>{m.issued}</span></div>
           <div className="rcpt-rule" />
           {lines.map((l) => (
-            <div key={l.label} className="rcpt-line"><span>{l.label}</span><i /><b>{l.value}</b></div>
+            <div key={l.label} className="rcpt-line">
+              <span>{l.label}</span><i />
+              {/* 이름(value)만 …로 줄고 별점·횟수(tail)는 늘 보임 */}
+              <b><span className="rcpt-v">{l.value}</span>{l.tail && <em className="rcpt-tail">{l.tail}</em>}</b>
+            </div>
           ))}
           {lines.length === 0 && <div className="rcpt-meta" style={{ justifyContent: 'center' }}>아직 정산할 기록이 없어요</div>}
           <div className="rcpt-total"><span>TOTAL 함께한 날</span><b>{r.days}일</b></div>
@@ -140,11 +144,20 @@ async function drawReceipt(lines, m, days) {
   y += 4; dash(y, 1.5); y += 26;
   for (const l of lines) {
     text(l.label, PAD, y, { font: `14px ${SANS}`, color: '#55504b' });
-    g.font = `700 14px ${SANS}`;
-    const vw = g.measureText(l.value).width;
-    text(l.value, W - PAD, y, { font: `700 14px ${SANS}`, align: 'right' });
     g.font = `14px ${SANS}`;
     const lw = g.measureText(l.label).width;
+    // 값 = 이름 + (별점·횟수). 이름만 줄이고 뒤쪽은 늘 그림
+    g.font = `700 14px ${SANS}`;
+    const tw = l.tail ? g.measureText(l.tail).width + 6 : 0;
+    const room = W - PAD * 2 - lw - 30 - tw; // 이름이 쓸 수 있는 폭 (점선 최소 몫 빼고)
+    let v = l.value;
+    if (g.measureText(v).width > room) {
+      while (v.length > 1 && g.measureText(`${v}…`).width > room) v = v.slice(0, -1);
+      v = `${v}…`;
+    }
+    if (l.tail) text(l.tail, W - PAD, y, { font: `700 14px ${SANS}`, color: POINT, align: 'right' });
+    text(v, W - PAD - tw, y, { font: `700 14px ${SANS}`, align: 'right' });
+    const vw = g.measureText(v).width + tw;
     // 이름과 값 사이 점선 이음
     g.save(); g.strokeStyle = RULE; g.setLineDash([1.5, 3.5]); g.beginPath();
     g.moveTo(PAD + lw + 8, y - 4); g.lineTo(W - PAD - vw - 8, y - 4); g.stroke(); g.restore();
