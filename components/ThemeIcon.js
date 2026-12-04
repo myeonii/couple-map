@@ -9,6 +9,15 @@ const PATHS = {
   etc: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7Z"/>',
 };
 
+// 인형뽑기 기계 (지도 '뽑기방' 버튼·핀): 테마는 아니지만 같은 선 아이콘 모양으로
+export const CLAW_PATH = '<rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M4 14h16"/><path d="M12 2v5"/><path d="M8.5 10.5 12 7l3.5 3.5"/><path d="M15 18h2"/>';
+export function clawIconSvg({ size = 16, color = '#ff5c8a', width = 2 } = {}) {
+  return `<svg class="ti" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CLAW_PATH}</svg>`;
+}
+export function ClawIcon({ size = 16, color = '#ff5c8a', width = 2 }) {
+  return <span style={{ display: 'inline-grid', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: clawIconSvg({ size, color, width }) }} />;
+}
+
 // color를 안 주면 그 테마 색
 export function themeIconSvg(theme, { size = 20, color, width = 2 } = {}) {
   const k = PATHS[theme] ? theme : 'etc';

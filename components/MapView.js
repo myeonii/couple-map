@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { THEMES, nearestWant, nearbyPlaces, formatDistance, pinFirst, dropSavedDocs, distanceKm } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { VisitLine } from './VisitSheet';
-import ThemeIcon, { themeIconSvg } from './ThemeIcon';
+import ThemeIcon, { themeIconSvg, clawIconSvg, ClawIcon } from './ThemeIcon';
 import CourseSheet from './CourseSheet';
 import DetailSheet from './DetailSheet';
 import { saveLastPos } from './lastPos';
@@ -300,7 +300,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       shift.className = 'pin-shift';
       shift.appendChild(node);
       anchor.appendChild(shift);
-      const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: selected ? 100 : 0 });
+      const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: selected ? 100 : 2 }); // 뽑기방 핀(1)보다 위
       pinNodes.current.set(p.id, { node, ov });
       ovIds.current.set(ov, p.id);
       if (!cluster) ov.setMap(map);
@@ -398,9 +398,9 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         bounds.extend(pos);
         const anchor = document.createElement('div');
         anchor.className = 'pin-anchor';
-        anchor.innerHTML = `<div class="claw-pin" title="${esc(d.place_name)}">🧸</div>`;
+        anchor.innerHTML = `<div class="claw-pin" title="${esc(d.place_name)}">${clawIconSvg({ size: 14, width: 2.2 })}</div>`;
         anchor.firstChild.onclick = (e) => { e.stopPropagation(); setPeekId(null); setClusterIds(null); setClawPick(d); };
-        const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: 50 });
+        const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: 1 }); // 우리 핀(2) 아래로 깔리게
         ov.setMap(map);
         return ov;
       });
@@ -477,7 +477,8 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         {!peek && !clusterPlaces.length && !clawPick && (
           <button className={`fab-claw ${claw && claw !== 'busy' ? 'on' : ''}`} onClick={toggleClaw} disabled={claw === 'busy'}
             aria-pressed={!!claw && claw !== 'busy'} aria-label="근처 뽑기방 보기">
-            {claw === 'busy' ? '찾는 중…' : claw ? `🧸 뽑기방 ${claw.length} ✕` : '🧸 뽑기방'}
+            <ClawIcon size={15} color={claw && claw !== 'busy' ? '#fff' : '#ff5c8a'} />
+            {claw === 'busy' ? '찾는 중…' : claw ? <>뽑기방 {claw.length} <span className="fab-claw-x">✕</span></> : '뽑기방'}
           </button>
         )}
         {clawPick && !peek && (() => {
@@ -488,7 +489,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
             <div className="peek-card">
               <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
               <div className="peek-top">
-                <span className="em claw-em">🧸</span>
+                <span className="em claw-em"><ClawIcon size={20} /></span>
                 <div className="body">
                   <div className="name">{d.place_name}</div>
                   <div className="meta">{[km != null && formatDistance(km), d.road_address_name || d.address_name].filter(Boolean).join(' · ')}</div>
