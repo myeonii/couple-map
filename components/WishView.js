@@ -659,12 +659,9 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
               {/* 한 줄 카드: 내용은 한 줄로 자르고, 붙은 장소·티켓·인스타는 개수만. 누르면 자세히(수정 창) */}
               <button className="body wish-line" onClick={() => setEditingId(w.id)}>
                 {(() => {
-                  // 태그는 2개까지, 넘으면 '+n'
-                  const ts = extractTags(w.content);
-                  return <>
-                    {ts.slice(0, 2).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
-                    {ts.length > 2 && <span className="wish-tag more">+{ts.length - 2}</span>}
-                  </>;
+                  // 태그는 몇 개든 맨 앞 하나만 (나머지는 눌러서 자세히에서)
+                  const t = extractTags(w.content)[0];
+                  return t ? <span className="wish-tag">#{t}</span> : null;
                 })()}
                 <span className="text">{stripTags(w.content).replace(/\s*\n\s*/g, ' ')}</span>
                 {(linked.length > 0 || bks.length > 0 || instaN > 0 || w.memo) && (
