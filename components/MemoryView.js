@@ -379,7 +379,7 @@ function TagTaste({ title, t, doneWord }) {
     </div>
   );
 }
-// cover: 연말정산 머리(연도·이름·사귄 날) → 맨 위 버튼으로 화면 가득 '우리 한 장' (ReceiptSheet: 영수증 | 다이어리, 이미지로 저장)
+// cover: 연말정산 머리(연도·이름·사귄 날) → 맨 위 버튼으로 화면 가득 '우리 한 장' (ReceiptSheet: 영수증 | 리포트 전체 한 장, 이미지로 저장)
 function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
   const [receipt, setReceipt] = useState(false);
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
@@ -387,7 +387,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
     <div className="rep">
       {cover && (
         <button className="rep-receipt-btn" onClick={() => setReceipt(true)}>
-          🧾 {cover.year === 'all' ? '지금까지 정산' : `${cover.year} 연말정산`} · 📔 다이어리
+          🧾 {cover.year === 'all' ? '지금까지 정산' : `${cover.year} 연말정산`} · 리포트 이미지로 저장
         </button>
       )}
       {receipt && <ReceiptSheet r={r} cover={cover} onClose={() => setReceipt(false)} />}
