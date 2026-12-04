@@ -452,7 +452,8 @@ a { color: inherit; text-decoration: none; }
 /* 폰 키보드가 올라온 동안(page.js가 kb-open을 붙임): 하단 탭을 숨기고 창은 맨 아래까지 */
 html.kb-open .tabbar { display: none; }
 /* 키보드가 떠 있는 동안: 창을 보이는 칸(키보드 위)에 꽉 맞춤. 위는 안 잘리고, 아래 끝 = 키보드 위라 누른 칸이 안 가림 */
-html.kb-open .sheet { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100dvh); max-height: none; border-radius: 0; animation: none; }
+/* 위는 8px 띄우고 둥근 모서리는 그대로: 꽉 채우면 창이 아니라 네모난 화면처럼 보였음 */
+html.kb-open .sheet { top: calc(var(--vv-top, 0px) + 8px); bottom: auto; height: calc(var(--vv-h, 100dvh) - 8px); max-height: none; border-radius: 22px 22px 0 0; animation: none; }
 html.kb-open .sheet .sheet-body { flex: 1 1 auto; min-height: 0; }
 /* iOS 키보드(위 ^ ∨ ✓ 막대 포함)는 반투명이라, 창 아래 끝이 키보드 위에서 끊기면 뒤 달력이 비쳐 네모로 잘린 듯 보였음
    → 창 아래로 흰 판을 이어 붙여 키보드 뒤도 하얗게, 어두운 막도 화면 끝까지 */
@@ -603,12 +604,8 @@ html.kb-open .propose-quick { display: none; }
 .visited-toggle.ticket.on { background: #6741d9; }
 /* 위시: 개수 + 오른쪽 '해본 것' 칩 */
 .wish-filter-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-/* 할 것 | 볼 것 탭 (왼쪽), 오른쪽엔 '완료' */
-.seg.wish-kind-tabs { flex: 1; max-width: 220px; margin: 0 8px 0 0; }
-.seg.wish-kind-tabs button { height: 30px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 5px; }
-/* 지도|목록 탭과 같은 선 아이콘 */
-.seg.wish-kind-tabs button .ico { width: 16px; height: 16px; stroke-width: 2; flex: none; }
-.seg.wish-kind-tabs button.on .ico { stroke-width: 2.3; }
+/* 할 것 | 볼 것: 장소 탭 [지도 | 목록]과 같은 밑줄 탭 (위시 화면 topbar 안이라 좌우 여백은 topbar가 챙김) */
+.view-switch.wish-kind-switch { margin: 0 0 10px; }
 .seg.wish-kind-tabs .n { font-size: 12px; opacity: .6; margin-left: 2px; }
 /* 위시 종류 고르기 (수정·추가 창 맨 위) */
 .wish-kind-seg { margin-bottom: 10px; }

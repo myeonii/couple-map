@@ -8,6 +8,7 @@ import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
 import useAddSignal from './useAddSignal';
 import TabIcon from './TabIcon';
+import ViewSwitch from './ViewSwitch';
 import PlacePicker from './PlacePicker';
 import { BookingSheet } from './BookingView';
 import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
@@ -86,37 +87,23 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
   const [doneUntil, setDoneUntil] = useState(wish?.done_until || ''); // 기간으로 해봤으면 끝 날 (여행 등)
   const [doneMode, setDoneMode] = useState(wish?.done_until ? 'range' : 'one'); // 해본 날: 하루 | 기간
   const [memo, setMemo] = useState(wish?.memo || '');
-  const [savedMemo, setSavedMemo] = useState(wish?.memo || ''); // 저장된 메모 (다르면 '저장' 버튼)
   const [newDays, setNewDays] = useState([]); // 새 위시: 저장 전 고른 할 날
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [adding, setAdding] = useState(false);
-  const say = (m) => { if (!isNew) toast(m); }; // 새 위시는 아직 저장 전이라 '저장했어요' 류 알림은 생략
-
-  async function patch(fields) {
-    if (isNew) return true; // 새 위시: 화면에만 반영, 저장은 create()에서
-    setBusy(true); setErr('');
-    const { error } = await supabase.from('wishes')
-      .update({ ...fields, updated_at: new Date().toISOString() }).eq('id', wish.id);
-    setBusy(false);
-    if (error) setErr(noUntilCol(error) ? UNTIL_HINT : noDoneOnCol(error) ? DONE_ON_HINT : noMemoCol(error) ? MEMO_HINT : noKindCol(error) ? KIND_HINT : error.message);
-    return !error;
-  }
-  // 할 것 ↔ 볼 것 바꾸기 (새 위시는 화면에만, 저장은 create()에서)
-  async function changeKind(k) {
-    if (k === wkind) return;
-    setKindTouched(true);
-    const prev = wkind;
-    setWkind(k);
-    if (isNew) return;
-    if (await patch({ kind: k })) toast(k === 'watch' ? '볼 것으로 옮겼어요 🎬' : '할 것으로 옮겼어요 ✍️');
-    else setWkind(prev);
-  }
+  // 수정 화면은 다른 폼처럼 한 번에 저장: 글·종류·장소·메모·인스타·할 날·해본 날을 화면에만 바꿔 두고
+  // 아래 '저장'(새 위시는 '위시 추가')을 눌러야 DB에 씀. 티켓 등록만 따로 창이라 바로 저장됨
+  const [addedDays, setAddedDays] = useState([]);     // 기존 위시: 저장 전 넣은 할 날
+  const [removedDays, setRemovedDays] = useState([]); // 기존 위시: 저장 전 뺀 할 날
+  const setErrFrom = (error) => setErr(noUntilCol(error) ? UNTIL_HINT : noDoneOnCol(error) ? DONE_ON_HINT : noMemoCol(error) ? MEMO_HINT : noKindCol(error) ? KIND_HINT : error.message);
+  const changeKind = (k) => { setKindTouched(true); setWkind(k); };
   // 할 날: 캘린더 우리 일정(plans)에 날짜마다 한 줄씩 (DB 칸 추가 없이 캘린더와 같이 씀)
   // 여러 날·기간 가능. 이어지는 날은 '1.1~1.3'으로 묶어서 보여 줌
   const today = todayYmd();
   // 제안(pending)은 '할 날'에 안 섞고 따로 '제안 중'으로
-  const runs = dayRuns(isNew ? newDays : plans.filter((p) => !p.pending).map((p) => p.day));
+  const savedDays = plans.filter((p) => !p.pending).map((p) => p.day);
+  const curDays = isNew ? newDays : [...savedDays.filter((d) => !removedDays.includes(d)), ...addedDays];
+  const runs = dayRuns(curDays);
   const proposed = isNew ? [] : groupProposals(plans.filter((p) => p.pending)); // 기간 제안은 한 칩으로
   // 이 위시로 바로 제안 보내기: 아래 '💌 제안하기' → 캘린더와 같은 제안 창(이 위시를 미리 골라 둠, 하루·기간)
   const [proposing, setProposing] = useState(false);
@@ -125,80 +112,90 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
   const [to, setTo] = useState('');
   const planErr = (error) => setErr(/plans/.test(error.message) ? "캘린더 DB 설정이 아직 안 됐어요. schema.sql의 '캘린더' 블록을 실행해 주세요" : error.message);
 
-  async function addDays_() {
+  function addDays_() {
     const end = addMode === 'range' && to ? to : from;
     if (!from || end < from) return;
     const n = daysBetween(from, end) + 1;
     if (n > MAX_RUN) { setErr(`기간은 ${MAX_RUN}일까지 넣을 수 있어요`); return; }
-    const have = new Set(isNew ? newDays : plans.map((p) => p.day));
+    const have = new Set([...curDays, ...plans.filter((p) => p.pending).map((p) => p.day)]);
     const days = Array.from({ length: n }, (_, i) => addDays(from, i)).filter((d) => !have.has(d));
     if (!days.length) { toast('이미 넣은 날이에요'); return; }
-    if (isNew) { setNewDays([...newDays, ...days].sort()); setFrom(''); setTo(''); return; }
-    const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
-    setBusy(true); setErr('');
-    const { error } = await supabase.from('plans')
-      .insert(days.map((day) => ({ couple_id: coupleId, day, title, wish_id: wish.id, created_by: userId })));
-    setBusy(false);
-    if (error) { planErr(error); return; }
-    setFrom(''); setTo('');
-    onPlanChanged();
-    toast(`${runLabel({ from, to: end }, today)} 캘린더에 넣었어요 📅`);
-  }
-
-  // 묶음 빼기: 이 위시만 붙은 일정은 지우고, 다른 위시·장소도 붙은 일정은 이 위시만 뺌
-  async function removeRun(r) {
-    if (isNew) { setNewDays(newDays.filter((d) => !r.days.includes(d))); return; }
-    setBusy(true); setErr('');
-    const rows = plans.filter((p) => r.days.includes(p.day));
-    for (const p of rows) {
-      const links = planLinks(p);
-      const shared = links.wishIds.length + links.placeIds.length > 1;
-      const rest = links.wishIds.filter((x) => x !== wish.id);
-      const { error } = shared
-        ? await supabase.from('plans').update({ wish_id: rest[0] || null, wish_ids: rest }).eq('id', p.id)
-        : await supabase.from('plans').delete().eq('id', p.id);
-      if (error) { setBusy(false); planErr(error); return; }
+    if (isNew) setNewDays([...newDays, ...days].sort());
+    else {
+      const back = days.filter((d) => removedDays.includes(d)); // 뺐다가 다시 넣은 날은 원래대로
+      setRemovedDays(removedDays.filter((d) => !back.includes(d)));
+      setAddedDays([...addedDays, ...days.filter((d) => !back.includes(d))].sort());
     }
-    setBusy(false);
-    onPlanChanged();
-    toast('캘린더에서 뺐어요');
+    setFrom(''); setTo('');
+  }
+  function removeRun(r) {
+    if (isNew) { setNewDays(newDays.filter((d) => !r.days.includes(d))); return; }
+    setAddedDays(addedDays.filter((d) => !r.days.includes(d)));
+    setRemovedDays([...new Set([...removedDays, ...r.days.filter((d) => savedDays.includes(d))])]);
   }
   // 해본 날·기간 바꾸기: 시작 날을 끝 날 뒤로 옮기면 끝 날은 비움
-  async function changeDone(from, until) {
-    const prev = [doneOn, doneUntil];
-    const u = until && from && until > from ? until : '';
-    setDoneOn(from); setDoneUntil(u);
-    const f = { done_on: from || null };
-    if (u || doneUntil) f.done_until = u || null; // 기간을 안 쓰면 칸을 안 건드림 (블록 실행 전 DB도 되게)
-    if (await patch(f)) toast(u ? '해본 기간을 바꿨어요' : '해본 날을 바꿨어요');
-    else { setDoneOn(prev[0]); setDoneUntil(prev[1]); }
+  function changeDone(from, until) {
+    setDoneOn(from);
+    setDoneUntil(until && from && until > from ? until : '');
   }
-
-  async function save() {
-    if (await patch({ content: text.trim() })) onChanged('수정했어요');
-  }
-  // 메모: 장소 상세처럼 '메모' 제목 줄 오른쪽 '저장' 버튼으로 (창은 그대로 열어 둠)
-  async function saveMemo() {
-    const v = memo.trim();
-    if (await patch({ memo: v || null })) { setMemo(v); setSavedMemo(v); toast('메모를 저장했어요'); }
-  }
-  async function changePlaces(ids) {
-    const added = ids.length > placeIds.length;
-    if (await patch({ place_ids: ids })) { setPlaceIds(ids); say(added ? '장소를 연결했어요' : '연결을 해제했어요'); }
-  }
-  // 새 장소 저장(또는 이미 있던 곳) → 목록 새로고침 → 이 위시에 연결
+  const changePlaces = (ids) => setPlaceIds(ids);
+  // 새 장소 저장(또는 이미 있던 곳) → 목록 새로고침 → 이 위시에 붙여 둠 (위시 저장은 아래 버튼으로)
   async function linkNew(name, id, existed) {
     setAdding(false);
     await onPlaceAdded();
     if (placeIds.includes(id)) { toast(`'${name}'은(는) 이미 연결돼 있어요`); return; }
-    const ids = [...placeIds, id];
-    if (await patch({ place_ids: ids })) {
-      setPlaceIds(ids);
-      toast(existed ? `이미 저장된 '${name}'을(를) 연결했어요` : `'${name}' 저장하고 연결했어요 💕`);
-    }
+    setPlaceIds([...placeIds, id]);
+    toast(existed ? `이미 저장된 '${name}'을(를) 붙였어요` : `'${name}' 저장하고 붙였어요 💕`);
   }
-  async function changeInsta(urls) {
-    if (await patch({ insta_urls: urls })) { setInsta(urls); say('인스타 링크를 저장했어요'); }
+  const changeInsta = (urls) => setInsta(urls);
+
+  // 기존 위시: 바뀐 게 있는지 (없으면 '저장' 버튼을 끔, 닫을 때 묻지 않음)
+  const sameList = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+  const dirty = !isNew && !!wish && (
+    text.trim() !== wish.content || wkind !== (wish.kind || 'do')
+    || !sameList(placeIds, wish.place_ids) || !sameList(insta, wish.insta_urls)
+    || memo.trim() !== (wish.memo || '')
+    || (doneOn || '') !== (wish.done_on || '') || (doneUntil || '') !== (wish.done_until || '')
+    || addedDays.length > 0 || removedDays.length > 0);
+  // 닫기: 저장 안 한 게 있으면 한 번 묻기
+  const close = () => { if (dirty && !confirm('저장 안 한 내용이 있어요. 닫을까요?')) return; onChanged(null); };
+
+  // 기존 위시 한 번에 저장: 위시 칸들 → 할 날(넣은 날은 일정 추가, 뺀 날은 이 위시만 빼거나 일정 지우기)
+  async function saveAll() {
+    const content = text.trim();
+    if (!content || busy) return;
+    const f = { content, updated_at: new Date().toISOString() };
+    if (!sameList(placeIds, wish.place_ids)) f.place_ids = placeIds;
+    if (!sameList(insta, wish.insta_urls)) f.insta_urls = insta;
+    if (memo.trim() !== (wish.memo || '')) f.memo = memo.trim() || null;
+    if (wkind !== (wish.kind || 'do')) f.kind = wkind;
+    if ((doneOn || '') !== (wish.done_on || '')) f.done_on = doneOn || null;
+    if ((doneUntil || '') !== (wish.done_until || '')) f.done_until = doneUntil || null; // 기간을 건드릴 때만 (블록 실행 전 DB도 되게)
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('wishes').update(f).eq('id', wish.id);
+    if (error) { setBusy(false); setErrFrom(error); return; }
+    let planFail = null;
+    if (addedDays.length && !watch) {
+      const title = stripTags(content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
+      const { error: pe } = await supabase.from('plans')
+        .insert(addedDays.map((day) => ({ couple_id: coupleId, day, title, wish_id: wish.id, created_by: userId })));
+      if (pe) planFail = pe;
+    }
+    // 뺀 날: 이 위시만 붙은 일정은 지우고, 다른 위시·장소도 붙은 일정은 이 위시만 뺌
+    for (const p of plans.filter((x) => !x.pending && removedDays.includes(x.day))) {
+      if (planFail) break;
+      const links = planLinks(p);
+      const shared = links.wishIds.length + links.placeIds.length > 1;
+      const rest = links.wishIds.filter((x) => x !== wish.id);
+      const { error: pe } = shared
+        ? await supabase.from('plans').update({ wish_id: rest[0] || null, wish_ids: rest }).eq('id', p.id)
+        : await supabase.from('plans').delete().eq('id', p.id);
+      if (pe) planFail = pe;
+    }
+    setBusy(false);
+    if (addedDays.length || removedDays.length) onPlanChanged();
+    if (planFail) { planErr(planFail); return; }
+    onChanged('저장했어요');
   }
   // 새 위시 저장: 글·장소·인스타 → 위시 한 줄, 고른 할 날 → 캘린더 우리 일정. 만든 id를 돌려줌
   async function create() {
@@ -279,10 +276,10 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
             <div className="wish-runs"><span className="wish-run done">✓ {doneRangeLabel(doneOn, doneUntil) || shortYmd(doneOn, today)}</span></div>
           </div>
         )}
-        {savedMemo && (
+        {wish.memo && (
           <div className="field">
             <label>메모</label>
-            <div className="wish-memo" role="button" tabIndex={0} onClick={() => setMode('edit')}>{savedMemo}</div>
+            <div className="wish-memo" role="button" tabIndex={0} onClick={() => setMode('edit')}>{wish.memo}</div>
           </div>
         )}
         {err && <div className="error">{err}</div>}
@@ -308,10 +305,15 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
   }
 
   return (
-    <Sheet side title={isNew ? '위시 추가' : '위시 수정'} onClose={() => onChanged(null)}
-      footer={isNew && (
+    // 다른 폼처럼 아래 버튼 하나로 저장 (새 위시는 '위시 추가', 수정은 '저장')
+    <Sheet side title={isNew ? '위시 추가' : '위시 수정'} onClose={close}
+      footer={isNew ? (
         <button className="btn primary block" disabled={busy || !text.trim()} onClick={() => createAnd()}>
           {busy ? <span className="spinner" /> : watch ? '볼 것 추가' : '위시 추가'}
+        </button>
+      ) : (
+        <button className="btn primary block" disabled={busy || !dirty || !text.trim()} onClick={saveAll}>
+          {busy ? <span className="spinner" /> : '저장'}
         </button>
       )}>
       {/* 종류: 할 것(같이 나가서 할 일) | 볼 것(영화·드라마 등). 새 위시는 글을 보고 미리 골라 둠 */}
@@ -322,22 +324,11 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
       {/* 키보드는 칸을 눌렀을 때만 (＋로 창이 열릴 때 저절로 올라오지 않게) */}
       <TagTextarea minRows={2} className="wish-input" value={text} onValue={onText} allTags={allTags}
         placeholder={isNew ? (watch ? WATCH_PLACEHOLDER : WISH_PLACEHOLDER) : undefined} />
-      {!isNew && text.trim() !== wish.content && (
-        <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !text.trim()} onClick={save}>
-          {busy ? <span className="spinner" /> : '글 저장'}
-        </button>
-      )}
       <div style={{ height: 14 }} />
       {/* 볼 것은 장소·할 날 없이 (집에서 보는 거라). 메모·인스타·티켓(영화 예매)만 */}
       {!watch && <PlacePicker places={places} value={placeIds} onChange={changePlaces} disabled={busy} onAddNew={(q) => setAdding({ q })} />}
       <div className="field">
-        {/* 장소 상세 메모와 같은 모양: 저장 버튼은 '메모' 제목 줄 오른쪽에 (새 위시는 '위시 추가'에서 같이 저장) */}
-        <label className="label-row">
-          <span>메모</span>
-          {!isNew && memo !== savedMemo && (
-            <button className="btn dark sm label-btn" disabled={busy} onClick={saveMemo}>저장</button>
-          )}
-        </label>
+        <label>메모</label>
         <AutoTextarea minRows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={MEMO_PLACEHOLDER} />
       </div>
       <InstaLinks urls={insta} onSave={changeInsta} busy={busy} />
@@ -567,8 +558,6 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   const placeOf = (id) => places.find((p) => p.id === id);
   // 할 것 / 볼 것 중 지금 보는 쪽만
   const ofKind = wishes.filter((w) => (kind === 'watch') === isWatch(w));
-  const watchN = wishes.filter((w) => isWatch(w) && !w.done).length;
-  const doN = wishes.filter((w) => !isWatch(w) && !w.done).length;
   // 할 것: 할 날이 정해진 것(임박한 순)을 위로, 나머지는 원래 순서(최근에 적은 순)
   const nextDay = (w) => plans[w.id]?.[0]?.day || '';
   const todo = ofKind.filter((w) => !w.done)
@@ -605,16 +594,15 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     <div className="screen">
       <div className="topbar">
         {switcher || <h1>위시리스트</h1>}
-        {/* 할 것·볼 것은 같은 급이라 탭으로 나란히 (숫자는 아직 안 한 것). '완료'는 그 탭 안에서 해본(본) 것만 켜고 끄기 */}
+        {/* 할 것·볼 것: 장소 탭 [지도 | 목록]과 같은 밑줄 탭. '완료'는 그 탭 안에서 해본(본) 것만 켜고 끄기 */}
+        <ViewSwitch className="wish-kind-switch" label="위시 종류" value={kind} onChange={setKind}
+          items={[['do', '할 것', 'wish'], ['watch', '볼 것', 'tv']]} />
         <div className="wish-filter-row">
-          <div className="seg wish-kind-tabs" role="tablist">
-            <button role="tab" aria-selected={kind === 'do'} className={kind === 'do' ? 'on' : ''} onClick={() => setKind('do')}>
-              <TabIcon name="wish" />할 것 <span className="n">{doN}</span>
-            </button>
-            <button role="tab" aria-selected={kind === 'watch'} className={kind === 'watch' ? 'on' : ''} onClick={() => setKind('watch')}>
-              <TabIcon name="tv" />볼 것 <span className="n">{watchN}</span>
-            </button>
-          </div>
+          <span className="wish-count">
+            {kind === 'watch'
+              ? (view === 'todo' ? `볼 것 ${todo.length}` : `본 것 ${done.length}`)
+              : (view === 'todo' ? `할 것 ${todo.length}` : `해본 것 ${done.length}`)}
+          </span>
           <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
             onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
             ✓ 완료 <span className="n">{done.length}</span>
