@@ -88,6 +88,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   const [claw, setClaw] = useState(null);         // null(꺼짐) | 'busy' | 검색 결과 docs 배열
   const [clawPick, setClawPick] = useState(null); // 누른 뽑기방 핀 → 아래 작은 카드
   const clawOverlays = useRef([]);
+  const clawClusterRef = useRef(null);
   const clawNodes = useRef(new Map()); // 카카오 id → { node, ov } (고른 핀 표시용)
   const clawSeq = useRef(0);        // 검색 요청 번호 (늦게 온 결과 버림)
   const clawCenter = useRef(null);  // 마지막으로 찾은 지도 가운데 (null이면 꺼짐)
@@ -207,6 +208,10 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
           clusterStyle(56, 16, '#f2643f'),
           clusterStyle(64, 18, '#e2532e'),
         ],
+      });
+      // 우리 묶음 동그라미는 뽑기방 핀(1)·우리 핀(2)보다 위로 (안 그러면 뽑기방 핀이 숫자를 가림)
+      kakao.maps.event.addListener(clusterRef.current, 'clustered', (cs) => {
+        cs.forEach((c) => c.getClusterMarker?.()?.setZIndex?.(3));
       });
       // 묶음을 누르면 묶인 핀들이 다 보이게 맞추되, 묶음이 풀리는 축척까지는 꼭 확대
       kakao.maps.event.addListener(clusterRef.current, 'clusterclick', (c) => {
@@ -396,10 +401,43 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   function clearClaw() {
     clawSeq.current++; // 오던 검색 결과는 버림
     clawCenter.current = null;
+    clawClusterRef.current?.clear();
     clawOverlays.current.forEach((o) => o.setMap(null));
     clawOverlays.current = [];
     clawNodes.current.clear();
     setClaw(null); setClawPick(null);
+  }
+
+  // 뽑기방 핀 묶음: 우리 핀처럼 멀리 보면 숫자 동그라미로 묶음 (분홍, 우리 묶음 아래에 깔림)
+  // 누르면 묶인 뽑기방이 다 보이게 확대 (그 움직임으론 다시 찾지 않음)
+  function clawCluster() {
+    const kakao = window.kakao, map = mapRef.current;
+    if (clawClusterRef.current) return clawClusterRef.current;
+    const cc = new kakao.maps.MarkerClusterer({
+      map, averageCenter: true, minLevel: CLUSTER_MIN_LEVEL, disableClickZoom: true, gridSize: 50,
+      calculator: CLUSTER_STEPS,
+      styles: [
+        clusterStyle(28, 12, '#ff9cbf'),
+        clusterStyle(34, 13, '#ff86b0'),
+        clusterStyle(40, 14, '#ff6b9d'),
+        clusterStyle(46, 15, '#f2558a'),
+        clusterStyle(52, 16, '#e04178'),
+      ],
+    });
+    kakao.maps.event.addListener(cc, 'clustered', (cs) => {
+      cs.forEach((c) => c.getClusterMarker?.()?.setZIndex?.(1));
+    });
+    kakao.maps.event.addListener(cc, 'clusterclick', (c) => {
+      const ms = [...c.getMarkers()];
+      if (!ms.length) return;
+      const bounds = new kakao.maps.LatLngBounds();
+      ms.forEach((m) => bounds.extend(m.getPosition()));
+      clawFitting.current = true;
+      map.setBounds(bounds, 80, 60, 80, 60);
+      if (map.getLevel() >= CLUSTER_MIN_LEVEL) map.setLevel(CLUSTER_MIN_LEVEL - 1, { anchor: bounds.getCenter?.() || map.getCenter() });
+    });
+    clawClusterRef.current = cc;
+    return cc;
   }
 
   // 지도 가운데 근처 뽑기방을 찾아 핀으로 (최대 45곳, 가까운 순)
@@ -417,6 +455,8 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       if (seq !== clawSeq.current) return; // 그 사이 또 옮겼거나 껐음
       const docs = dropSavedDocs(found, allPlacesRef.current);
       if (fit && !docs.length) { clawCenter.current = null; setClaw(null); alert(`이 근처 ${CLAW_RADIUS / 1000}km 안엔 뽑기방이 없어요`); return; }
+      const cc = clawCluster();
+      cc.clear();
       clawOverlays.current.forEach((o) => o.setMap(null));
       clawNodes.current.clear();
       const bounds = new kakao.maps.LatLngBounds();
@@ -446,9 +486,9 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         if (picked) node.classList.add('on');
         const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: picked ? 100 : 1 });
         clawNodes.current.set(String(d.id), { node, ov });
-        ov.setMap(map);
         return ov;
       });
+      cc.addMarkers(clawOverlays.current);
       setClaw(docs);
       if (fit) { clawFitting.current = true; map.setBounds(bounds, 60, 40, 60, 40); }
     };
