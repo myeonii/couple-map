@@ -25,11 +25,11 @@
 - 위시를 해봤어요로 바꾸면(위시 탭 체크·추억 ＋ '해본 위시') 붙인 장소(`place_ids`)마다 VisitSheet가 차례로 뜬다(page.js `visitQueue`, 날짜는 해본 날). 닫으면 그곳은 건너뜀 — 위시 후보로 여러 곳을 붙였을 수 있어서 자동 저장은 안 함.
 
 ## 구조
-- `app/page.js` 앱 셸: 탭(장소·추억·＋·위시·캘린더. 장소 탭 안에서 위쪽 [지도|목록] `ViewSwitch`로 `tab`을 map↔list로 바꾸고 마지막 쪽은 `placeView`에 기억), 데이터 로드(places·visits 등), 실시간 구독, 시트 열기/닫기 상태. 설정은 탭이 아니라 캘린더 화면 오른쪽 위 ⚙️에서 연다(`tab === 'settings'`).
+- `app/page.js` 앱 셸: 탭(장소·추억·＋·위시·캘린더. 장소 탭 안에서 위쪽 [지도|목록] `ViewSwitch`로 `tab`을 map↔list로 바꿈. 다른 탭에서 장소 탭을 누르면 늘 지도로), 데이터 로드(places·visits 등), 실시간 구독, 시트 열기/닫기 상태. 설정은 탭이 아니라 캘린더 화면 오른쪽 위 ⚙️에서 연다(`tab === 'settings'`).
 - 위시 탭 안에 `planMode`(wish | booking)로 위시·티켓을 오간다.
 - 위시 종류(`wishes.kind`): 할 것(do, 기본) | 볼 것(watch: 영화·드라마 등). 위시 목록은 장소 [지도|목록]과 같은 밑줄 탭 `ViewSwitch`(items로 [할 것|볼 것], `kind`) + 아래 줄 오른쪽 [✓ 완료] 칩(`view`). 볼 것은 장소·제안하기 없음(할 날은 '볼 날'로 있음), 제안 후보에서도 빠지고, 리포트 위시 달성률·취향에서 빼고 '같이 본 것 N편'(`watched`). 새로 적을 때 `lib/wishes.js` `guessWishKind`로 짐작(사용자가 바꿀 수 있음). 위시 카드는 왼쪽으로 밀면 '삭제'(`SwipeRow`, 눌러야 지워짐). 위시 수정 창은 다른 폼처럼 아래 '저장' 한 번에(글·종류·장소·메모·인스타·할 날·해본 날을 화면에만 바꿔 두고 `saveAll`, 안 바꿨으면 버튼 꺼짐, 저장 안 하고 닫으면 묻기). 칸마다 따로 저장 버튼을 두지 말 것. 위시 바로 적기 칸은 topbar(위 고정) 안에 한 줄 칸 + 오른쪽 [추가](엔터로도, 한글 조합 중 엔터는 무시), 아래 목록만 스크롤.
 - `components/`
-  - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄. 칩이 바뀌면(`chipKey`) 미니 카드를 닫고 핀만 다시 그림. 칩으로 거르는데 지금 화면에 맞는 핀이 없으면 '이 화면엔 고른 곳이 없어요 · 다 보기' 버튼(`noneHere`, 지도 `idle`마다 다시 봄). 내 근처 줄은 칩과 상관없이 전체 장소에서, 칩에 가려진 곳을 누르면 칩을 풀고 이동(`onFocusHidden`). 내 근처 줄은 3km 안에 세 곳도 안 되면(타지 등) 멀어도 가까운 순으로(`nearestWant` minNear). 칩을 켰는데 화면에 그 장소가 세 곳도 안 되면 지도 가운데 근처 5km(없으면 가장 가까운 세 곳)까지 넓힘(`widenIfFew`), 충분히 보이면 지도는 그대로.
+  - MapView: 헤더+지도 카드+핀 미니 카드. 멀리 줌아웃하면 핀이 작은 점으로(`zoom_changed` → `markFar`), 아래쪽에 다음 데이트·내 근처 줄. 칩이 바뀌거나 ◎ 내 위치를 누르면 미니 카드(PC는 상세 칸)를 닫고 핀만 다시 그림. 칩으로 거르는데 지금 화면에 맞는 핀이 없으면 '이 화면엔 고른 곳이 없어요 · 다 보기' 버튼(`noneHere`, 지도 `idle`마다 다시 봄). 내 근처 줄은 칩과 상관없이 전체 장소에서, 칩에 가려진 곳을 누르면 칩을 풀고 이동(`onFocusHidden`). 내 근처 줄은 3km 안에 세 곳도 안 되면(타지 등) 멀어도 가까운 순으로(`nearestWant` minNear). 칩을 켰는데 화면에 그 장소가 세 곳도 안 되면 지도 가운데 근처 5km(없으면 가장 가까운 세 곳)까지 넓힘(`widenIfFew`), 충분히 보이면 지도는 그대로.
   - HomeHeader(타이틀·○일·다음 데이트·포스트잇), EasterArt(제목 옆 그림: 두 번 누르면 말풍선, 5번 빠르게 누르면 하트 비)
   - ListView(맨 위 늘 펴 둔 🔍 검색창 + 오른쪽 [정렬▾](가까운순 기본·지역별 묶기·최근/오래된 등록순·이름순, 다녀온 곳이면 + 최근 다녀온 순·별점 높은 순, 계산은 `lib/places.js` `sortPlaces`) → 아래 [📍 지역▾][구▾] … [↺ 초기화(지역·정렬·완료·테마 중 바꾼 게 있을 때만)][⇕ 모두 접기는 지역별일 때만][완료] 한 줄, 필터 칩은 흰 바탕+옅은 테두리. 지역 칸은 거르기만(내 주변은 정렬로 옮김). 찾는 동안 지역·다녀온 곳 무시, 테마만 따름), Filters, ViewSwitch(장소 탭 [지도|목록])
   - WishView, BookingView(티켓), PlacePicker(위시·일정에 장소 연결), TagTextarea·AutoTextarea
@@ -39,7 +39,7 @@
   - Settings(커플 정보·비밀번호·나가기), Auth, Sheet(바텀시트 공통), InstaLinks, ThemeIcon, TabIcon, useAddSignal
 - `lib/` 순수 함수(각각 `tests/*.test.mjs` 있음): places(거리·테마·목록 검색 `searchPlaces`·목록 정렬 `sortPlaces`·카카오 결과 변환 `kakaoDocToCandidate`), memories(추억 타임라인·요약), visits(방문 요약), calendar(달력·공휴일·근무 패턴), course(코스·도보 시간), booking, dday, insta, share, tags, wishes(위시 종류 짐작). supabase.js는 클라이언트.
 - 하단 ＋는 탭마다 다르다: 지도·목록·설정은 장소 추가(AddSheet), 추억은 '추억 남기기'(VisitPickSheet: [다녀온 곳: 저장한 곳 고르기 → VisitSheet, 없으면 AddSheet `thenVisit` → 저장 뒤 VisitSheet | 해본 위시: 하고 싶은 것 골라 done·done_on, 없으면 해본 걸로 새로 | 만난 날: 그날 is_date 하트 넣기 + 적은 건 day_memos에 이어 붙이기]), 위시·티켓·캘린더는 `addSignal`(숫자 올리기)을 넘겨 각 화면이 `useAddSignal`로 자기 추가를 연다. 위시 ＋는 창만 열고 키보드는 저절로 올리지 않는다(사용자 요청). ＋로 여는 창(위시·장소 추가·캘린더 날짜 고르기)은 모두 `side`라 PC에선 오른쪽 칸, 폰에선 하단 탭 바로 위에서 멈춰 탭을 가리지 않는다(CSS `.sheet.side`). 탭을 누르면 열린 창은 닫힌다(같은 탭을 다시 눌러도: `wishReset`·`calReset`·`setAdding(null)`).
-- 탭을 다시 누르면 초기화: 장소 탭은 보던 쪽만(지도는 테마 '전체'+내 위치로, 목록은 테마 전체+`DEFAULT_FILTERS`로). 다른 탭에서 오면 초기화 없이 `placeView`로. 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
+- 탭을 다시 누르면 초기화: 장소 탭은 보던 쪽만(지도는 테마 '전체'+내 위치로, 목록은 테마 전체+`DEFAULT_FILTERS`로). 다른 탭에서 오면 초기화 없이 지도로(사용자 요청). 위시는 티켓→위시·해본 것→하고 싶은 것·태그 전체로(`wishReset`).
 - 테마 칩(`themes`: 켠 테마 배열, [] = 전체)은 지도·목록이 **같이 쓴다**. page.js가 `ThemeChips`를 한 번 만들어 `chips`로 넘기고, 거르기는 `inTheme(p)`. 순서는 고정(고른 칩만 진하게, 화면 밖이면 줄만 밀어 보여 줌), 여러 개 같이 켜기. 칩 숫자는 지도 탭에선 지금 화면 안 개수(MapView가 `idle`마다 `onVisibleChange`로 알려 줌 → `countPlaces`), 목록 탭에선 전체 개수. 어떤 칩·음식 종류를 보여 줄지는 늘 전체 기준(줄이 흔들리지 않게). 지역·다녀온 곳(`filters`)은 목록 전용.
 - 음식점 종류(`foodSub`: 한식·중식·일식·양식·아시안·술집·분식·치킨·기타): 음식점 칩이 켜진 상태에서 한 번 더 누르면 종류 목록(▾, body에 portal)이 뜨고, 고르면 칩 이름이 '한식 ▾'로. 목록 맨 아래 '음식점 끄기'. DB 칸 없이 카카오 분류 글 `places.category`를 `lib/places.js`의 `foodKind(category, name)`로 읽어 나눔(분류가 없으면 가게 이름으로 짐작, 모르면 기타). 음식점을 끄면 전체로.
 

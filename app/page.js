@@ -45,7 +45,6 @@ export default function Home() {
   useEffect(() => { if (!themes.includes('food')) setFoodSub('all'); }, [themes]);
   const clearThemes = useCallback(() => setThemes([]), []);
   const toggleTheme = useCallback((k) => setThemes((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k])), []);
-  const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
   const [calFocus, setCalFocus] = useState(null); // 캘린더를 열자마자 띄울 날짜 (추억에서 날짜를 누르면)
   const clearCalFocus = useCallback(() => setCalFocus(null), []);
   const [memDay, setMemDay] = useState(null); // 추억에서 누른 날짜: 탭은 그대로 두고 그날 창만
@@ -232,7 +231,7 @@ export default function Home() {
 
   const selected = places.find((p) => p.id === selectedId);
   // 지도·목록은 '장소' 탭 하나: 위쪽 [지도|목록]으로 오감
-  const showPlaces = (v) => { setPlaceView(v); setTab(v); };
+  const showPlaces = (v) => setTab(v);
   // 지도·목록 위쪽은 똑같이 (헤더 + 테마 칩 + [지도|목록]) → 바꿔도 위쪽이 흔들리지 않음
   const placesHeader = couple && session && (
     <HomeHeader couple={couple} members={members} userId={session.user.id}
@@ -328,8 +327,8 @@ export default function Home() {
       <nav className="tabbar">
         <button className={`tab ${tab === 'map' || tab === 'list' ? 'on' : ''}`} onClick={() => {
           setAdding(null); // 장소 추가 창이 떠 있으면 닫음 (같은 탭을 다시 눌러도)
-          // 다른 탭에서 오면 마지막에 보던 쪽(지도|목록)으로. 장소 탭에서 또 누르면 보던 쪽을 처음 상태로
-          if (tab !== 'map' && tab !== 'list') { setTab(placeView); return; }
+          // 다른 탭에서 오면 늘 지도로 (사용자 요청: 장소 탭 = 지도로 들어오기). 장소 탭에서 또 누르면 보던 쪽을 처음 상태로
+          if (tab !== 'map' && tab !== 'list') { setTab('map'); return; }
           if (tab === 'map') { clearThemes(); setResetSignal((n) => n + 1); } // 테마 '전체' + 내 위치로
           else { clearThemes(); resetList(); } // 테마 전체 · 내 주변 · 가고싶은 곳
         }}>

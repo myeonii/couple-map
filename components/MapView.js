@@ -366,7 +366,8 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     silent ? { enableHighAccuracy: false, timeout: 6000, maximumAge: fresh ? 30000 : 600000 } : { enableHighAccuracy: true, timeout: 8000 });
   }
 
-  function locate() { showMyLocation({ level: START_LEVEL, silent: false }); }
+  // 내 위치 버튼: 열려 있던 미니 카드·상세 칸·묶음 카드는 닫고 내 위치로
+  function locate() { setPeekId(null); setClusterIds(null); showMyLocation({ level: START_LEVEL, silent: false }); }
 
   // 장소로 이동해서 미니 카드 띄우기 (묶음이 풀리는 축척까지 확대)
   function goTo(p) {
