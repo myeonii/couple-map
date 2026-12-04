@@ -470,7 +470,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
           </span>
           <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
             onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
-            ✓ 해본 것 <span className="n">{done.length}</span>
+            ✓ 완료 <span className="n">{done.length}</span>
           </button>
         </div>
         {/* 많이 쓴 태그 TOP_TAGS개만 줄에, 나머지는 '태그 전부' 창. 고른 태그는 줄 밖이어도 맨 앞에 */}

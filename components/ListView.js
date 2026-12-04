@@ -149,7 +149,7 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             {/* 다녀온 곳을 켜면 정렬은 최근 다녀온 순, 끄면 가까운순으로 */}
             <button className={`visited-toggle ${visited ? 'on' : ''}`} aria-pressed={visited}
               onClick={() => set(visited ? { status: 'want', sort: 'near' } : { status: 'visited', sort: 'visited' })}>
-              ✓ 다녀온 곳 <span className="n">{visitedCount}</span>
+              ✓ 완료 <span className="n">{visitedCount}</span>
             </button>
           </div>
         </div>
