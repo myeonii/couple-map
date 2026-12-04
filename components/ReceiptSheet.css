@@ -45,3 +45,21 @@
 .rcpt-actions { display: flex; gap: 8px; width: 100%; max-width: 360px; }
 .rcpt-actions .btn { flex: 1; height: 48px; }
 .rcpt-actions .btn:first-child { flex: 0 0 96px; background: rgba(255,255,255,.9); }
+
+/* 영수증 | 다이어리 고르기 */
+.rcpt-modes {
+  display: flex; gap: 4px; margin: 0 auto 12px; padding: 4px; width: max-content;
+  background: rgba(255, 255, 255, .16); border-radius: 999px;
+}
+.rcpt-modes button {
+  border: 0; background: none; color: #fff; font-size: 13.5px; font-weight: 700;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+}
+.rcpt-modes button.on { background: #fff; color: #3b3531; }
+/* 다이어리: 저장할 그림 그대로 (9:16) */
+.rcpt-diary {
+  width: min(360px, 100%); margin: 0 auto; aspect-ratio: 9 / 16;
+  display: grid; place-items: center; background: #fdf7ee; border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25); overflow: hidden;
+}
+.rcpt-diary img { width: 100%; height: 100%; display: block; }

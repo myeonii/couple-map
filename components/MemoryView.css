@@ -168,25 +168,6 @@ button.mem-fact { padding: 0; }
 }
 .rep-receipt-btn:active { background: #f8efe3; }
 
-/* 리포트 섹션 색: 만남 분홍 · 장소 살구 · 위시 보라. 카드 바탕은 아주 옅은 그라데이션, 막대·큰 숫자·순위·제목 알약은 그 색 */
+/* 리포트 섹션 묶음 (만남·장소·위시): 모양은 그대로, 빈 묶음은 숨김 */
 .rep-group { display: flex; flex-direction: column; gap: 10px; }
 .rep-group:empty { display: none; }
-.rep-g-meet { --tint: #fff0f5; --line: #ffd9e4; --soft: #ffdeea; --accent: #e64980; --dot: 230, 73, 128; }
-.rep-g-place { --tint: #fff4eb; --line: #ffe0c9; --soft: #ffe3cc; --accent: #f76707; --dot: 247, 103, 7; }
-.rep-g-wish { --tint: #f4f1ff; --line: #e2dbff; --soft: #e8e1ff; --accent: #7048e8; --dot: 112, 72, 232; }
-.rep-group .rep-sec {
-  align-self: flex-start; margin: 12px 0 -2px; padding: 5px 12px; border-radius: 999px;
-  background: var(--soft); color: var(--accent); font-size: 13px; font-weight: 800;
-}
-.rep-group .rep-card { background: linear-gradient(160deg, var(--tint) 0%, #fff 75%); border-color: var(--line); }
-.rep-group .rep-card-btn:active { background: var(--tint); }
-.rep-group .rep-prog-track { background: var(--soft); }
-.rep-group .rep-prog-fill { background: var(--accent); }
-.rep-group .rep-prog b, .rep-group .rep-big b, .rep-group .rep-pair .rep-line b { color: var(--accent); }
-.rep-group .rep-rank { background: var(--soft); color: var(--accent); }
-.rep-group .rep-bar-fill { background: var(--soft); }
-.rep-group .rep-bar.peak .rep-bar-fill { background: var(--accent); }
-.rep-group .rep-bar.peak .rep-bar-n { color: var(--accent); }
-.rep-group .rep-wd-dot { background: rgba(var(--dot), var(--a)); color: var(--accent); }
-.rep-group .rep-wd.peak .rep-wd-dot { background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(var(--dot), .4); }
-.rep-group .rep-week { border-top-color: var(--line); }

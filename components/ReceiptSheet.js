@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { receiptLines } from '@/lib/memories';
+import { drawDiary } from './diaryPoster';
 import './ReceiptSheet.css';
 
 // 연말정산 영수증: 리포트에서 핵심만 한 줄씩 뽑아 화면 가득 띄움 (리포트 연도 칩을 따라감)
@@ -24,13 +25,28 @@ export default function ReceiptSheet({ r, cover, onClose }) {
   const lines = receiptLines(r);
   const m = receiptMeta(cover);
   const [saving, setSaving] = useState(false);
+  const [mode, setMode] = useState('receipt'); // receipt 영수증 | diary 다이어리 한 장
+  const [diaryUrl, setDiaryUrl] = useState(null);
+
+  // 다이어리는 저장할 그림을 그대로 미리 보여 줌 (화면과 저장이 같게)
+  useEffect(() => {
+    if (mode !== 'diary') return;
+    let url = null, alive = true;
+    drawDiary(r, m).then((blob) => {
+      if (!alive || !blob) return;
+      url = URL.createObjectURL(blob);
+      setDiaryUrl(url);
+    });
+    return () => { alive = false; if (url) URL.revokeObjectURL(url); setDiaryUrl(null); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, r]);
 
   async function saveImage() {
     if (saving) return;
     setSaving(true);
     try {
-      const blob = await drawReceipt(lines, m, r.days);
-      const name = `우리-${m.title.replace(/\s+/g, '-')}.png`;
+      const blob = mode === 'diary' ? await drawDiary(r, m) : await drawReceipt(lines, m, r.days);
+      const name = `우리-${m.title.replace(/\s+/g, '-')}${mode === 'diary' ? '-다이어리' : ''}.png`;
       const file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: m.title }).catch(() => {}); // 공유 창을 닫아도 오류 아님
@@ -49,6 +65,16 @@ export default function ReceiptSheet({ r, cover, onClose }) {
   return createPortal(
     <div className="rcpt-overlay" role="dialog" aria-label={m.title} onClick={onClose}>
       <div className="rcpt-scroll">
+        <div className="rcpt-modes" onClick={(e) => e.stopPropagation()}>
+          {[['receipt', '🧾 영수증'], ['diary', '📔 다이어리']].map(([k, label]) => (
+            <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{label}</button>
+          ))}
+        </div>
+        {mode === 'diary' ? (
+          <div className="rcpt-diary" onClick={(e) => e.stopPropagation()}>
+            {diaryUrl ? <img src={diaryUrl} alt={`${m.title} 다이어리`} /> : <span className="spinner" />}
+          </div>
+        ) : (
         <div className="rcpt" onClick={(e) => e.stopPropagation()}>
           <div className="rcpt-brand">OUR RECEIPT</div>
           <div className="rcpt-title">{m.title}</div>
@@ -67,6 +93,7 @@ export default function ReceiptSheet({ r, cover, onClose }) {
           </div>
           <div className="rcpt-thanks">다음 장도 같이 채워요 💕</div>
         </div>
+        )}
         <div className="rcpt-actions" onClick={(e) => e.stopPropagation()}>
           <button className="btn" onClick={onClose}>닫기</button>
           <button className="btn dark" disabled={saving} onClick={saveImage}>

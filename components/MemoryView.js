@@ -12,6 +12,7 @@ import TabIcon from './TabIcon';
 import { wishLine } from '@/lib/tags';
 import { Stars } from './VisitSheet';
 import ReceiptSheet from './ReceiptSheet';
+import { tasteColor, TAG_COLORS } from './reportColors';
 import './MemoryView.css';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -359,10 +360,6 @@ function Progress({ done, total }) {
 // '우리 리포트': 고른 해의 숫자를 카드로 (계산은 lib/memories.js buildReport)
 // 별점·단골 줄은 누르면 장소 상세, 처음 줄은 그날 캘린더
 // 맨 위 숫자(데이트·방문·위시)는 타임라인과 같이 쓰는 요약 카드에 있어서 여기선 그 아래 내용만
-// 음식 종류 색: 음식점 주황 계열을 종류마다 조금씩 다르게 (테마는 THEMES 색)
-const FOOD_COLORS = { korean: '#ff7a59', chinese: '#e8590c', japanese: '#ffa94d', western: '#f783ac', asian: '#ffc078', bar: '#c2255c', snack: '#ffd43b', chicken: '#fab005', etc: '#ffb8a3' };
-const tasteColor = (t) => (t.food ? FOOD_COLORS[t.food] || FOOD_COLORS.etc : (THEMES[t.theme] || THEMES.etc).color);
-const TAG_COLORS = ['#f08a6c', '#f6b26b', '#8cc7a1', '#7fb3e0', '#b39ddb']; // 위시 취향 막대 색 (많은 순)
 // 위시 취향 카드: #태그 비율 막대 + 많은 순 5개 이름, 나머지는 회색 '그 밖'
 function TagTaste({ title, t, doneWord }) {
   const shown = t.top;
@@ -382,7 +379,7 @@ function TagTaste({ title, t, doneWord }) {
     </div>
   );
 }
-// cover: 연말정산 영수증 머리(연도·이름·사귄 날) → 맨 위 '🧾 연말정산' 버튼으로 화면 가득 띄움 (ReceiptSheet)
+// cover: 연말정산 머리(연도·이름·사귄 날) → 맨 위 버튼으로 화면 가득 '우리 한 장' (ReceiptSheet: 영수증 | 다이어리, 이미지로 저장)
 function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
   const [receipt, setReceipt] = useState(false);
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
@@ -390,12 +387,12 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
     <div className="rep">
       {cover && (
         <button className="rep-receipt-btn" onClick={() => setReceipt(true)}>
-          🧾 {cover.year === 'all' ? '지금까지 정산' : `${cover.year} 연말정산`} 보기
+          🧾 {cover.year === 'all' ? '지금까지 정산' : `${cover.year} 연말정산`} · 📔 다이어리
         </button>
       )}
       {receipt && <ReceiptSheet r={r} cover={cover} onClose={() => setReceipt(false)} />}
       {/* 만남 → 장소 → 위시 순으로 묶어서, 묶음마다 작은 제목 */}
-      {/* 섹션마다 색: 만남 분홍 · 장소 살구 · 위시 보라 (카드 바탕·막대·큰 숫자·제목 알약) */}
+      {/* 만남 → 장소 → 위시 묶음 */}
       <div className="rep-group rep-g-meet">
       {(r.days > 0 || r.gaps || r.restDays) && <div className="rep-sec">💕 만남</div>}
       {r.days > 0 && (
