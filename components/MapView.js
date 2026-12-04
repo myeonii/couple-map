@@ -560,9 +560,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
             <DetailSheet key={`panel-${peek.id}`} panel place={peek} members={members}
               visits={visitsOf(peek.id)} visitsReady={visitsReady}
               onClose={() => setPeekId(null)} onChanged={onChanged} onVisit={onVisit}
-              extra={peek.lat != null && (
-                <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setCourseId(peek.id)}>🧭 여기서 시작하는 코스</button>
-              )} />
+              onCourse={(p) => setCourseId(p.id)} />
           </div>
         )}
         {peek && !wide && (() => {
@@ -594,7 +592,11 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
               </div>
               <div className="peek-actions">
                 {kakaoView && <a className="btn sm" href={kakaoView} target="_blank" rel="noopener noreferrer">🗺️ 카카오맵</a>}
-                {peek.lat != null && <button className="btn sm" onClick={() => setCourseId(peek.id)}>🧭 코스</button>}
+                {/* 코스는 잘 안 써서 상세 창으로 옮기고, 그 자리엔 길찾기 */}
+                {peek.lat != null && (
+                  <a className="btn sm" href={`https://map.kakao.com/link/to/${encodeURIComponent(peek.name)},${peek.lat},${peek.lng}`}
+                    target="_blank" rel="noopener noreferrer">🚗 길찾기</a>
+                )}
                 <button className="btn sm dark" onClick={() => onSelect(peek)}>상세 ›</button>
               </div>
             </div>

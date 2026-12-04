@@ -6,6 +6,7 @@ import MapView from '@/components/MapView';
 import ListView, { DEFAULT_FILTERS } from '@/components/ListView';
 import AddSheet from '@/components/AddSheet';
 import DetailSheet from '@/components/DetailSheet';
+import CourseSheet from '@/components/CourseSheet';
 import Settings from '@/components/Settings';
 import WishView from '@/components/WishView';
 import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
@@ -85,6 +86,7 @@ export default function Home() {
   }, []);
   const [memKey, setMemKey] = useState(0); // 추억 탭을 다시 누르면 올림 → 처음 상태(올해·맨 위)로
   const [listKey, setListKey] = useState(0); // 올리면 목록을 새로 그림 (내 위치 다시 받기·맨 위로·접은 묶음 풀기)
+  const [courseFrom, setCourseFrom] = useState(null); // 장소 상세 '🧭 코스' 창의 출발 장소 id
   const [adding, setAdding] = useState(null);   // null | { text, thenVisit? } (thenVisit: 저장하면 지도 대신 방문 기록 창)
   const [visitPick, setVisitPick] = useState(false); // 추억 ＋: 다녀온 곳 고르기 창
   // 장소 추가 창은 PC에서 오른쪽 칸이라 옆 메뉴를 누를 수 있음 → 다른 탭으로 가면 닫음 (위시 창이 탭과 함께 닫히는 것처럼)
@@ -406,7 +408,20 @@ export default function Home() {
             showPlaces('map');
             setFocusId(p.id);
           }}
+          onCourse={(p) => setCourseFrom(p.id)}
           visits={visitsOf(selected.id)} visitsReady={visits !== null} />
+      )}
+      {courseFrom && places.find((p) => p.id === courseFrom) && (
+        <CourseSheet start={places.find((p) => p.id === courseFrom)} places={places}
+          onClose={() => setCourseFrom(null)}
+          // 코스에서 고른 곳: 상세는 닫고 지도로 가서 그 핀에 미니 카드
+          onPick={(p) => {
+            setCourseFrom(null);
+            setSelectedId(null);
+            if (!inTheme(p)) clearThemes();
+            showPlaces('map');
+            setFocusId(p.id);
+          }} />
       )}
       {visiting && places.find((p) => p.id === visiting.placeId) && (() => {
         const vp = places.find((p) => p.id === visiting.placeId);

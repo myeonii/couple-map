@@ -15,7 +15,8 @@ import WishIcon from './WishIcon';
 const VISIT_PAGE = 3; // 상세 창에 바로 보일 방문 기록 수 (나머지는 '더 보기')
 
 // panel: PC 지도 오른쪽 칸에 바로 보여 줄 때 (extra: 길찾기 줄 아래 붙일 버튼들)
-export default function DetailSheet({ place, members, onClose, onChanged, onVisit, onShowMap, panel = false, extra = null,
+// onCourse: 있으면 링크 줄 아래 '🧭 여기서 시작하는 코스' (지도 미니 카드에서 빼고 상세로 옮김)
+export default function DetailSheet({ place, members, onClose, onChanged, onVisit, onShowMap, onCourse, panel = false, extra = null,
   visits = [], visitsReady = false }) {
   // 읽기 → '✏️ 수정'에서 테마·메모·인스타를 화면에만 바꿔 두고 아래 '저장' 한 번에 (위시 수정 창과 같은 방식)
   const [mode, setMode] = useState('read');
@@ -106,6 +107,9 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
             : <span />}
         {route ? <a href={route} target="_blank" rel="noopener noreferrer"><span className="e">🚗</span>길찾기</a> : <span />}
       </div>
+      {onCourse && place.lat != null && (
+        <button className="btn block" style={{ marginBottom: 10 }} onClick={() => onCourse(place)}>🧭 여기서 시작하는 코스</button>
+      )}
       {extra}
 
       <button className={`btn block ${place.status === 'visited' ? '' : 'primary'}`} disabled={busy}
