@@ -262,6 +262,7 @@ export default function Home() {
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null}
           closeSignal={closeSignal} resetSignal={resetSignal} viewSwitch={viewSwitch}
           onFocusHidden={(p) => { clearThemes(); setFocusId(p.id); }} onVisibleChange={setMapVisibleIds}
+          onAddPlace={(text) => setAdding({ text })}
           header={placesHeader} />
       )}
       {tab === 'list' && (

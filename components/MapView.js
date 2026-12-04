@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { THEMES, nearestWant, nearbyPlaces, formatDistance, pinFirst } from '@/lib/places';
+import { THEMES, nearestWant, nearbyPlaces, formatDistance, pinFirst, dropSavedDocs, distanceKm } from '@/lib/places';
 import { supabase } from '@/lib/supabase';
 import { VisitLine } from './VisitSheet';
 import ThemeIcon, { themeIconSvg } from './ThemeIcon';
@@ -8,6 +8,7 @@ import CourseSheet from './CourseSheet';
 import DetailSheet from './DetailSheet';
 import { saveLastPos } from './lastPos';
 
+const CLAW_RADIUS = 3000; // '뽑기방' 버튼: 지도 가운데에서 이 거리(m) 안을 찾음
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
 let sdkPromise = null;
@@ -17,7 +18,7 @@ function loadKakao() {
   if (sdkPromise) return sdkPromise;
   sdkPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_JS_KEY}&autoload=false&libraries=clusterer`;
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_JS_KEY}&autoload=false&libraries=clusterer,services`;
     s.async = true;
     s.onload = () => window.kakao.maps.load(() => resolve(window.kakao));
     s.onerror = () => { sdkPromise = null; reject(new Error('카카오맵을 불러오지 못했어요')); };
@@ -47,7 +48,7 @@ function esc(s = '') {
 }
 
 // chips: page.js가 만든 테마 칩 줄, chipKey: 칩이 바뀌면 달라지는 값, themeOn: 칩으로 거르는 중인지
-export default function MapView({ places, allPlaces, members = [], chips, chipKey = '', themeOn = false, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, onFocusHidden, onVisibleChange, visitsOf = () => [], visitsReady = false }) {
+export default function MapView({ places, allPlaces, members = [], chips, chipKey = '', themeOn = false, onSelect, header, focusId, onFocused, onChanged, onVisit, closeSignal, resetSignal, viewSwitch, onFocusHidden, onVisibleChange, visitsOf = () => [], visitsReady = false, onAddPlace }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const overlays = useRef([]);
@@ -81,6 +82,10 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     return () => mq.removeEventListener('change', on);
   }, []);
   const [peekBusy, setPeekBusy] = useState(false);
+  // 뽑기방: 버튼을 누르면 지도 가운데 근처 인형뽑기방(카카오 검색, 저장한 곳 빼고)을 따로 작은 핀으로
+  const [claw, setClaw] = useState(null);         // null(꺼짐) | 'busy' | 검색 결과 docs 배열
+  const [clawPick, setClawPick] = useState(null); // 누른 뽑기방 핀 → 아래 작은 카드
+  const clawOverlays = useRef([]);
   const [courseId, setCourseId] = useState(null); // '🧭 코스' 창의 출발 장소
   const courseStart = courseId ? allPlaces.find((p) => p.id === courseId) : null;
   const pinNodes = useRef(new Map());          // 장소 id → { node, ov } (선택 표시·맨 위로)
@@ -98,7 +103,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   }, [peekId]);
 
   // 바깥(다녀온 기록 저장 등)에서 '다 닫기' 신호가 오면 미니 카드도 닫기
-  useEffect(() => { if (closeSignal) { setPeekId(null); setClusterIds(null); } }, [closeSignal]);
+  useEffect(() => { if (closeSignal) { setPeekId(null); setClusterIds(null); setClawPick(null); } }, [closeSignal]);
 
   // 지도 탭을 다시 누르면: 미니 카드 닫고 내 위치를 새로 받아서 그리로 (처음 열릴 때는 아래 지도 생성에서 처리)
   const firstReset = useRef(resetSignal);
@@ -107,6 +112,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     firstReset.current = resetSignal;
     setPeekId(null);
     setClusterIds(null);
+    clearClaw(); // 뽑기방 핀도 끔
     nearSeq.current++; // 위치 기다리던 테마 칩 맞춤은 취소
     showMyLocation({ level: START_LEVEL, silent: true, fresh: true, force: true }); // 같이 바뀐 테마 '전체' 맞춤보다 우선
     /* eslint-disable-next-line */
@@ -210,7 +216,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       });
       draw(false);
       setReady(true);
-      kakao.maps.event.addListener(mapRef.current, 'click', () => { setPeekId(null); setClusterIds(null); });
+      kakao.maps.event.addListener(mapRef.current, 'click', () => { setPeekId(null); setClusterIds(null); setClawPick(null); });
       // 멀리 볼 때(묶음이 생기는 축척): 혼자 있는 핀도 이름표 없이 작은 점으로 (숫자 묶음과 섞여 어색하지 않게)
       // 가까이 확대하면 다시 이름표 달린 핀. 고른 핀(.on)은 멀리서도 이름 보임 → CSS .map.far
       const markFar = () => el.current?.classList.toggle('far', mapRef.current.getLevel() >= CLUSTER_MIN_LEVEL);
@@ -367,7 +373,50 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   }
 
   // 내 위치 버튼: 열려 있던 미니 카드·상세 칸·묶음 카드는 닫고 내 위치로
-  function locate() { setPeekId(null); setClusterIds(null); showMyLocation({ level: START_LEVEL, silent: false }); }
+  function clearClaw() {
+    clawOverlays.current.forEach((o) => o.setMap(null));
+    clawOverlays.current = [];
+    setClaw(null); setClawPick(null);
+  }
+
+  // 뽑기방 버튼: 켜져 있으면 끄고, 꺼져 있으면 지금 지도 가운데 근처를 찾아 핀으로 (최대 45곳, 가까운 순)
+  function toggleClaw() {
+    const kakao = window.kakao, map = mapRef.current;
+    if (claw) { clearClaw(); return; }
+    if (!map || !kakao?.maps?.services) return;
+    setPeekId(null); setClusterIds(null); setClaw('busy');
+    const center = map.getCenter();
+    const ps = new kakao.maps.services.Places();
+    const found = [];
+    const done = () => {
+      const docs = dropSavedDocs(found, allPlaces);
+      if (!docs.length) { setClaw(null); alert(`이 근처 ${CLAW_RADIUS / 1000}km 안엔 뽑기방이 없어요`); return; }
+      const bounds = new kakao.maps.LatLngBounds();
+      bounds.extend(center);
+      clawOverlays.current = docs.map((d) => {
+        const pos = new kakao.maps.LatLng(Number(d.y), Number(d.x));
+        bounds.extend(pos);
+        const anchor = document.createElement('div');
+        anchor.className = 'pin-anchor';
+        anchor.innerHTML = `<div class="claw-pin" title="${esc(d.place_name)}">🧸</div>`;
+        anchor.firstChild.onclick = (e) => { e.stopPropagation(); setPeekId(null); setClusterIds(null); setClawPick(d); };
+        const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: 50 });
+        ov.setMap(map);
+        return ov;
+      });
+      setClaw(docs);
+      map.setBounds(bounds, 60, 40, 60, 40);
+    };
+    const onPage = (data, status, page) => {
+      if (status === kakao.maps.services.Status.OK) found.push(...data);
+      if (status === kakao.maps.services.Status.ERROR) { setClaw(null); alert('뽑기방을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
+      if (status === kakao.maps.services.Status.OK && page?.hasNextPage && page.current < 3) page.nextPage();
+      else done();
+    };
+    ps.keywordSearch('인형뽑기', onPage, { location: center, radius: CLAW_RADIUS, sort: kakao.maps.services.SortBy.DISTANCE });
+  }
+
+  function locate() { setPeekId(null); setClusterIds(null); setClawPick(null); showMyLocation({ level: START_LEVEL, silent: false }); }
 
   // 장소로 이동해서 미니 카드 띄우기 (묶음이 풀리는 축척까지 확대)
   function goTo(p) {
@@ -424,7 +473,35 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
             이 화면엔 고른 곳이 없어요 · <b>다 보기 ›</b>
           </button>
         )}
-        {!peek && !clusterPlaces.length && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
+        {!peek && !clusterPlaces.length && !clawPick && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
+        {!peek && !clusterPlaces.length && !clawPick && (
+          <button className={`fab-claw ${claw && claw !== 'busy' ? 'on' : ''}`} onClick={toggleClaw} disabled={claw === 'busy'}
+            aria-pressed={!!claw && claw !== 'busy'} aria-label="근처 뽑기방 보기">
+            {claw === 'busy' ? '찾는 중…' : claw ? `🧸 뽑기방 ${claw.length} ✕` : '🧸 뽑기방'}
+          </button>
+        )}
+        {clawPick && !peek && (() => {
+          const d = clawPick;
+          const from = myPos.current;
+          const km = from ? distanceKm(from.lat, from.lng, Number(d.y), Number(d.x)) : null;
+          return (
+            <div className="peek-card">
+              <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+              <div className="peek-top">
+                <span className="em claw-em">🧸</span>
+                <div className="body">
+                  <div className="name">{d.place_name}</div>
+                  <div className="meta">{[km != null && formatDistance(km), d.road_address_name || d.address_name].filter(Boolean).join(' · ')}</div>
+                </div>
+                <button className="peek-x" onClick={() => setClawPick(null)} aria-label="닫기">✕</button>
+              </div>
+              <div className="peek-actions">
+                {d.place_url && <a className="btn sm" href={d.place_url} target="_blank" rel="noopener noreferrer">🗺️ 카카오맵</a>}
+                {onAddPlace && d.place_url && <button className="btn sm dark" onClick={() => onAddPlace(d.place_url)}>＋ 저장하기</button>}
+              </div>
+            </div>
+          );
+        })()}
         {!peek && clusterPlaces.length > 0 && (
           <div className="peek-card cluster-card side-panel">
             <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>

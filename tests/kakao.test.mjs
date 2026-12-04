@@ -17,3 +17,20 @@ test('카카오 검색 결과 → 장소 후보 (테마·지역·거리)', () =>
   assert.equal(c.distance, 420);
   assert.equal(kakaoDocToCandidate({ id: '1', place_name: 'x', x: '1', y: '1' }).distance, null);
 });
+
+test('뽑기방 검색 결과에서 저장한 곳 빼기 (카카오 id·같은 이름 100m 안·중복)', async () => {
+  const { dropSavedDocs } = await import('../lib/places.js');
+  const docs = [
+    { id: '1', place_name: '뽑기천국 홍대점', x: '126.92', y: '37.556' },
+    { id: '2', place_name: '인형뽑기 연남', x: '126.925', y: '37.56' },
+    { id: '3', place_name: '토이킹', x: '126.93', y: '37.57' },
+    { id: '3', place_name: '토이킹', x: '126.93', y: '37.57' },
+  ];
+  const places = [
+    { external_id: '1', name: '뽑기천국', lat: 37.556, lng: 126.92 },
+    { external_id: null, name: '인형뽑기  연남', lat: 37.5601, lng: 126.925 },
+    { external_id: null, name: '토이킹', lat: 37.6, lng: 126.93 }, // 이름은 같아도 3km 넘게 떨어짐
+  ];
+  assert.deepEqual(dropSavedDocs(docs, places).map((d) => d.id), ['3']);
+  assert.equal(dropSavedDocs(docs, []).length, 3);
+});
