@@ -131,22 +131,30 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
+  // 지난 쪽지는 '붙이고 뗄 때' 기준으로 한 줄: 붙어 있는 쪽지를 고치면 새 줄을 쌓지 않고 그 줄 글만 바꿈
+  // (붙인 시각 note_at은 그대로 둠 → 쪽지 구분·답글이 note_at으로 이어져 있어서). 새로 붙이려면 떼고 다시 붙이기
+  const editing = !!(couple.note && couple.note_at);
   async function save(value) {
     setBusy(true); setErr('');
     const v = value.trim();
-    const at = new Date().toISOString();
+    const at = !v ? null : editing ? couple.note_at : new Date().toISOString();
     const { error } = await supabase.from('couples')
-      .update({ note: v || null, note_by: v ? userId : null, note_at: v ? at : null })
+      .update({ note: v || null, note_by: v ? userId : null, note_at: at })
       .eq('id', couple.id);
     if (error) {
       setBusy(false);
       setErr(/note/.test(error.message) ? "DB 설정이 아직 안 됐어요. schema.sql 전체를 SQL Editor에서 실행해 주세요" : error.message);
       return;
     }
-    // 히스토리에도 한 줄 (테이블이 아직 없으면 조용히 넘어감: 붙이기는 그대로 됨)
-    if (v) await supabase.from('notes').insert({ couple_id: couple.id, body: v, note_at: at, created_by: userId });
+    // 지난 쪽지 (테이블이 아직 없으면 조용히 넘어감: 붙이기는 그대로 됨)
+    if (v && editing) {
+      const { data } = await supabase.from('notes').update({ body: v })
+        .eq('couple_id', couple.id).eq('note_at', at).select('id');
+      // 예전 쪽지라 지난 쪽지 줄이 없으면 그때 한 줄
+      if (data && !data.length) await supabase.from('notes').insert({ couple_id: couple.id, body: v, note_at: at, created_by: couple.note_by || userId });
+    } else if (v) await supabase.from('notes').insert({ couple_id: couple.id, body: v, note_at: at, created_by: userId });
     setBusy(false);
-    onSaved(v ? '쪽지를 붙였어요 📝' : '쪽지를 뗐어요');
+    onSaved(!v ? '쪽지를 뗐어요' : editing ? '쪽지를 고쳤어요 📝' : '쪽지를 붙였어요 📝');
   }
 
   return (
@@ -158,7 +166,7 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy && text.trim() !== (couple.note || '')) save(text); } }}
           onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))} />
         <button className="btn primary note-save" disabled={busy || text.trim() === (couple.note || '')} onClick={() => save(text)}>
-          {busy ? <span className="spinner" /> : '붙이기'}
+          {busy ? <span className="spinner" /> : editing ? '고치기' : '붙이기'}
         </button>
       </div>
       <div className="hint note-meta">

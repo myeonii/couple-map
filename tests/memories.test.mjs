@@ -405,3 +405,18 @@ test('리포트: 볼 것은 위시 달성률에서 빼고 같이 본 편수로',
   assert.deepEqual(r.wishRate, { done: 1, total: 2 });
   assert.equal(r.watched, 1);
 });
+
+test('리포트: 볼 것 취향·같이 본 비율은 볼 것만으로', async () => {
+  const { buildReport } = await import('../lib/memories.js');
+  const r = buildReport([], { wishes: [
+    { id: 1, content: '강릉 #여행', done: true },
+    { id: 2, content: '듄 #영화', done: true, kind: 'watch' },
+    { id: 3, content: '오펜하이머 #영화', done: false, kind: 'watch' },
+    { id: 4, content: '흑백요리사 #예능', done: false, kind: 'watch' },
+  ] });
+  assert.deepEqual(r.watchRate, { done: 1, total: 3 });
+  assert.equal(r.watchTags.top[0].tag, '영화');
+  assert.equal(r.watchTags.mostDone, '영화');
+  assert.equal(r.wishTags.top.length, 1); // 할 것 취향엔 #여행만
+  assert.equal(buildReport([], { wishes: [{ content: '캠핑' }] }).watchTags, null);
+});

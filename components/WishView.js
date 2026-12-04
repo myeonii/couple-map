@@ -608,6 +608,16 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
             ✓ 완료 <span className="n">{done.length}</span>
           </button>
         </div>
+        {/* 바로 적기: 한 줄 칸 + 오른쪽 추가 버튼. topbar 안이라 위에 고정되고 아래 목록만 스크롤
+            (길게 쓰면 칸이 늘어남, 엔터로도 추가. 한글 조합 중 엔터는 무시) */}
+        <div className="wish-compose">
+          <TagTextarea minRows={1} className="wish-input" value={draft} onValue={setDraft} allTags={allTags}
+            placeholder={kind === 'watch' ? '같이 볼 걸 적어요 · #영화' : '같이 할 걸 적어요 · #여행'}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
+          <button className="btn primary wish-compose-btn" disabled={busy || !draft.trim()} onClick={add} aria-label="추가">
+            {busy ? <span className="spinner" /> : '추가'}
+          </button>
+        </div>
         {/* 많이 쓴 태그 TOP_TAGS개만 줄에, 나머지는 '태그 전부' 창. 고른 태그는 줄 밖이어도 맨 앞에 */}
         {tagCounts.length > 0 && (
           <div className="chips wish-tag-chips">
@@ -625,13 +635,6 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
       </div>
 
       <div className="list">
-        <div className="wish-compose">
-          <TagTextarea minRows={2} className="wish-input" value={draft} onValue={setDraft} allTags={allTags}
-            placeholder={kind === 'watch' ? WATCH_PLACEHOLDER : WISH_PLACEHOLDER} />
-          <button className="btn primary block" style={{ marginTop: 8 }} disabled={busy || !draft.trim()} onClick={add}>
-            {busy ? <span className="spinner" /> : kind === 'watch' ? '볼 것 추가' : '위시 추가'}
-          </button>
-        </div>
 
         {loaded && shown.length === 0 && (
           <div className="empty">

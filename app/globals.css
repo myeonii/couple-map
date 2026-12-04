@@ -344,7 +344,11 @@ a { color: inherit; text-decoration: none; }
 .card .badge { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--bg2); color: var(--sub); flex: none; }
 .card .badge.visited { background: #e9f7ee; color: #2f9e5b; }
 /* ---------- 위시리스트 ---------- */
-.wish-compose { margin: 6px 0 18px; }
+/* 위시 바로 적기: 위 고정 칸(topbar 안)에 한 줄 칸 + 오른쪽 추가 버튼 (길게 쓰면 칸만 늘어나고 버튼은 위에 붙어 있음) */
+.wish-compose { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 10px; }
+.wish-compose > div:first-child { flex: 1; min-width: 0; }
+.wish-compose .wish-input { padding: 10px 14px; font-size: 16px; line-height: 1.4; min-height: 44px; } /* 16px: iOS 확대 안 되게 */
+.wish-compose-btn { flex: none; height: 44px; padding: 0 16px; white-space: nowrap; }
 .wish-input { line-height: 1.6; }
 .wish { display: flex; gap: 12px; align-items: flex-start; padding: 14px 12px; border-radius: var(--radius); background: #fff; border: 1px solid var(--line); margin-bottom: 8px; }
 .wish .check {

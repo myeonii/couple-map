@@ -361,6 +361,25 @@ function Progress({ done, total }) {
 const FOOD_COLORS = { korean: '#ff7a59', chinese: '#e8590c', japanese: '#ffa94d', western: '#f783ac', asian: '#ffc078', bar: '#c2255c', snack: '#ffd43b', chicken: '#fab005', etc: '#ffb8a3' };
 const tasteColor = (t) => (t.food ? FOOD_COLORS[t.food] || FOOD_COLORS.etc : (THEMES[t.theme] || THEMES.etc).color);
 const TAG_COLORS = ['#f08a6c', '#f6b26b', '#8cc7a1', '#7fb3e0', '#b39ddb']; // 위시 취향 막대 색 (많은 순)
+// 위시 취향 카드 (반 칸): #태그 비율 막대 + 많은 순 3개만 이름, 나머지는 회색 '그 밖'으로 합침
+function TagTaste({ title, t, doneWord }) {
+  const shown = t.top.slice(0, 3);
+  const rest = t.rest + t.top.slice(3).reduce((n, x) => n + x.ratio, 0);
+  return (
+    <div className="rep-card">
+      <div className="rep-k">{title}</div>
+      <div className="rep-stack">
+        {shown.map((x, i) => <span key={x.tag} style={{ flexGrow: x.ratio, background: TAG_COLORS[i] }} />)}
+        {rest > 0 && <span style={{ flexGrow: rest, background: '#ddd6d2' }} />}
+      </div>
+      <div className="rep-legend">
+        {shown.map((x, i) => <span key={x.tag}><i style={{ background: TAG_COLORS[i] }} />#{x.tag} {Math.round(x.ratio * 100)}%</span>)}
+        {rest > 0.005 && <span><i style={{ background: '#ddd6d2' }} />그 밖 {Math.round(rest * 100)}%</span>}
+      </div>
+      {t.mostDone && <p className="rep-line">제일 많이 {doneWord} 건 <b>#{t.mostDone}</b></p>}
+    </div>
+  );
+}
 function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
   return (
@@ -407,32 +426,40 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
       )}
 
       {(r.themes.length > 0 || r.regions || r.areas.length > 0 || r.bestRated.length > 0 || r.regulars.length > 0 || r.backlog) && <div className="rep-sec">📍 장소</div>}
-      {r.backlog && (
-        // 가고 싶은 곳 소화율 (연도 상관없이 지금까지)
-        <div className="rep-card">
-          <div className="rep-k">💭 가고 싶은 곳</div>
-          <Progress done={r.backlog.visited} total={r.backlog.total} />
-          <p className="rep-line"><b>{r.backlog.visited}</b>/{r.backlog.total}곳 가 봤어요</p>
-        </div>
-      )}
-
-      {r.tasteMix.length > 0 && (
-        // 우리 취향: 음식점은 종류(한식·일식…)로 쪼개서 → 음식점 한 색으로 몰리지 않게. 나머지 테마는 테마 색
-        <div className="rep-card">
-          <div className="rep-k">🍽️ 우리 취향</div>
-          <div className="rep-stack">
-            {r.tasteMix.map((t) => <span key={t.key} style={{ flexGrow: t.ratio, background: tasteColor(t) }} />)}
-            {r.tasteRest > 0 && <span style={{ flexGrow: r.tasteRest, background: '#ddd6d2' }} />}
+      {(r.backlog || r.tasteMix.length > 0) && (() => {
+        // [가고 싶은 곳 | 우리 취향] 좌우 반 칸 (하나뿐이면 한 줄 다)
+        // 취향: 음식점은 종류(한식·일식…)로 쪼개서 → 음식점 한 색으로 몰리지 않게. 반 칸이라 많은 순 3개만 이름, 나머지는 '그 밖'
+        const shown = r.tasteMix.slice(0, 3);
+        const rest = r.tasteRest + r.tasteMix.slice(3).reduce((n, t) => n + t.ratio, 0);
+        return (
+          <div className="rep-pair">
+            {r.backlog && (
+              // 가고 싶은 곳 소화율 (연도 상관없이 지금까지)
+              <div className="rep-card">
+                <div className="rep-k">💭 가고 싶은 곳</div>
+                <Progress done={r.backlog.visited} total={r.backlog.total} />
+                <p className="rep-line"><b>{r.backlog.visited}</b>/{r.backlog.total}곳 가 봤어요</p>
+              </div>
+            )}
+            {shown.length > 0 && (
+              <div className="rep-card">
+                <div className="rep-k">🍽️ 우리 취향</div>
+                <div className="rep-stack">
+                  {shown.map((t) => <span key={t.key} style={{ flexGrow: t.ratio, background: tasteColor(t) }} />)}
+                  {rest > 0 && <span style={{ flexGrow: rest, background: '#ddd6d2' }} />}
+                </div>
+                <div className="rep-legend">
+                  {shown.map((t) => (
+                    <span key={t.key}><i style={{ background: tasteColor(t) }} />{t.label || (THEMES[t.theme] || THEMES.etc).label} {Math.round(t.ratio * 100)}%</span>
+                  ))}
+                  {rest > 0.005 && <span><i style={{ background: '#ddd6d2' }} />그 밖 {Math.round(rest * 100)}%</span>}
+                </div>
+                {r.taste && <p className="rep-line">우리는 <b>{r.taste}파</b> 🙌</p>}
+              </div>
+            )}
           </div>
-          <div className="rep-legend">
-            {r.tasteMix.map((t) => (
-              <span key={t.key}><i style={{ background: tasteColor(t) }} />{t.label || (THEMES[t.theme] || THEMES.etc).label} {Math.round(t.ratio * 100)}%</span>
-            ))}
-            {r.tasteRest > 0 && <span><i style={{ background: '#ddd6d2' }} />그 밖 {Math.round(r.tasteRest * 100)}%</span>}
-          </div>
-          {r.taste && <p className="rep-line">우리는 <b>{r.taste}파</b> 🙌</p>}
-        </div>
-      )}
+        );
+      })()}
 
       {(r.regions || r.areas.length > 0) && (
         // 가 본 지역 | 자주 간 동네 (좌우 반 칸씩, 하나뿐이면 한 줄 다)
@@ -491,34 +518,31 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
       )}
 
 
-      {(r.wishRate || r.wishTags || r.watched > 0) && <div className="rep-sec">✍️ 위시</div>}
-      {r.wishRate && (<>
-        <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
-          <div className="rep-k">🎯 위시 달성</div>
-          <Progress done={r.wishRate.done} total={r.wishRate.total} />
-          <p className="rep-line"><b>{r.wishRate.done}</b>/{r.wishRate.total}개 해 봤어요</p>
-        </button>
-      </>)}
-      {/* 볼 것(영화·드라마)은 달성률에 안 섞고 편수만 */}
-      {r.watched > 0 && (
-        <div className="rep-card">
-          <div className="rep-k">🎬 같이 본 것</div>
-          <p className="rep-line">지금까지 <b>{r.watched}</b>편 같이 봤어요</p>
+      {(r.wishRate || r.wishTags || r.watchRate || r.watchTags) && <div className="rep-sec">✍️ 위시</div>}
+      {/* 할 것: [달성 | 취향] 좌우 반 칸 */}
+      {(r.wishRate || r.wishTags) && (
+        <div className="rep-pair">
+          {r.wishRate && (
+            <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
+              <div className="rep-k">🎯 할 것 달성</div>
+              <Progress done={r.wishRate.done} total={r.wishRate.total} />
+              <p className="rep-line"><b>{r.wishRate.done}</b>/{r.wishRate.total}개 해 봤어요</p>
+            </button>
+          )}
+          {r.wishTags && <TagTaste title="🏷️ 할 것 취향" t={r.wishTags} doneWord="해 본" />}
         </div>
       )}
-      {r.wishTags && (
-        // 위시 취향: #태그 비율 (태그마다 색을 돌려 씀, 나머지는 회색 '그 밖')
-        <div className="rep-card">
-          <div className="rep-k">🏷️ 우리 위시 취향</div>
-          <div className="rep-stack">
-            {r.wishTags.top.map((t, i) => <span key={t.tag} style={{ flexGrow: t.ratio, background: TAG_COLORS[i] }} />)}
-            {r.wishTags.rest > 0 && <span style={{ flexGrow: r.wishTags.rest, background: '#ddd6d2' }} />}
-          </div>
-          <div className="rep-legend">
-            {r.wishTags.top.map((t, i) => <span key={t.tag}><i style={{ background: TAG_COLORS[i] }} />#{t.tag} {Math.round(t.ratio * 100)}%</span>)}
-            {r.wishTags.rest > 0 && <span><i style={{ background: '#ddd6d2' }} />그 밖 {Math.round(r.wishTags.rest * 100)}%</span>}
-          </div>
-          {r.wishTags.mostDone && <p className="rep-line">제일 많이 해 본 건 <b>#{r.wishTags.mostDone}</b></p>}
+      {/* 볼 것(영화·드라마): 할 것 달성률엔 안 섞고 따로 [같이 본 것 | 볼 것 취향] */}
+      {(r.watchRate || r.watchTags) && (
+        <div className="rep-pair">
+          {r.watchRate && (
+            <div className="rep-card">
+              <div className="rep-k">🎬 같이 본 것</div>
+              <Progress done={r.watchRate.done} total={r.watchRate.total} />
+              <p className="rep-line"><b>{r.watchRate.done}</b>/{r.watchRate.total}편 봤어요</p>
+            </div>
+          )}
+          {r.watchTags && <TagTaste title="🍿 볼 것 취향" t={r.watchTags} doneWord="본" />}
         </div>
       )}
     </div>
