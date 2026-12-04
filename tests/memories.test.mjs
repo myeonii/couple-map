@@ -420,3 +420,18 @@ test('리포트: 볼 것 취향·같이 본 비율은 볼 것만으로', async (
   assert.equal(r.wishTags.top.length, 1); // 할 것 취향엔 #여행만
   assert.equal(buildReport([], { wishes: [{ content: '캠핑' }] }).watchTags, null);
 });
+
+test('연말정산 줄: 값 있는 것만, 순서대로', async () => {
+  const { receiptLines } = await import('../lib/memories.js');
+  const lines = receiptLines({
+    met: 12, places: 5, visits: 7, regulars: [{ place: { name: '성수 카페' }, count: 3 }], areas: [{ key: '서울 성동구', count: 4 }],
+    bestRated: [{ place: { name: '한옥집' }, rating: 4.75 }], taste: '한식', peakMonth: 5, topWeekday: 6,
+    gaps: { avg: 3, longest: { days: 12 } }, regions: { farthest: { place: { name: '해운대' }, km: 320.4 } }, wishes: 0, tickets: 2,
+  });
+  assert.deepEqual(lines.map((l) => l.label), ['만난 날', '다녀온 곳', '제일 자주 간 곳', '자주 간 동네', '최애 맛집', '우리 입맛', '제일 자주 만난 달', '우리 요일', '제일 오래 못 본 날', '제일 멀리 간 곳', '다 쓴 티켓']);
+  assert.equal(lines[1].value, '5곳 · 7번');
+  assert.equal(lines[4].value, '한옥집 ★4.8');
+  assert.equal(lines[7].value, '토요일파');
+  assert.equal(lines[9].value, '해운대 320km');
+  assert.deepEqual(receiptLines({ met: 0, places: 0, visits: 0, wishes: 0, tickets: 0 }), []);
+});

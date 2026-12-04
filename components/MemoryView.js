@@ -11,6 +11,7 @@ import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
 import { wishLine } from '@/lib/tags';
 import { Stars } from './VisitSheet';
+import ReceiptSheet from './ReceiptSheet';
 import './MemoryView.css';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -381,41 +382,21 @@ function TagTaste({ title, t, doneWord }) {
     </div>
   );
 }
-// 영수증 모양 리포트: 위 표지(OUR REPORT · 연도 · 둘 이름 · 기간) → 섹션마다 '── 💕 만남 ──' 구분선 → 카드는 흰 상자 대신 점선으로 나눔
-// → 맨 아래 TOTAL(함께한 날)·바코드. 위아래 가장자리는 영수증처럼 톱니
-const dot = (ymd) => ymd.replaceAll('-', '.');
-function ReceiptHead({ cover }) {
-  const { year, thisYear, today, names } = cover;
-  const period = year === 'all' ? (cover.startedOn ? `${dot(cover.startedOn)} – ${dot(today)}` : `~ ${dot(today)}`)
-    : `${year}.01.01 – ${year === thisYear ? dot(today) : `${year}.12.31`}`;
-  return (
-    <div className="rcpt-head">
-      <div className="rcpt-brand">OUR REPORT</div>
-      <div className="rcpt-year">{year === 'all' ? 'ALL TIME' : year}</div>
-      <div className="rcpt-names">{names.length ? names.join(' ♥ ') : '우리 둘'}</div>
-      <div className="rcpt-meta"><span>기간</span><span>{period}</span></div>
-      <div className="rcpt-meta"><span>발행</span><span>{dot(today)}</span></div>
-    </div>
-  );
-}
-function ReceiptFoot({ r, cover }) {
-  const since = cover.startedOn && cover.startedOn <= cover.today
-    ? Math.round((Date.parse(cover.today) - Date.parse(cover.startedOn)) / 86400000) + 1 : null;
-  return (
-    <div className="rcpt-foot">
-      <div className="rcpt-total"><span>TOTAL 함께한 날</span><b>{r.days}일</b></div>
-      {since && <div className="rcpt-meta"><span>사귄 지</span><span>D+{since}</span></div>}
-      <div className="rcpt-barcode" aria-hidden="true" />
-      <div className="rcpt-thanks">다음 장도 같이 채워요 💕</div>
-    </div>
-  );
-}
+// cover: 연말정산 영수증 머리(연도·이름·사귄 날) → 맨 위 '🧾 연말정산' 버튼으로 화면 가득 띄움 (ReceiptSheet)
 function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
+  const [receipt, setReceipt] = useState(false);
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
   return (
-    <div className="rep receipt">
-      {cover && <ReceiptHead cover={cover} />}
+    <div className="rep">
+      {cover && (
+        <button className="rep-receipt-btn" onClick={() => setReceipt(true)}>
+          🧾 {cover.year === 'all' ? '지금까지 정산' : `${cover.year} 연말정산`} 보기
+        </button>
+      )}
+      {receipt && <ReceiptSheet r={r} cover={cover} onClose={() => setReceipt(false)} />}
       {/* 만남 → 장소 → 위시 순으로 묶어서, 묶음마다 작은 제목 */}
+      {/* 섹션마다 색: 만남 분홍 · 장소 살구 · 위시 보라 (카드 바탕·막대·큰 숫자·제목 알약) */}
+      <div className="rep-group rep-g-meet">
       {(r.days > 0 || r.gaps || r.restDays) && <div className="rep-sec">💕 만남</div>}
       {r.days > 0 && (
         <div className="rep-card">
@@ -456,6 +437,8 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
         </div>
       )}
 
+      </div>
+      <div className="rep-group rep-g-place">
       {(r.themes.length > 0 || r.regions || r.areas.length > 0 || r.bestRated.length > 0 || r.regulars.length > 0 || r.backlog) && <div className="rep-sec">📍 장소</div>}
       {(r.backlog || r.tasteMix.length > 0) && (() => {
         // 가고 싶은 곳 → 우리 취향 (위아래, 한 줄씩 다)
@@ -549,6 +532,8 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
       )}
 
 
+      </div>
+      <div className="rep-group rep-g-wish">
       {(r.wishRate || r.wishTags || r.watchRate || r.watchTags) && <div className="rep-sec">✍️ 위시</div>}
       {/* 할 것: 달성 → 취향 (위아래) */}
       {(r.wishRate || r.wishTags) && (
@@ -576,7 +561,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
           {r.watchTags && <TagTaste title="🍿 볼 것 취향" t={r.watchTags} doneWord="본" />}
         </>
       )}
-      {cover && <ReceiptFoot r={r} cover={cover} />}
+      </div>
     </div>
   );
 }

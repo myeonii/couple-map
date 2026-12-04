@@ -1,0 +1,47 @@
+/* 연말정산 영수증 (화면 가득): 어두운 막 위에 크림색 종이 한 장, 위아래 톱니. 아래 [닫기][이미지로 저장] */
+.rcpt-overlay { position: fixed; inset: 0; z-index: 40; background: rgba(30, 24, 20, .55); animation: fade .2s; }
+.rcpt-scroll {
+  height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: calc(var(--safe-t) + 30px) 20px calc(var(--safe-b) + 24px);
+  display: flex; flex-direction: column; align-items: center;
+}
+.rcpt {
+  --paper: #fffaf2; --ink: #3b3531; --rule: #d9c9b6;
+  position: relative; width: 100%; max-width: 360px; padding: 26px 22px 28px; margin: 10px 0 18px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  animation: rcpt-in .35s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes rcpt-in { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rcpt::before, .rcpt::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 10px;
+  background: radial-gradient(circle at 7px 10px, var(--paper) 6.5px, transparent 7px) 0 0 / 14px 10px repeat-x;
+}
+.rcpt::before { top: -9px; }
+.rcpt::after { bottom: -9px; transform: scaleY(-1); }
+
+.rcpt-brand { text-align: center; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; letter-spacing: 4px; color: #a08f80; }
+.rcpt-title { text-align: center; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin: 8px 0 4px; }
+.rcpt-names { text-align: center; font-size: 15px; font-weight: 700; color: #c2255c; margin-bottom: 14px; }
+.rcpt-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #8a7b6e; font-variant-numeric: tabular-nums; }
+.rcpt-meta + .rcpt-meta { margin-top: 3px; }
+.rcpt-rule { border-top: 1.5px dashed var(--rule); margin: 12px 0 8px; }
+
+/* 이름 ······ 값 */
+.rcpt-line { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; font-size: 14px; }
+.rcpt-line span { flex: none; color: #55504b; }
+.rcpt-line i { flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--rule); transform: translateY(-4px); }
+.rcpt-line b { flex: none; max-width: 62%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.rcpt-total {
+  display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; margin: 14px 0 8px;
+  border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; font-weight: 700; letter-spacing: 1px;
+}
+.rcpt-total b { font-family: -apple-system, 'Apple SD Gothic Neo', sans-serif; font-size: 20px; font-weight: 800; color: var(--point); letter-spacing: 0; }
+.rcpt-barcode { display: flex; justify-content: center; height: 40px; margin: 18px 0 10px; }
+.rcpt-barcode span { display: block; height: 100%; background: var(--ink); }
+.rcpt-thanks { text-align: center; font-size: 13px; color: #8a7b6e; }
+
+.rcpt-actions { display: flex; gap: 8px; width: 100%; max-width: 360px; }
+.rcpt-actions .btn { flex: 1; height: 48px; }
+.rcpt-actions .btn:first-child { flex: 0 0 96px; background: rgba(255,255,255,.9); }

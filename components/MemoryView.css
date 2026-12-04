@@ -159,62 +159,34 @@ button.mem-fact { padding: 0; }
 .rep-sec { font-size: 13px; font-weight: 700; color: var(--sub); margin: 8px 4px -4px; } /* .rep 칸 사이 gap 10px이 이미 있어서 아래는 당김 */
 .rep-sec:first-child { margin-top: 0; }
 
-/* ---------- 우리 리포트: 영수증 모양 ----------
-   크림색 종이 한 장 + 위아래 톱니 가장자리. 카드는 흰 상자 대신 점선으로 나누고,
-   섹션 제목은 '── 💕 만남 ──', 위엔 표지(OUR REPORT·연도·둘 이름·기간), 아래엔 TOTAL·바코드 */
-.rep.receipt {
-  --paper: #fffaf2; --ink: #3b3531; --rule: #e6d9c8;
-  position: relative; gap: 0; margin: 14px 2px 18px; padding: 22px 18px 24px;
-  background: var(--paper); color: var(--ink);
-  box-shadow: 0 6px 18px rgba(120, 80, 40, .10), 0 1px 0 rgba(0,0,0,.03);
-}
-/* 위·아래 톱니: 종이색 반원을 바깥으로 줄지어 */
-.rep.receipt::before, .rep.receipt::after {
-  content: ''; position: absolute; left: 0; right: 0; height: 10px;
-  background: radial-gradient(circle at 7px 10px, var(--paper) 6.5px, transparent 7px) 0 0 / 14px 10px repeat-x;
-}
-.rep.receipt::before { top: -9px; }
-.rep.receipt::after { bottom: -9px; transform: scaleY(-1); }
 
-.rcpt-head { text-align: center; padding-bottom: 14px; border-bottom: 1.5px dashed var(--rule); margin-bottom: 4px; }
-.rcpt-brand { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; letter-spacing: 4px; color: #a08f80; }
-.rcpt-year { font-family: var(--font-title), 'Apple SD Gothic Neo', sans-serif; font-size: 40px; line-height: 1.1; letter-spacing: 2px; margin: 4px 0 2px; }
-.rcpt-names { font-size: 15px; font-weight: 700; color: #c2255c; margin-bottom: 12px; }
-.rcpt-meta { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; color: #8a7b6e; font-variant-numeric: tabular-nums; }
-.rcpt-meta span:first-child { flex: none; }
-.rcpt-meta { justify-content: space-between; }
-.rcpt-meta + .rcpt-meta { margin-top: 2px; }
-
-/* 섹션 제목: 가운데 글자 + 양옆 점선 */
-.rep.receipt .rep-sec {
-  display: flex; align-items: center; gap: 10px; margin: 18px 0 2px; color: #8a7b6e; font-size: 12.5px; letter-spacing: 1px;
+/* 리포트 맨 위 '🧾 연말정산' 버튼 */
+.rep-receipt-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 46px; border-radius: 16px;
+  background: #fffaf2; color: #3b3531; font-size: 15px; font-weight: 700;
+  border: 1.5px dashed #d9c9b6; box-shadow: 0 2px 8px rgba(120, 80, 40, .08);
 }
-.rep.receipt .rep-sec::before, .rep.receipt .rep-sec::after { content: ''; flex: 1; border-top: 1.5px dashed var(--rule); }
+.rep-receipt-btn:active { background: #f8efe3; }
 
-/* 카드: 상자 없이 줄마다 점선으로 */
-.rep.receipt .rep-card { background: none; border: 0; border-radius: 0; padding: 14px 2px; border-bottom: 1px dashed var(--rule); }
-.rep.receipt .rep-card-btn:active { background: rgba(160, 120, 80, .06); }
-.rep.receipt .rep-pair { gap: 0; }
-.rep.receipt .rep-pair .rep-card { padding: 14px 2px; }
-.rep.receipt .rep-pair > .rep-card + .rep-card { border-left: 1px dashed var(--rule); padding-left: 12px; }
-.rep.receipt .rep-pair > .rep-card:first-child:not(:only-child) { padding-right: 12px; }
-.rep.receipt .rep-line, .rep.receipt .rep-legend { color: #6e6259; }
-.rep.receipt .rep-week { border-top-color: var(--rule); }
-.rep.receipt .rep-prog-track { background: #f3e7da; }
-
-/* 아래: TOTAL · 바코드 */
-.rcpt-foot { padding-top: 16px; text-align: center; }
-.rcpt-total {
-  display: flex; justify-content: space-between; align-items: baseline; padding: 10px 2px; margin-bottom: 6px;
-  border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; font-weight: 700; letter-spacing: 1px;
+/* 리포트 섹션 색: 만남 분홍 · 장소 살구 · 위시 보라. 카드 바탕은 아주 옅은 그라데이션, 막대·큰 숫자·순위·제목 알약은 그 색 */
+.rep-group { display: flex; flex-direction: column; gap: 10px; }
+.rep-group:empty { display: none; }
+.rep-g-meet { --tint: #fff0f5; --line: #ffd9e4; --soft: #ffdeea; --accent: #e64980; --dot: 230, 73, 128; }
+.rep-g-place { --tint: #fff4eb; --line: #ffe0c9; --soft: #ffe3cc; --accent: #f76707; --dot: 247, 103, 7; }
+.rep-g-wish { --tint: #f4f1ff; --line: #e2dbff; --soft: #e8e1ff; --accent: #7048e8; --dot: 112, 72, 232; }
+.rep-group .rep-sec {
+  align-self: flex-start; margin: 12px 0 -2px; padding: 5px 12px; border-radius: 999px;
+  background: var(--soft); color: var(--accent); font-size: 13px; font-weight: 800;
 }
-.rcpt-total b { font-family: inherit; font-size: 20px; color: var(--point); }
-.rcpt-foot .rcpt-meta { padding: 0 2px; }
-.rcpt-barcode {
-  height: 44px; margin: 16px auto 8px; width: 78%;
-  background: repeating-linear-gradient(90deg,
-    var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 5px, transparent 5px 8px,
-    var(--ink) 8px 11px, transparent 11px 12px, var(--ink) 12px 13px, transparent 13px 16px);
-}
-.rcpt-thanks { font-size: 13px; color: #8a7b6e; }
+.rep-group .rep-card { background: linear-gradient(160deg, var(--tint) 0%, #fff 75%); border-color: var(--line); }
+.rep-group .rep-card-btn:active { background: var(--tint); }
+.rep-group .rep-prog-track { background: var(--soft); }
+.rep-group .rep-prog-fill { background: var(--accent); }
+.rep-group .rep-prog b, .rep-group .rep-big b, .rep-group .rep-pair .rep-line b { color: var(--accent); }
+.rep-group .rep-rank { background: var(--soft); color: var(--accent); }
+.rep-group .rep-bar-fill { background: var(--soft); }
+.rep-group .rep-bar.peak .rep-bar-fill { background: var(--accent); }
+.rep-group .rep-bar.peak .rep-bar-n { color: var(--accent); }
+.rep-group .rep-wd-dot { background: rgba(var(--dot), var(--a)); color: var(--accent); }
+.rep-group .rep-wd.peak .rep-wd-dot { background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(var(--dot), .4); }
+.rep-group .rep-week { border-top-color: var(--line); }
