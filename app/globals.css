@@ -468,6 +468,7 @@ html.kb-open .propose-quick { display: none; }
 .sheet.side.compact .sheet-body { padding-bottom: 14px; }
 .sheet.side .sheet-body.has-footer { padding-bottom: 12px; }
 .sheet.side .sheet-footer { padding-bottom: 12px; }
+.sheet-footer.panel-footer { position: sticky; bottom: 0; padding-bottom: 14px; }
 @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 

@@ -470,3 +470,12 @@ test('타임라인: 볼 것만 붙은 일정은 watch', async () => {
   const [row2] = mergeDay([plan, { ...wish, wish: { ...wish.wish, kind: 'do' } }]);
   assert.equal(row2.watch, false);
 });
+
+test('월별 리포트: 달 끝 날 · 다음 달', async () => {
+  const { monthEnd, nextMonthKey } = await import('../lib/memories.js');
+  assert.equal(monthEnd('2026-02'), '2026-02-28');
+  assert.equal(monthEnd('2028-02'), '2028-02-29');
+  assert.equal(monthEnd('2026-11'), '2026-11-30');
+  assert.equal(nextMonthKey('2026-12'), '2027-01');
+  assert.equal(nextMonthKey('2026-09'), '2026-10');
+});

@@ -5,7 +5,7 @@ import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
 import { bothOffDays, addDays, weekday, monthGrid } from '@/lib/calendar';
 import { readLastPos } from './lastPos';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, diffWord, prevMonthKey } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, diffWord, prevMonthKey, nextMonthKey, monthEnd } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
@@ -58,9 +58,9 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   );
   const years = timelineYears(all);
   const thisMonth = today.slice(0, 7);
-  const [picked, setPicked] = useState(null); // null = 올해 기록이 있으면 올해, 없으면 전체 / 'YYYY-MM' = 이번 달(리포트에서만)
+  const [picked, setPicked] = useState(null); // null = 올해 기록이 있으면 올해, 없으면 전체 / 'YYYY-MM' = 월별(리포트에서만)
   const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
-  // '이번 달'은 리포트 칩이라 타임라인으로 돌아가면 기본(올해)으로
+  // '월별'은 리포트 칩이라 타임라인으로 돌아가면 기본(올해)으로
   const year = (picked && (report || picked.length !== 7) ? picked : null) ?? (years.includes(thisYear) ? thisYear : 'all');
   const isMonth = year.length === 7;
   const items = inYear(all, year);
@@ -83,15 +83,20 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
     const shiftIds = [...new Set(shifts.filter((x) => ['morning', 'night', 'sub_morning', 'sub_night'].includes(x.kind)).map((x) => x.user_id))];
     const firstShift = shifts.reduce((m, x) => (!m || x.day < m ? x.day : m), null);
     const from = year === 'all' ? firstShift : isMonth ? `${year}-01` : `${year}-01-01`;
-    const to = year === 'all' || year === thisYear || isMonth ? today : `${year}-12-31`;
+    const to = year === 'all' || year === thisYear ? today : isMonth ? (year === thisMonth ? today : monthEnd(year)) : `${year}-12-31`;
     const offDays = shiftIds.length ? bothOffDays(shifts, members.map((m) => m.user_id), shiftIds, from, to) : [];
     const r = buildReport(items, { wishes, places, today, home: readLastPos(), offDays, startedOn });
     if (!isMonth) return r;
-    // 이번 달: 달마다 막대 대신 이번 달 달력, '제일 자주 만난 달'은 빼고, 지난달과 비교 줄
+    // 월별: 달마다 막대 대신 그 달 달력, '제일 자주 만난 달'은 빼고, 그 전 달과 비교 줄
     return { ...r, month: year, peakMonth: null, compare: monthCompare(r, buildReport(inYear(all, prevMonthKey(year)))) };
-  }, [report, items, all, shifts, members, wishes, places, today, year, isMonth, thisYear, startedOn]);
-  const heroTitle = year === 'all' ? '지금까지 우리는' : isMonth ? '이번 달 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
-  const yearChips = [...(report ? [[thisMonth, '이번 달']] : []), ...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
+  }, [report, items, all, shifts, members, wishes, places, today, year, isMonth, thisYear, thisMonth, startedOn]);
+  // 월별 이름: 이번 달 / 올해면 '11월' / 다른 해면 '2025년 11월'
+  const monthName = (ym) => (ym === thisMonth ? '이번 달' : ym.startsWith(thisYear) ? `${+ym.slice(5)}월` : `${ym.slice(0, 4)}년 ${+ym.slice(5)}월`);
+  const heroTitle = year === 'all' ? '지금까지 우리는' : isMonth ? `${monthName(year)} 우리는` : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
+  // 월별 칩을 처음 누르면: 이번 달에 기록이 있으면 이번 달, 없으면(월초) 지난달
+  const firstMonth = all.reduce((m, i) => (i.date && (!m || i.date < m) ? i.date : m), null)?.slice(0, 7) || thisMonth;
+  const monthStart = inYear(all, thisMonth).length ? thisMonth : prevMonthKey(thisMonth);
+  const yearChips = [...(report ? [[isMonth ? year : monthStart, '월별']] : []), ...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
 
   return (
     <div className="screen">
@@ -116,6 +121,14 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
             {rep && (rep.days || rep.visits || rep.wishes) ? (
               <button className="mem-save-btn" onClick={() => setReceipt(true)}>🖨️ 출력</button>
             ) : null}
+          </div>
+        )}
+        {report && isMonth && (
+          // 월별: ‹ 11월 › 로 달 넘기기 (첫 기록 달 ~ 이번 달)
+          <div className="mem-month-step">
+            <button aria-label="이전 달" disabled={year <= firstMonth} onClick={() => setPicked(prevMonthKey(year))}>‹</button>
+            <b>{year.slice(0, 4)}년 {+year.slice(5)}월</b>
+            <button aria-label="다음 달" disabled={year >= thisMonth} onClick={() => setPicked(nextMonthKey(year))}>›</button>
           </div>
         )}
       </div>

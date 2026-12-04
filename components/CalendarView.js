@@ -264,6 +264,41 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     </>
   );
 
+  // 이날 한 것: 다녀온 곳·해본 위시·본 것을 제목 하나로 (아이콘으로 구분: 테마 / ✓ / 🎬). 읽기·수정 화면 둘 다
+  // 기록은 각자 창에서 고침 → 누르면 그 장소·위시 창
+  const doneBlocks = (dayVisits.length > 0 || doneWishes.length > 0) && (
+    <div className="field">
+      <label>이날 한 것</label>
+      {dayVisits.map(({ visit, place }) => (
+        <button key={visit.id} className="cal-plan-item visit" onClick={() => onOpenPlace(place)}>
+          <ThemeIcon theme={place.theme} size={15} />
+          <span className="cal-visit-body">
+            <span className="cal-visit-name">{place.name}</span>
+            {(Number(visit.rating) > 0 || visit.review) && (
+              <span className="cal-visit-sub">
+                {Number(visit.rating) > 0 && <><Stars value={visit.rating} size={11} /> {Number(visit.rating).toFixed(1)}</>}
+                {visit.review && <span className="cal-visit-review">{visit.review}</span>}
+              </span>
+            )}
+          </span>
+          <span className="cal-visit-go">›</span>
+        </button>
+      ))}
+      {doneWishes.map((w) => (
+        <button key={w.id} className="cal-plan-item done-wish" onClick={() => onOpenWish && onOpenWish(w.id)}>
+          <span className="cal-done-wish-check" aria-hidden>{w.kind === 'watch' ? '🎬' : '✓'}</span>
+          <span className="cal-visit-body">
+            <span className="cal-visit-name">{wishLine(w.content)}</span>
+            {w.done_until && w.done_until > w.done_on && (
+              <span className="cal-visit-sub">{+w.done_on.slice(5, 7)}/{+w.done_on.slice(8)} ~ {+w.done_until.slice(5, 7)}/{+w.done_until.slice(8)}</span>
+            )}
+          </span>
+          <span className="cal-visit-go">›</span>
+        </button>
+      ))}
+    </div>
+  );
+
   if (mode === 'read') {
     const shiftSummary = [
       ...shifters.filter((m) => shiftsOf[m.user_id]).map((m) => (
@@ -300,43 +335,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
             {togetherLeft.map((p) => planRow(p, false, visitedIds))}
           </div>
         )}
-        {dayVisits.length > 0 && (
-          <div className="field">
-            <label>다녀온 곳</label>
-            {dayVisits.map(({ visit, place }) => (
-              <button key={visit.id} className="cal-plan-item visit" onClick={() => onOpenPlace(place)}>
-                <ThemeIcon theme={place.theme} size={15} />
-                <span className="cal-visit-body">
-                  <span className="cal-visit-name">{place.name}</span>
-                  {(Number(visit.rating) > 0 || visit.review) && (
-                    <span className="cal-visit-sub">
-                      {Number(visit.rating) > 0 && <><Stars value={visit.rating} size={11} /> {Number(visit.rating).toFixed(1)}</>}
-                      {visit.review && <span className="cal-visit-review">{visit.review}</span>}
-                    </span>
-                  )}
-                </span>
-                <span className="cal-visit-go">›</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {doneWishes.length > 0 && (
-          <div className="field">
-            <label>해본 위시</label>
-            {doneWishes.map((w) => (
-              <button key={w.id} className="cal-plan-item done-wish" onClick={() => onOpenWish && onOpenWish(w.id)}>
-                <span className="cal-done-wish-check" aria-hidden>{w.kind === 'watch' ? '🎬' : '✓'}</span>
-                <span className="cal-visit-body">
-                  <span className="cal-visit-name">{wishLine(w.content)}</span>
-                  {w.done_until && w.done_until > w.done_on && (
-                    <span className="cal-visit-sub">{+w.done_on.slice(5, 7)}/{+w.done_on.slice(8)} ~ {+w.done_until.slice(5, 7)}/{+w.done_until.slice(8)}</span>
-                  )}
-                </span>
-                <span className="cal-visit-go">›</span>
-              </button>
-            ))}
-          </div>
-        )}
+        {doneBlocks}
         {personal.length > 0 && (
           <div className="field">
             <label>개인 일정</label>
@@ -467,6 +466,8 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
           </div>
         )}
       </div>
+
+      {doneBlocks}
 
       <div className="field">
         <label>개인 일정</label>

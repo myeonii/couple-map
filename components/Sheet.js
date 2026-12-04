@@ -34,6 +34,8 @@ export default function Sheet({ title, onClose, children, compact = false, panel
           <button className="x" onClick={onClose} aria-label="닫기">✕</button>
         </div>
         <div className="sheet-body">{children}</div>
+        {/* 칸 안에선 본문 바로 아래 (장소 상세 '수정'·'저장') */}
+        {footer && <div className="sheet-footer panel-footer">{footer}</div>}
       </>
     );
   }

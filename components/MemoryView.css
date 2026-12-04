@@ -187,3 +187,12 @@ button.mem-fact { padding: 0; }
 }
 .rep-mcal-d.with { background: #ffe3d9; color: #d9480f; font-weight: 700; }
 .rep-mcal-d.met { background: #ff7a59; color: #fff; font-weight: 700; }
+
+/* 월별 리포트 달 넘기기: ‹ 2026년 11월 › */
+.mem-month-step { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 2px 0 6px; }
+.mem-month-step b { font-size: 15px; min-width: 110px; text-align: center; }
+.mem-month-step button {
+  width: 32px; height: 32px; border-radius: 50%; font-size: 20px; line-height: 1; color: var(--text);
+  background: #fff; border: 1px solid #e6e0dc;
+}
+.mem-month-step button:disabled { opacity: .3; }

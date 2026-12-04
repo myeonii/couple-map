@@ -16,7 +16,10 @@ const VISIT_PAGE = 3; // 상세 창에 바로 보일 방문 기록 수 (나머�
 // panel: PC 지도 오른쪽 칸에 바로 보여 줄 때 (extra: 길찾기 줄 아래 붙일 버튼들)
 export default function DetailSheet({ place, members, onClose, onChanged, onVisit, onShowMap, panel = false, extra = null,
   visits = [], visitsReady = false }) {
+  // 읽기 → '✏️ 수정'에서 테마·메모·인스타를 화면에만 바꿔 두고 아래 '저장' 한 번에 (위시 수정 창과 같은 방식)
+  const [mode, setMode] = useState('read');
   const [memo, setMemo] = useState(place.memo || '');
+  const [insta, setInsta] = useState(place.insta_urls || []);
   const sum = summarizeVisits(visits);
   const [showAllVisits, setShowAllVisits] = useState(false);
   const [theme, setTheme] = useState(place.theme);
@@ -35,8 +38,31 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
     setBusy(true);
     const { error } = await supabase.from('places').update(patch).eq('id', place.id);
     setBusy(false);
-    if (error) alert(error.message); else onChanged(msg);
+    if (error) { alert(error.message); return false; }
+    onChanged(msg);
+    return true;
   }
+
+  // 수정 화면: 바꾼 칸만 모아 한 번에 저장
+  const sameList = (a = [], b = []) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const patch = {};
+  if (theme !== place.theme) patch.theme = theme;
+  if (memo.trim() !== (place.memo || '')) patch.memo = memo.trim() || null;
+  if (!sameList(insta, place.insta_urls || [])) patch.insta_urls = insta;
+  const dirty = Object.keys(patch).length > 0;
+  const resetEdit = () => { setTheme(place.theme); setMemo(place.memo || ''); setInsta(place.insta_urls || []); };
+  const cancelEdit = () => {
+    if (dirty && !confirm('저장 안 한 내용이 있어요. 그만 고칠까요?')) return;
+    resetEdit(); setMode('read');
+  };
+  async function saveAll() {
+    if (!dirty || busy) return;
+    if (await update(patch, '저장했어요')) setMode('read');
+  }
+  const close = () => {
+    if (mode === 'edit' && dirty && !confirm('저장 안 한 내용이 있어요. 닫을까요?')) return;
+    onClose();
+  };
 
   async function remove() {
     if (!confirm(`'${place.name}'을(를) 삭제할까요? 되돌릴 수 없어요.`)) return;
@@ -53,7 +79,15 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
   const showMap = !!onShowMap && place.lat != null;
 
   return (
-    <Sheet title={<span className="title-ti"><ThemeIcon theme={theme} size={20} />{t.label}</span>} onClose={onClose} panel={panel}>
+    <Sheet title={<span className="title-ti"><ThemeIcon theme={theme} size={20} />{t.label}</span>} onClose={close} panel={panel}
+      footer={mode === 'read'
+        ? <button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button>
+        : (
+          <div className="wish-foot-btns">
+            <button className="btn" disabled={busy} onClick={cancelEdit}>취소</button>
+            <button className="btn primary" disabled={busy || !dirty} onClick={saveAll}>{busy ? <span className="spinner" /> : '저장'}</button>
+          </div>
+        )}>
       <div className="detail-title">{place.name}</div>
       <div className="detail-sub">
         {place.address}
@@ -115,33 +149,38 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
         </div>
       ))}
 
-      <div className="field" style={{ marginTop: 18 }}>
-        <label>테마</label>
-        <div className="theme-pick">
-          {THEME_KEYS.map((k) => (
-            <button key={k} className={theme === k ? 'on' : ''}
-              onClick={() => { setTheme(k); update({ theme: k }, '테마를 바꿨어요'); }}>
-              <span className="e"><ThemeIcon theme={k} size={22} /></span>{THEMES[k].label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="field">
-        {/* 저장 버튼은 '메모' 제목 줄 오른쪽에: 고칠 때 칸 아래로 버튼이 끼어들어 화면이 밀리지 않게 */}
-        <label className="label-row">
-          <span>메모</span>
-          {memo !== (place.memo || '') && (
-            <button className="btn dark sm label-btn" disabled={busy}
-              onClick={() => update({ memo: memo.trim() || null }, '메모를 저장했어요')}>저장</button>
+      {mode === 'edit' ? (
+        <>
+          <div className="field" style={{ marginTop: 18 }}>
+            <label>테마</label>
+            <div className="theme-pick">
+              {THEME_KEYS.map((k) => (
+                <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}>
+                  <span className="e"><ThemeIcon theme={k} size={22} /></span>{THEMES[k].label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <label>메모</label>
+            <AutoTextarea minRows={2} value={memo} onChange={(e) => setMemo(e.target.value)}
+              placeholder="웨이팅, 추천 메뉴, 휴무일 등" />
+          </div>
+          {/* 인스타 링크도 넣고 빼면 화면에만, 저장은 아래 '저장'으로 */}
+          <InstaLinks urls={insta} busy={busy} onSave={async (next) => { setInsta(next); }} />
+        </>
+      ) : (
+        <>
+          {/* 읽기: 값만 (메모를 누르면 바로 수정 화면) */}
+          {place.memo && (
+            <div className="field" style={{ marginTop: 18 }}>
+              <label>메모</label>
+              <div className="wish-memo" role="button" tabIndex={0} onClick={() => setMode('edit')}>{place.memo}</div>
+            </div>
           )}
-        </label>
-        <AutoTextarea minRows={2} value={memo} onChange={(e) => setMemo(e.target.value)}
-          placeholder="웨이팅, 추천 메뉴, 휴무일 등" />
-      </div>
-
-      <InstaLinks urls={place.insta_urls || []} busy={busy}
-        onSave={(insta_urls) => update({ insta_urls }, '인스타 링크를 저장했어요')} />
+          {(place.insta_urls || []).length > 0 && <InstaLinks urls={place.insta_urls} readOnly />}
+        </>
+      )}
 
       {wishes.length > 0 && (
         <div className="field">
@@ -152,7 +191,7 @@ export default function DetailSheet({ place, members, onClose, onChanged, onVisi
         </div>
       )}
 
-      <button className="btn block danger" onClick={remove} disabled={busy}>삭제</button>
+      {mode === 'edit' && <button className="btn block danger" onClick={remove} disabled={busy}>삭제</button>}
     </Sheet>
   );
 }
