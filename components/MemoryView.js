@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
-import { bothOffDays, addDays, weekday } from '@/lib/calendar';
+import { bothOffDays, addDays, weekday, monthGrid } from '@/lib/calendar';
 import { readLastPos } from './lastPos';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, diffWord, prevMonthKey } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
@@ -57,8 +57,12 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
     [visits, places, wishes, bookings, plans, today],
   );
   const years = timelineYears(all);
-  const [picked, setPicked] = useState(null); // null = 올해 기록이 있으면 올해, 없으면 전체
-  const year = picked ?? (years.includes(thisYear) ? thisYear : 'all');
+  const thisMonth = today.slice(0, 7);
+  const [picked, setPicked] = useState(null); // null = 올해 기록이 있으면 올해, 없으면 전체 / 'YYYY-MM' = 이번 달(리포트에서만)
+  const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
+  // '이번 달'은 리포트 칩이라 타임라인으로 돌아가면 기본(올해)으로
+  const year = (picked && (report || picked.length !== 7) ? picked : null) ?? (years.includes(thisYear) ? thisYear : 'all');
+  const isMonth = year.length === 7;
   const items = inYear(all, year);
   const s = summarize(items);
   const months = groupByMonth(items);
@@ -72,20 +76,22 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
     return { text: memoryLine(i, today), action: { label: '그날 보기', onClick: () => onOpenDay(i.date) } };
   };
 
-  const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
-  const [receipt, setReceipt] = useState(false); // 연말정산·리포트 이미지 창 (리포트일 때 '타임라인' 아래 버튼)
+  const [receipt, setReceipt] = useState(false); // 연말정산·리포트 이미지 창 (리포트일 때 연도 칩 줄 오른쪽 '출력')
   const rep = useMemo(() => {
     if (!report) return null;
     // 둘 다 쉬는 날: 고른 해(전체면 근무표 첫날부터) ~ 오늘. 교대 근무하는 사람 = 모닝·야간 칸이 있는 사람
     const shiftIds = [...new Set(shifts.filter((x) => ['morning', 'night', 'sub_morning', 'sub_night'].includes(x.kind)).map((x) => x.user_id))];
     const firstShift = shifts.reduce((m, x) => (!m || x.day < m ? x.day : m), null);
-    const from = year === 'all' ? firstShift : `${year}-01-01`;
-    const to = year === 'all' || year === thisYear ? today : `${year}-12-31`;
+    const from = year === 'all' ? firstShift : isMonth ? `${year}-01` : `${year}-01-01`;
+    const to = year === 'all' || year === thisYear || isMonth ? today : `${year}-12-31`;
     const offDays = shiftIds.length ? bothOffDays(shifts, members.map((m) => m.user_id), shiftIds, from, to) : [];
-    return buildReport(items, { wishes, places, today, home: readLastPos(), offDays, startedOn });
-  }, [report, items, shifts, members, wishes, places, today, year, thisYear, startedOn]);
-  const heroTitle = year === 'all' ? '지금까지 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
-  const yearChips = [...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
+    const r = buildReport(items, { wishes, places, today, home: readLastPos(), offDays, startedOn });
+    if (!isMonth) return r;
+    // 이번 달: 달마다 막대 대신 이번 달 달력, '제일 자주 만난 달'은 빼고, 지난달과 비교 줄
+    return { ...r, month: year, peakMonth: null, compare: monthCompare(r, buildReport(inYear(all, prevMonthKey(year)))) };
+  }, [report, items, all, shifts, members, wishes, places, today, year, isMonth, thisYear, startedOn]);
+  const heroTitle = year === 'all' ? '지금까지 우리는' : isMonth ? '이번 달 우리는' : year === thisYear ? '올해 우리는' : `${year}년 우리는`;
+  const yearChips = [...(report ? [[thisMonth, '이번 달']] : []), ...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
 
   return (
     <div className="screen">
@@ -94,21 +100,22 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
         <div className="plan-head mem-head">
           <h1 className="title-with-art">추억 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickRecall} /></h1>
           {all.length > 0 && (
-            <div className="mem-head-r">
-              <button className={`mem-report-btn ${report ? 'on' : ''}`} aria-pressed={report} onClick={() => { setReport(!report); setReceipt(false); }}>
-                {report ? '📔 타임라인' : '💌 우리 리포트'}
-              </button>
-              {rep && (rep.days || rep.visits || rep.wishes) ? (
-                <button className="mem-save-btn" onClick={() => setReceipt(true)}>📥 이미지로 저장</button>
-              ) : null}
-            </div>
+            <button className={`mem-report-btn ${report ? 'on' : ''}`} aria-pressed={report} onClick={() => { setReport(!report); setReceipt(false); }}>
+              {report ? '📔 타임라인' : '💌 우리 리포트'}
+            </button>
           )}
         </div>
         {years.length > 0 && (
-          <div className="chips">
-            {yearChips.map(([k, l]) => (
-              <button key={k} className={`chip ${year === k ? 'on' : ''}`} onClick={() => setPicked(k)}>{l}</button>
-            ))}
+          // 리포트일 때 연도 칩 줄 오른쪽 끝에 '🖨️ 출력' (연말정산 영수증 | 리포트 한 장 → 이미지로 저장)
+          <div className="mem-year-row">
+            <div className="chips">
+              {yearChips.map(([k, l]) => (
+                <button key={k} className={`chip ${year === k ? 'on' : ''}`} onClick={() => setPicked(k)}>{l}</button>
+              ))}
+            </div>
+            {rep && (rep.days || rep.visits || rep.wishes) ? (
+              <button className="mem-save-btn" onClick={() => setReceipt(true)}>🖨️ 출력</button>
+            ) : null}
           </div>
         )}
       </div>
@@ -364,6 +371,22 @@ function Progress({ done, total }) {
   );
 }
 
+// 이번 달 리포트 '언제 만났을까': 이번 달 달력 (하트 찍은 날 진하게, 그 밖에 함께한 날 옅게)
+function MonthDots({ ym, dates, metDates }) {
+  const [y, m] = ym.split('-').map(Number);
+  const met = new Set(metDates), together = new Set(dates);
+  return (
+    <div className="rep-mcal">
+      {WEEK.map((w) => <span key={w} className="rep-mcal-w">{w}</span>)}
+      {monthGrid(y, m).map((c) => (
+        <span key={c.ymd} className={`rep-mcal-d ${!c.inMonth ? 'out' : met.has(c.ymd) ? 'met' : together.has(c.ymd) ? 'with' : ''}`}>
+          {c.inMonth ? c.day : ''}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // '우리 리포트': 고른 해의 숫자를 카드로 (계산은 lib/memories.js buildReport)
 // 별점·단골 줄은 누르면 장소 상세, 처음 줄은 그날 캘린더
 // 맨 위 숫자(데이트·방문·위시)는 타임라인과 같이 쓰는 요약 카드에 있어서 여기선 그 아래 내용만
@@ -386,7 +409,7 @@ function TagTaste({ title, t, doneWord }) {
     </div>
   );
 }
-// 이미지로 저장(연말정산 영수증 | 리포트 전체 한 장, ReceiptSheet)은 헤더 '타임라인' 버튼 아래에서 엶
+// 출력(연말정산 영수증 | 리포트 전체 한 장 → 이미지로 저장, ReceiptSheet)은 연도 칩 줄 오른쪽 버튼에서 엶
 function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
   return (
@@ -394,12 +417,26 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
       {/* 만남 → 장소 → 위시 순으로 묶어서, 묶음마다 작은 제목 */}
       {/* 만남 → 장소 → 위시 묶음 */}
       <div className="rep-group rep-g-meet">
-      {(r.days > 0 || r.gaps || r.restDays) && <div className="rep-sec">💕 만남</div>}
+      {(r.days > 0 || r.gaps || r.restDays || r.compare?.length > 0) && <div className="rep-sec">💕 만남</div>}
+      {r.compare?.length > 0 && (
+        // 이번 달: 지난달과 비교
+        <div className="rep-card">
+          <div className="rep-k">📈 지난달과 비교</div>
+          {r.compare.map((c) => (
+            <div key={c.key} className="rep-row compact">
+              <span className="rep-name">{c.label}</span>
+              <span className="rep-val"><b>{c.now}{c.unit}</b></span>
+              <span className={`rep-diff ${c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}`}>{diffWord(c.diff, c.unit)}</span>
+            </div>
+          ))}
+        </div>
+      )}
       {r.days > 0 && (
         <div className="rep-card">
-          {/* 한 카드에: 달마다는 막대, 요일은 진하기로 보여 주는 동그라미 줄 */}
+          {/* 한 카드에: 달마다는 막대(이번 달이면 달력), 요일은 진하기로 보여 주는 동그라미 줄 */}
           <div className="rep-k">📅 언제 만났을까</div>
-          <Bars values={r.months} labels={MONTH_SHORT} peak={r.peakMonth ? r.peakMonth - 1 : -1} />
+          {r.month ? <MonthDots ym={r.month} dates={r.dates} metDates={r.metDates} />
+            : <Bars values={r.months} labels={MONTH_SHORT} peak={r.peakMonth ? r.peakMonth - 1 : -1} />}
           <WeekDots values={r.weekdays} peak={r.topWeekday ?? -1} />
           <p className="rep-line">
             {r.peakMonth && <>제일 자주 만난 달은 <b>{r.peakMonth}월</b></>}

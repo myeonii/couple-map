@@ -435,3 +435,27 @@ test('연말정산 줄: 값 있는 것만, 순서대로', async () => {
   assert.equal(lines[9].value, '해운대 320km');
   assert.deepEqual(receiptLines({ met: 0, places: 0, visits: 0, wishes: 0, tickets: 0 }), []);
 });
+
+test('이번 달 리포트: 지난달 비교 · 달 키', async () => {
+  const { monthCompare, diffWord, prevMonthKey } = await import('../lib/memories.js');
+  assert.equal(prevMonthKey('2026-12'), '2026-11');
+  assert.equal(prevMonthKey('2027-01'), '2026-12');
+  const cur = { met: 5, days: 7, places: 3, visits: 4, wishes: 0 };
+  assert.deepEqual(monthCompare(cur, { met: 0, days: 0, places: 0, visits: 0, wishes: 0 }), []); // 지난달 기록 없음
+  const rows = monthCompare(cur, { met: 3, days: 7, places: 4, visits: 4, wishes: 0 });
+  assert.deepEqual(rows.map((x) => [x.key, x.now, x.diff]), [['met', 5, 2], ['days', 7, 0], ['places', 3, -1]]);
+  assert.equal(diffWord(2, '일'), '+2일');
+  assert.equal(diffWord(-1, '곳'), '-1곳');
+  assert.equal(diffWord(0, '일'), '같아요');
+});
+
+test('리포트: 함께한 날·하트 날 목록', async () => {
+  const { buildReport } = await import('../lib/memories.js');
+  const r = buildReport([
+    { kind: 'date', date: '2026-12-03' },
+    { kind: 'plan', date: '2026-12-01' },
+    { kind: 'date', date: '2026-12-01' },
+  ]);
+  assert.deepEqual(r.dates, ['2026-12-01', '2026-12-03']);
+  assert.deepEqual(r.metDates, ['2026-12-01', '2026-12-03']);
+});

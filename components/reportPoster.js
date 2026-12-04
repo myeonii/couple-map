@@ -2,6 +2,8 @@
 // 화면 미리보기와 저장이 같은 그림 (iOS 사파리에서 화면 캡처 라이브러리는 빈 그림이 나와 직접 그림)
 // 카드는 [높이, 그리기] 조각을 쌓아 먼저 전체 높이를 재고 → 그 높이로 캔버스를 만들어 그림
 import { tasteColor, tasteLabel, TAG_COLORS } from './reportColors';
+import { monthGrid } from '@/lib/calendar';
+import { diffWord } from '@/lib/memories';
 
 const W = 360, S = 3, PAD = 18, IN = 16; // 폭 360 기준 × 3배 / 바깥 여백 / 카드 안 여백
 const CW = W - PAD * 2, BW = CW - IN * 2; // 카드 폭, 카드 안 폭
@@ -20,7 +22,7 @@ export async function drawReport(r, m) {
   if (document.fonts?.ready) await document.fonts.ready;
   const TITLE = getComputedStyle(document.documentElement).getPropertyValue('--font-title').trim() || SANS;
   // 제목 글꼴의 한글은 글자 조각(unicode-range)마다 따로 받아서, 그릴 글자를 미리 불러 둠
-  await document.fonts?.load?.(`24px ${TITLE}`, m.title)?.catch(() => {});
+  await document.fonts?.load?.(`24px ${TITLE}`, m.reportTitle)?.catch(() => {});
 
   // 재기용 붓 (높이 잴 때 글자 폭이 필요)
   const mg = document.createElement('canvas').getContext('2d');
@@ -103,6 +105,25 @@ export async function drawReport(r, m) {
       });
     },
   });
+  // 이번 달 달력: 하트 찍은 날 진하게, 그 밖에 함께한 날 옅게
+  const monthCal = (ym, dates, metDates) => {
+    const [yy, mm] = ym.split('-').map(Number);
+    const cells = monthGrid(yy, mm), met = new Set(metDates), withs = new Set(dates);
+    const rowsN = cells.length / 7, cw = BW / 7, RH = 30;
+    return {
+      h: 18 + rowsN * RH,
+      draw: (x, y) => {
+        WEEK.forEach((w, i) => text(w, x + cw * i + cw / 2, y + 11, `11px ${SANS}`, SUB, 'center'));
+        cells.forEach((c, i) => {
+          if (!c.inMonth) return;
+          const cx = x + cw * (i % 7) + cw / 2, cy = y + 18 + Math.floor(i / 7) * RH + RH / 2;
+          const on = met.has(c.ymd), w = withs.has(c.ymd);
+          if (on || w) { g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.fillStyle = on ? POINT : SOFT; g.fill(); }
+          text(`${c.day}`, cx, cy + 4, `${on || w ? 700 : 400} 12px ${SANS}`, on ? '#fff' : w ? '#d9480f' : '#55504b', 'center');
+        });
+      },
+    };
+  };
   const weekDots = (values, peak) => ({
     h: 30,
     draw: (x, y) => {
@@ -155,10 +176,11 @@ export async function drawReport(r, m) {
   });
 
   // 만남
-  if (r.days > 0 || r.gaps || r.restDays) section('💕 만남');
+  if (r.days > 0 || r.gaps || r.restDays || r.compare?.length) section('💕 만남');
+  if (r.compare?.length) card('📈 지난달과 비교', r.compare.map((c) => kv(c.label, `${c.now}${c.unit}  (${diffWord(c.diff, c.unit)})`)));
   if (r.days > 0) {
     const tail = [r.peakMonth && `제일 자주 만난 달은 ${r.peakMonth}월`, r.topWeekday != null && `${WEEK[r.topWeekday]}요일파`].filter(Boolean).join(' · ');
-    card('📅 언제 만났을까', [bars(r.months, r.peakMonth ? r.peakMonth - 1 : -1), weekDots(r.weekdays, r.topWeekday ?? -1), tail && line(tail)]);
+    card('📅 언제 만났을까', [r.month ? monthCal(r.month, r.dates, r.metDates) : bars(r.months, r.peakMonth ? r.peakMonth - 1 : -1), weekDots(r.weekdays, r.topWeekday ?? -1), tail && line(tail)]);
   }
   if (r.gaps) {
     const lg = r.gaps.longest && r.gaps.longest.days > 1 ? r.gaps.longest : null;
@@ -207,7 +229,7 @@ export async function drawReport(r, m) {
 
   // 머리: 제목 · 이름 · 기간
   text('OUR REPORT', PAD + 2, 34, `700 11px ${SANS}`, '#b3a79c');
-  text(m.title.replace('연말정산', '우리 리포트').replace('지금까지 정산', '지금까지 우리 리포트'), PAD + 2, 64, `24px ${TITLE}`);
+  text(m.reportTitle, PAD + 2, 64, `24px ${TITLE}`);
   text(`${m.names}  ·  ${m.period}`, PAD + 2, 86, `12.5px ${SANS}`, SUB);
 
   let y = HEAD;

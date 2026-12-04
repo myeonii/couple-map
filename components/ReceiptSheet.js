@@ -11,11 +11,15 @@ import './ReceiptSheet.css';
 const dot = (ymd) => ymd.replaceAll('-', '.');
 
 export function receiptMeta({ year, thisYear, today, startedOn, names }) {
-  const title = year === 'all' ? '지금까지 정산' : `${year} 연말정산`;
+  // year: 'YYYY' | 'all' | 'YYYY-MM'(이번 달)
+  const month = year.length === 7 ? +year.slice(5) : null;
+  const title = year === 'all' ? '지금까지 정산' : month ? `${month}월 정산` : `${year} 연말정산`;
+  const reportTitle = year === 'all' ? '지금까지 우리 리포트' : month ? `${month}월 우리 리포트` : `${year} 우리 리포트`;
   const period = year === 'all' ? (startedOn ? `${dot(startedOn)} – ${dot(today)}` : `~ ${dot(today)}`)
+    : month ? `${dot(year)}.01 – ${dot(today)}`
     : `${year}.01.01 – ${year === thisYear ? dot(today) : `${year}.12.31`}`;
   const since = startedOn && startedOn <= today ? Math.round((Date.parse(today) - Date.parse(startedOn)) / 86400000) + 1 : null;
-  return { title, period, issued: dot(today), names: names.length ? names.join(' ♥ ') : '우리 둘', since };
+  return { title, reportTitle, period, issued: dot(today), names: names.length ? names.join(' ♥ ') : '우리 둘', since };
 }
 
 // 바코드 줄 굵기 (그림·화면 같은 무늬)
