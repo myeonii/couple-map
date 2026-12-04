@@ -1022,8 +1022,7 @@ html.kb-open .backdrop { bottom: 0; }
 .wish-ico.watch { color: #0ca678; }
 .wish-ico .ico { width: 14px; height: 14px; stroke-width: 2.2; }
 
-/* 지도 '뽑기방' 버튼(내 위치 ◎ 왼쪽)과 그 핀: 우리 핀(색 채운 물방울+흰 선 아이콘)과 헷갈리지 않게
-   흰 동그라미 + 분홍 선 아이콘, 작게. 우리 핀 아래에 깔림(zIndex) */
+/* 지도 '뽑기방' 버튼(내 위치 ◎ 왼쪽). 뽑기방 핀은 우리 핀(.pin)과 같은 모양·색만 분홍(MapView CLAW_COLOR) */
 .fab-claw {
   position: absolute; right: 70px; bottom: 18px; z-index: 4; height: 38px; padding: 0 14px 0 12px; border-radius: 19px;
   display: inline-flex; align-items: center; gap: 6px;
@@ -1032,8 +1031,4 @@ html.kb-open .backdrop { bottom: 0; }
 .fab-claw.on { background: var(--text); color: #fff; }
 .fab-claw-x { font-size: 10px; opacity: .6; margin-left: 2px; }
 .fab-claw:disabled { color: var(--sub); }
-.claw-pin {
-  position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
-  display: grid; place-items: center; background: #fff; border: 1.5px solid #ffc2d4; box-shadow: 0 1px 4px rgba(0,0,0,.2);
-}
-.peek-top .claw-em { background: #ffe3ec; }
+

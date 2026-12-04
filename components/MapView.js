@@ -9,6 +9,7 @@ import DetailSheet from './DetailSheet';
 import { saveLastPos } from './lastPos';
 
 const CLAW_RADIUS = 3000; // '뽑기방' 버튼: 지도 가운데에서 이 거리(m) 안을 찾음
+const CLAW_COLOR = '#ff6b9d'; // 뽑기방 핀 색 (우리 테마 색과 안 겹치게 분홍)
 const CLAW_MOVE_KM = 1;   // 켜 둔 채 지도를 이만큼 넘게 옮기면 새 가운데로 다시 찾음
 const START_LEVEL = 9; // 처음 지도·내 위치 버튼 축척 (숫자가 클수록 넓게 보임)
 
@@ -87,6 +88,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   const [claw, setClaw] = useState(null);         // null(꺼짐) | 'busy' | 검색 결과 docs 배열
   const [clawPick, setClawPick] = useState(null); // 누른 뽑기방 핀 → 아래 작은 카드
   const clawOverlays = useRef([]);
+  const clawNodes = useRef(new Map()); // 카카오 id → { node, ov } (고른 핀 표시용)
   const clawSeq = useRef(0);        // 검색 요청 번호 (늦게 온 결과 버림)
   const clawCenter = useRef(null);  // 마지막으로 찾은 지도 가운데 (null이면 꺼짐)
   const clawFitting = useRef(false); // 처음 켤 때 지도를 맞추는 중 (그 움직임으론 다시 찾지 않음)
@@ -103,11 +105,22 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   useEffect(() => {
     const prev = peekIdRef.current;
     const a = prev && pinNodes.current.get(prev);
-    if (a) { a.node.classList.remove('on'); a.ov.setZIndex(0); }
+    if (a) { a.node.classList.remove('on'); a.ov.setZIndex(2); }
     const b = peekId && pinNodes.current.get(peekId);
     if (b) { b.node.classList.add('on'); b.ov.setZIndex(100); } // 고른 핀을 다른 핀들 위로
     peekIdRef.current = peekId;
+    if (peekId) setClawPick(null); // 우리 핀을 고르면 뽑기방 고른 것은 풀림
   }, [peekId]);
+
+  // 고른 뽑기방 핀도 우리 핀처럼 크게(.on)·맨 위로
+  const clawPickRef = useRef(null);
+  useEffect(() => {
+    const prev = clawPickRef.current && clawNodes.current.get(clawPickRef.current);
+    if (prev) { prev.node.classList.remove('on'); prev.ov.setZIndex(1); }
+    const cur = clawPick && clawNodes.current.get(String(clawPick.id));
+    if (cur) { cur.node.classList.add('on'); cur.ov.setZIndex(100); }
+    clawPickRef.current = clawPick ? String(clawPick.id) : null;
+  }, [clawPick]);
 
   // 바깥(다녀온 기록 저장 등)에서 '다 닫기' 신호가 오면 미니 카드도 닫기
   useEffect(() => { if (closeSignal) { setPeekId(null); setClusterIds(null); setClawPick(null); } }, [closeSignal]);
@@ -385,6 +398,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     clawCenter.current = null;
     clawOverlays.current.forEach((o) => o.setMap(null));
     clawOverlays.current = [];
+    clawNodes.current.clear();
     setClaw(null); setClawPick(null);
   }
 
@@ -404,6 +418,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
       const docs = dropSavedDocs(found, allPlacesRef.current);
       if (fit && !docs.length) { clawCenter.current = null; setClaw(null); alert(`이 근처 ${CLAW_RADIUS / 1000}km 안엔 뽑기방이 없어요`); return; }
       clawOverlays.current.forEach((o) => o.setMap(null));
+      clawNodes.current.clear();
       const bounds = new kakao.maps.LatLngBounds();
       bounds.extend(center);
       clawOverlays.current = docs.map((d) => {
@@ -411,9 +426,26 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         bounds.extend(pos);
         const anchor = document.createElement('div');
         anchor.className = 'pin-anchor';
-        anchor.innerHTML = `<div class="claw-pin" title="${esc(d.place_name)}">${clawIconSvg({ size: 14, width: 2.2 })}</div>`;
-        anchor.firstChild.onclick = (e) => { e.stopPropagation(); setPeekId(null); setClusterIds(null); setClawPick(d); };
-        const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: 1 }); // 우리 핀(2) 아래로 깔리게
+        // 생김새·동작은 우리 핀과 똑같이 (이름표 + 물방울, 멀리선 점, 누르면 가운데로·크게). 색만 분홍, 우리 핀(2) 아래로 깔림
+        const node = document.createElement('div');
+        node.className = 'pin claw';
+        node.innerHTML =
+          `<div class="label">${esc(d.place_name)}</div>` +
+          `<div class="bubble" style="background:${CLAW_COLOR}"><span>${clawIconSvg({ size: 20, color: '#fff', width: 2.2 })}</span></div>`;
+        node.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setPeekId(null); setClusterIds(null);
+          centerOn({ lat: Number(d.y), lng: Number(d.x) });
+          setClawPick(d);
+        });
+        const shift = document.createElement('div');
+        shift.className = 'pin-shift';
+        shift.appendChild(node);
+        anchor.appendChild(shift);
+        const picked = clawPickRef.current === String(d.id);
+        if (picked) node.classList.add('on');
+        const ov = new kakao.maps.CustomOverlay({ position: pos, content: anchor, xAnchor: 0, yAnchor: 0, clickable: true, zIndex: picked ? 100 : 1 });
+        clawNodes.current.set(String(d.id), { node, ov });
         ov.setMap(map);
         return ov;
       });
@@ -511,7 +543,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         {!peek && !clusterPlaces.length && !clawPick && (
           <button className={`fab-claw ${claw && claw !== 'busy' ? 'on' : ''}`} onClick={toggleClaw} disabled={claw === 'busy'}
             aria-pressed={!!claw && claw !== 'busy'} aria-label="근처 뽑기방 보기">
-            <ClawIcon size={15} color={claw && claw !== 'busy' ? '#fff' : '#ff5c8a'} />
+            <ClawIcon size={16} color={claw && claw !== 'busy' ? '#fff' : CLAW_COLOR} />
             {claw === 'busy' ? '찾는 중…' : claw ? <>뽑기방 {claw.length} <span className="fab-claw-x">✕</span></> : '뽑기방'}
           </button>
         )}
@@ -523,7 +555,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
             <div className="peek-card">
               <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
               <div className="peek-top">
-                <span className="em claw-em"><ClawIcon size={20} /></span>
+                <span className="em" style={{ background: CLAW_COLOR + '22' }}><ClawIcon size={20} color={CLAW_COLOR} /></span>
                 <div className="body">
                   <div className="name">{d.place_name}</div>
                   <div className="meta">{[km != null && formatDistance(km), d.road_address_name || d.address_name].filter(Boolean).join(' · ')}</div>
@@ -531,8 +563,10 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
                 <button className="peek-x" onClick={() => setClawPick(null)} aria-label="닫기">✕</button>
               </div>
               <div className="peek-actions">
-                {d.place_url && <a className="btn sm" href={d.place_url} target="_blank" rel="noopener noreferrer">🗺️ 카카오맵</a>}
-                {onAddPlace && d.place_url && <button className="btn sm dark" onClick={() => onAddPlace(d.place_url)}>＋ 저장하기</button>}
+                {d.place_url && <a className="btn sm" href={d.place_url} target="_blank" rel="noopener noreferrer">지도</a>}
+                <a className="btn sm" href={`https://map.kakao.com/link/to/${encodeURIComponent(d.place_name)},${d.y},${d.x}`}
+                  target="_blank" rel="noopener noreferrer">길찾기</a>
+                {onAddPlace && d.place_url && <button className="btn sm dark" onClick={() => onAddPlace(d.place_url)}>저장하기</button>}
               </div>
             </div>
           );
@@ -591,11 +625,11 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
                 <button className="peek-x" onClick={() => setPeekId(null)} aria-label="닫기">✕</button>
               </div>
               <div className="peek-actions">
-                {kakaoView && <a className="btn sm" href={kakaoView} target="_blank" rel="noopener noreferrer">🗺️ 카카오맵</a>}
+                {kakaoView && <a className="btn sm" href={kakaoView} target="_blank" rel="noopener noreferrer">지도</a>}
                 {/* 코스는 잘 안 써서 상세 창으로 옮기고, 그 자리엔 길찾기 */}
                 {peek.lat != null && (
                   <a className="btn sm" href={`https://map.kakao.com/link/to/${encodeURIComponent(peek.name)},${peek.lat},${peek.lng}`}
-                    target="_blank" rel="noopener noreferrer">🚗 길찾기</a>
+                    target="_blank" rel="noopener noreferrer">길찾기</a>
                 )}
                 <button className="btn sm dark" onClick={() => onSelect(peek)}>상세 ›</button>
               </div>

@@ -9,8 +9,8 @@ const PATHS = {
   etc: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7Z"/>',
 };
 
-// 인형뽑기 기계 (지도 '뽑기방' 버튼·핀): 테마는 아니지만 같은 선 아이콘 모양으로
-export const CLAW_PATH = '<rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M4 14h16"/><path d="M12 2v5"/><path d="M8.5 10.5 12 7l3.5 3.5"/><path d="M15 18h2"/>';
+// 곰 인형 얼굴 (지도 '뽑기방' 버튼·핀): 테마는 아니지만 같은 선 아이콘 모양으로 (뽑기 기계 모양은 안 예쁘다고 해서 바꿈)
+export const CLAW_PATH = '<path d="M7.6 8.2A3 3 0 1 1 9.9 5.4"/><path d="M16.4 8.2a3 3 0 1 0-2.3-2.8"/><circle cx="12" cy="13" r="8"/><path d="M9.5 11.5h.01M14.5 11.5h.01"/><ellipse cx="12" cy="16" rx="2.6" ry="2"/><path d="M12 15.2v.6"/>';
 export function clawIconSvg({ size = 16, color = '#ff5c8a', width = 2 } = {}) {
   return `<svg class="ti" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CLAW_PATH}</svg>`;
 }
