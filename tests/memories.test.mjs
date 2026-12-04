@@ -445,7 +445,7 @@ test('이번 달 리포트: 지난달 비교 · 달 키', async () => {
   const cur = { met: 5, days: 7, places: 3, visits: 4, wishes: 1, newPlaces: 2 };
   assert.deepEqual(monthCompare(cur, { met: 0, days: 0, places: 0, visits: 0, wishes: 0 }), []); // 지난달 기록 없음
   const rows = monthCompare(cur, { met: 3, days: 7, places: 4, visits: 4, wishes: 0, newPlaces: 3 });
-  assert.deepEqual(rows.map((x) => [x.key, x.now, x.diff]), [['met', 5, 2], ['days', 7, 0], ['places', 3, -1], ['newPlaces', 2, -1]]);
+  assert.deepEqual(rows.map((x) => [x.key, x.now, x.diff]), [['met', 5, 2], ['places', 3, -1], ['wishes', 1, 1]]);
   assert.equal(diffWord(2, '일'), '+2일');
   assert.equal(diffWord(-1, '곳'), '-1곳');
   assert.equal(diffWord(0, '일'), '같아요');

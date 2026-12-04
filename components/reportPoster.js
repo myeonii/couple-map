@@ -48,24 +48,6 @@ export async function drawReport(r, m) {
       text(fit(t, `13px ${SANS}`, BW - 14), x + 14, y + 14, `13px ${SANS}`, INK);
     },
   });
-  // 지난달과 비교 2×2 칸: 이름 / 숫자 + 늘면 주황·줄면 파랑
-  const compareGrid = (list) => {
-    const cw = (BW - 8) / 2, ch = 50, rowsN = Math.ceil(list.length / 2);
-    return {
-      h: rowsN * (ch + 8) - 8,
-      draw: (x, y) => list.forEach((c, i) => {
-        const cx = x + (i % 2) * (cw + 8), cy = y + Math.floor(i / 2) * (ch + 8);
-        rr(g, cx, cy, cw, ch, 10); g.fillStyle = '#faf7f5'; g.fill();
-        text(c.label, cx + 12, cy + 18, `11.5px ${SANS}`, SUB);
-        const v = `${c.now}`;
-        text(v, cx + 12, cy + 40, `800 17px ${SANS}`);
-        const vw = width(v, `800 17px ${SANS}`);
-        text(c.unit, cx + 13 + vw, cy + 40, `600 11px ${SANS}`, SUB);
-        const d = c.diff === 0 ? '그대로' : diffWord(c.diff, '');
-        text(d, cx + 18 + vw + width(c.unit, `600 11px ${SANS}`), cy + 40, `700 12px ${SANS}`, c.diff > 0 ? POINT : c.diff < 0 ? '#228be6' : SUB);
-      }),
-    };
-  };
   const kv = (k, v) => ({
     h: 22,
     draw: (x, y) => {
@@ -184,75 +166,78 @@ export async function drawReport(r, m) {
   const section = (t) => blocks.push({ h: 32, draw: (y) => text(t, PAD + 2, y + 22, `800 15px ${SANS}`, '#6b625b') });
 
   // 맨 위 숫자 네 칸
-  const nums = [['함께한 날', r.days, '일'], ['만난 날', r.met, '일'], ['다녀온 곳', r.places, '곳'], ['해본 위시', r.wishes, '개']];
+  // 월별이면 숫자 아래 '지난달 +2' (늘면 주황 · 줄면 파랑)
+  const nums = [['함께한 날', r.days, '일', 'days'], ['만난 날', r.met, '일', 'met'], ['다녀온 곳', r.places, '곳', 'places'], ['해본 위시', r.wishes, '개', 'wishes']];
+  const cmp = (key) => r.compare?.find((c) => c.key === key);
+  const NH = r.compare?.length ? 92 : 74;
   blocks.push({
-    h: 84,
+    h: NH + 10,
     draw: (y) => {
-      rr(g, PAD, y, CW, 74, 14); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = LINE; g.lineWidth = 1; g.stroke();
+      rr(g, PAD, y, CW, NH, 14); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = LINE; g.lineWidth = 1; g.stroke();
       const cw = CW / nums.length;
-      nums.forEach(([k, v, u], i) => {
+      nums.forEach(([k, v, u, key], i) => {
         const cx = PAD + cw * i + cw / 2;
-        if (i) { g.fillStyle = LINE; g.fillRect(PAD + cw * i, y + 18, 1, 38); }
+        if (i) { g.fillStyle = LINE; g.fillRect(PAD + cw * i, y + 18, 1, NH - 36); }
         g.font = `800 22px ${SANS}`; const vw = g.measureText(`${v}`).width;
         g.font = `600 11px ${SANS}`; const uw = g.measureText(u).width;
         text(`${v}`, cx - (vw + uw + 2) / 2, y + 36, `800 22px ${SANS}`, i === 0 ? POINT : INK);
         text(u, cx - (vw + uw + 2) / 2 + vw + 2, y + 36, `600 11px ${SANS}`, SUB);
         text(k, cx, y + 58, `12px ${SANS}`, SUB, 'center');
+        const c = cmp(key);
+        if (c) text(`지난달 ${c.diff === 0 ? '그대로' : diffWord(c.diff, '')}`, cx, y + 76, `700 11px ${SANS}`, c.diff > 0 ? POINT : c.diff < 0 ? '#228be6' : '#b3a79c', 'center');
       });
     },
   });
 
   // 만남
-  if (r.days > 0 || r.gaps || r.restDays || r.compare?.length) section('💕 만남');
-  if (r.days > 0 || r.compare?.length) {
+  if (r.days > 0 || r.gaps || r.restDays) section('만남');
+  if (r.days > 0) {
     // 월별이면 그 달 달력 + 아래 지난달과 비교 ('OO요일파'·'제일 자주 만난 달'은 월별엔 뜻이 없어서 뺌)
     const tail = r.month ? '' : [r.peakMonth && `제일 자주 만난 달은 ${r.peakMonth}월`, r.topWeekday != null && `${WEEK[r.topWeekday]}요일파`].filter(Boolean).join(' · ');
-    card('📅 언제 만났을까', [
+    card('언제 만났을까', [
       r.days > 0 && (r.month ? monthCal(r.month, r.dates, r.metDates) : bars(r.months, r.peakMonth ? r.peakMonth - 1 : -1)),
       r.days > 0 && !r.month && weekDots(r.weekdays, r.topWeekday ?? -1), // 월별은 달력 칸이 이미 요일별
       tail && line(tail),
-      r.compare?.length && line('지난달과 비교', SUB),
-      r.compare?.length && compareGrid(r.compare),
     ]);
   }
   if (r.gaps) {
     const lg = r.gaps.longest && r.gaps.longest.days > 1 ? r.gaps.longest : null;
-    card('⏱️ 만남 간격', [kv('평균', `${r.gaps.avg}일마다`), lg && kv('제일 오래 못 본 날', `${lg.days}일 (${dot(lg.from)}~${dot(lg.to)})`)]);
+    card('만남 간격', [kv('평균', `${r.gaps.avg}일마다`), lg && kv('제일 오래 못 본 날', `${lg.days}일 (${dot(lg.from)}~${dot(lg.to)})`)]);
   }
-  if (r.restDays) card('🛋️ 둘 다 쉬는 날', [progress(r.restDays.met, r.restDays.total, '일 만났어요')]);
+  if (r.restDays) card('둘 다 쉬는 날', [progress(r.restDays.met, r.restDays.total, '일 만났어요')]);
 
   // 장소
-  if (r.themes.length || r.regions || r.areas.length || r.bestRated.length || r.regulars.length || r.backlog) section('📍 장소');
-  if (r.backlog) card('💭 가고 싶은 곳', [progress(r.backlog.visited, r.backlog.total, '곳 가 봤어요')]);
+  if (r.themes.length || r.regions || r.areas.length || r.bestRated.length || r.regulars.length || r.backlog) section('장소');
+  if (r.backlog) card('가고 싶은 곳', [progress(r.backlog.visited, r.backlog.total, '곳 가 봤어요')]);
   if (r.tasteMix.length) {
-    card('🍽️ 우리 취향', [
+    card('우리 취향', [
       stack(r.tasteMix.map((t) => ({ label: tasteLabel(t), ratio: t.ratio, color: tasteColor(t) })), r.tasteRest),
       r.taste && line(`우리는 ${r.taste}파`, INK),
     ]);
   }
   if (r.regions) {
     const f = r.regions.farthest;
-    card('🗺️ 가 본 지역', [kv('시·도', `${r.regions.sidos}곳`), kv('구·시·군', `${r.regions.sigungus}곳`), f && kv('제일 멀리', `${f.place.name} ${Math.round(f.km)}km`)]);
+    card('가 본 지역', [kv('시·도', `${r.regions.sidos}곳`), kv('구·시·군', `${r.regions.sigungus}곳`), f && kv('제일 멀리', `${f.place.name} ${Math.round(f.km)}km`)]);
   }
-  if (r.areas.length) card('📍 자주 간 동네', [rows(r.areas.map((a) => [a.key, `${a.count}번`]))]);
+  if (r.areas.length) card('자주 간 동네', [rows(r.areas.map((a) => [a.key, `${a.count}번`]))]);
   if (r.bestRated.length) {
-    card(`⭐ 맛집 별점 TOP${r.avgRating != null ? ` · 평균 ${r.avgRating.toFixed(1)}` : ''}`, [rows(r.bestRated.map((b) => [b.place.name, `★ ${b.rating.toFixed(1)}`]))]);
+    card(`맛집 별점 TOP${r.avgRating != null ? ` · 평균 ${r.avgRating.toFixed(1)}` : ''}`, [rows(r.bestRated.map((b) => [b.place.name, `★ ${b.rating.toFixed(1)}`]))]);
   }
-  if (r.regulars.length) card('🔁 우리 단골', [rows(r.regulars.map((x) => [x.place.name, `${x.count}번`]))]);
+  if (r.regulars.length) card('우리 단골', [rows(r.regulars.map((x) => [x.place.name, `${x.count}번`]))]);
 
   // 위시
   const tagCard = (title, t, doneWord) => card(title, [
     stack(t.top.map((x, i) => ({ label: `#${x.tag}`, ratio: x.ratio, color: TAG_COLORS[i] })), t.rest),
     t.mostDone && line(`제일 많이 ${doneWord} 건 #${t.mostDone}`, INK),
   ]);
-  if (r.wishRate || r.wishTags || r.watchRate || r.watchTags || r.monthWishes?.length) section('🌱 위시');
+  if (r.wishRate || r.wishTags || r.watchRate || r.watchTags || r.monthWishes?.length) section('위시');
   if (r.monthWishes?.length) { // 월별: 그 달에 해본 것·본 것
     card(`이 달 해본 것 · ${r.monthWishes.length}개`, r.monthWishes.map((w) => dotLine(wishLine(w.content), w.kind === 'watch' ? '#0ca678' : '#7048e8')));
   }
-  if (r.wishRate) card('🎯 할 것 달성', [progress(r.wishRate.done, r.wishRate.total, '개 해 봤어요')]);
-  if (r.wishTags) tagCard('🏷️ 할 것 취향', r.wishTags, '해 본');
-  if (r.watchRate) card('🎬 같이 본 것', [progress(r.watchRate.done, r.watchRate.total, '편 봤어요')]);
-  if (r.watchTags) tagCard('🍿 볼 것 취향', r.watchTags, '본');
+  if (r.wishRate) card('할 것 달성', [progress(r.wishRate.done, r.wishRate.total, '개 해 봤어요')]);
+  if (r.wishTags) tagCard('할 것 취향', r.wishTags, '해 본');
+  if (r.watchRate) card('같이 본 것', [progress(r.watchRate.done, r.watchRate.total, '편 봤어요')]);
+  if (r.watchTags) tagCard('볼 것 취향', r.watchTags, '본');
 
   // ── 높이 재고 그리기 ──
   const HEAD = 104, FOOT = 46;

@@ -92,7 +92,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
     // '지금까지' 기준 카드(가고 싶은 곳·할 것 달성·같이 본 것·위시 취향)는 매달 같아서, 취향은 한 달치론 적어서 뺌
     // 대신 그 달에 해본 것·본 것 목록 (monthWishes)
     return {
-      ...r, month: year, peakMonth: null, compare: monthCompare({ ...r, newPlaces: newPlacesIn(all, year) }, { ...buildReport(inYear(all, prevMonthKey(year))), newPlaces: newPlacesIn(all, prevMonthKey(year)) }),
+      ...r, month: year, peakMonth: null, compare: monthCompare(r, buildReport(inYear(all, prevMonthKey(year)))), newPlaces: newPlacesIn(all, year),
       backlog: null, tasteMix: [], tasteRest: 0, taste: null, themes: [],
       wishRate: null, wishTags: null, watchRate: null, watchTags: null,
       monthWishes: items.filter((i) => i.kind === 'wish').map((i) => i.wish),
@@ -154,13 +154,16 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
             <div className="mem-hero">
               <div className="mem-hero-title">{heroTitle}</div>
               {/* 만난 날 = 캘린더 하트 찍은 날 수. 숫자를 누르면 그 내용으로: 만난 날 → 캘린더, 다녀온 곳 → 목록 '다녀온 곳', 위시 → 위시 '해본 것' */}
+              {/* 월별 리포트면 숫자 아래에 지난달과 비교 (늘면 주황 · 줄면 파랑) + 방문 아래 '새로 간 곳' */}
               <div className="mem-stats">
-                <button onClick={() => onOpenCalendar()}><b>{s.days}<small>일</small></b><span>데이트</span></button>
+                <button onClick={() => onOpenCalendar()}><b>{s.days}<small>일</small></b><span>데이트</span>{statDiff(rep, 'met')}</button>
                 <button onClick={onOpenVisited}>
                   <b>{s.places}<small>곳</small></b><span>방문</span>
                   {s.visits > s.places && <span className="mem-stat-sub">또 간 것까지 {s.visits}번</span>}
+                  {rep?.month && rep.newPlaces > 0 && <span className="mem-stat-sub">새로 간 곳 {rep.newPlaces}곳</span>}
+                  {statDiff(rep, 'places')}
                 </button>
-                <button onClick={onOpenDoneWishes}><b>{s.wishes}<small>개</small></b><span>위시달성</span></button>
+                <button onClick={onOpenDoneWishes}><b>{s.wishes}<small>개</small></b><span>위시달성</span>{statDiff(rep, 'wishes')}</button>
               </div>
               {!rep && (s.best || s.topArea) && (
                 <div className="mem-facts">
@@ -395,6 +398,13 @@ function Progress({ done, total }) {
   );
 }
 
+// 월별 리포트 위 요약 카드 숫자 아래 '지난달 +2' (지난달 기록이 없으면 안 띄움)
+function statDiff(rep, key) {
+  const c = rep?.compare?.find((x) => x.key === key);
+  if (!c) return null;
+  return <span className={`mem-stat-diff ${c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}`}>지난달 {c.diff === 0 ? '그대로' : diffWord(c.diff, '')}</span>;
+}
+
 // 이번 달 리포트 '언제 만났을까': 이번 달 달력 (하트 찍은 날 진하게, 그 밖에 함께한 날 옅게)
 function MonthDots({ ym, dates, metDates }) {
   const [y, m] = ym.split('-').map(Number);
@@ -441,41 +451,22 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
       {/* 만남 → 장소 → 위시 순으로 묶어서, 묶음마다 작은 제목 */}
       {/* 만남 → 장소 → 위시 묶음 */}
       <div className="rep-group rep-g-meet">
-      {(r.days > 0 || r.gaps || r.restDays || r.compare?.length > 0) && <div className="rep-sec">💕 만남</div>}
-      {(r.days > 0 || r.compare?.length > 0) && (
+      {(r.days > 0 || r.gaps || r.restDays) && <div className="rep-sec">만남</div>}
+      {r.days > 0 && (
         <div className="rep-card">
-          {/* 한 카드에: 달마다는 막대(월별이면 그 달 달력 + 아래 지난달과 비교), 요일은 진하기로 보여 주는 동그라미 줄 */}
-          <div className="rep-k">📅 언제 만났을까</div>
-          {r.days > 0 && <>
-            {r.month ? <MonthDots ym={r.month} dates={r.dates} metDates={r.metDates} />
-              : <Bars values={r.months} labels={MONTH_SHORT} peak={r.peakMonth ? r.peakMonth - 1 : -1} />}
-            {/* 요일 줄은 월별엔 안 띄움 (달력 칸이 이미 요일별) */}
-            {!r.month && <WeekDots values={r.weekdays} peak={r.topWeekday ?? -1} />}
-          </>}
+          {/* 한 카드에: 달마다는 막대(월별이면 그 달 달력), 요일은 진하기로 보여 주는 동그라미 줄. 지난달과 비교는 위 요약 카드 숫자 아래 */}
+          <div className="rep-k">언제 만났을까</div>
+          {r.month ? <MonthDots ym={r.month} dates={r.dates} metDates={r.metDates} />
+            : <Bars values={r.months} labels={MONTH_SHORT} peak={r.peakMonth ? r.peakMonth - 1 : -1} />}
+          {/* 요일 줄은 월별엔 안 띄움 (달력 칸이 이미 요일별) */}
+          {!r.month && <WeekDots values={r.weekdays} peak={r.topWeekday ?? -1} />}
           {/* 'OO요일파'·'제일 자주 만난 달'은 1년 넘게 모아야 뜻이 있어서 월별엔 안 띄움 */}
           {!r.month && (r.peakMonth || r.topWeekday != null) && (
             <p className="rep-line">
               {r.peakMonth && <>제일 자주 만난 달은 <b>{r.peakMonth}월</b></>}
               {r.peakMonth && r.topWeekday != null && ', '}
-              {r.topWeekday != null && <>우리는 <b>{WEEK[r.topWeekday]}요일파</b> 🙌</>}
+              {r.topWeekday != null && <>우리는 <b>{WEEK[r.topWeekday]}요일파</b></>}
             </p>
-          )}
-          {r.compare?.length > 0 && (
-            // 지난달과 비교: 2×2 작은 칸 (이름 / 숫자 + 늘어난 만큼 주황 · 줄어든 만큼 파랑)
-            <div className="rep-compare">
-              <div className="rep-compare-k">지난달과 비교</div>
-              <div className="rep-compare-grid">
-                {r.compare.map((c) => (
-                  <div key={c.key} className="rep-cmp">
-                    <span className="rep-cmp-k">{c.label}</span>
-                    <span className="rep-cmp-v">
-                      <b>{c.now}<small>{c.unit}</small></b>
-                      <span className={`rep-diff ${c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}`}>{c.diff === 0 ? '그대로' : diffWord(c.diff, '')}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
         </div>
       )}
@@ -485,7 +476,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
         <div className="rep-pair">
           {r.gaps && (
             <div className="rep-card">
-              <div className="rep-k">⏱️ 만남 간격</div>
+              <div className="rep-k">만남 간격</div>
               <div className="rep-big"><b>{r.gaps.avg}</b>일마다</div>
               {r.gaps.longest && r.gaps.longest.days > 1 && (
                 <button className="rep-far" onClick={() => onOpenDay(r.gaps.longest.to)}>
@@ -497,9 +488,9 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
           )}
           {r.restDays && (
             <div className="rep-card">
-              <div className="rep-k">🛋️ 둘 다 쉬는 날</div>
+              <div className="rep-k">둘 다 쉬는 날</div>
               <Progress done={r.restDays.met} total={r.restDays.total} />
-              <p className="rep-line"><b>{r.restDays.met}</b>/{r.restDays.total}일 만났어요{r.restDays.met === r.restDays.total ? ' 💕' : ''}</p>
+              <p className="rep-line"><b>{r.restDays.met}</b>/{r.restDays.total}일 만났어요</p>
             </div>
           )}
         </div>
@@ -507,7 +498,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
 
       </div>
       <div className="rep-group rep-g-place">
-      {(r.themes.length > 0 || r.regions || r.areas.length > 0 || r.bestRated.length > 0 || r.regulars.length > 0 || r.backlog) && <div className="rep-sec">📍 장소</div>}
+      {(r.themes.length > 0 || r.regions || r.areas.length > 0 || r.bestRated.length > 0 || r.regulars.length > 0 || r.backlog) && <div className="rep-sec">장소</div>}
       {(r.backlog || r.tasteMix.length > 0) && (() => {
         // 가고 싶은 곳 → 우리 취향 (위아래, 한 줄씩 다)
         // 취향: 음식점은 종류(한식·일식…)로 쪼개서 → 음식점 한 색으로 몰리지 않게
@@ -518,14 +509,14 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
             {r.backlog && (
               // 가고 싶은 곳 소화율 (연도 상관없이 지금까지)
               <div className="rep-card">
-                <div className="rep-k">💭 가고 싶은 곳</div>
+                <div className="rep-k">가고 싶은 곳</div>
                 <Progress done={r.backlog.visited} total={r.backlog.total} />
                 <p className="rep-line"><b>{r.backlog.visited}</b>/{r.backlog.total}곳 가 봤어요</p>
               </div>
             )}
             {shown.length > 0 && (
               <div className="rep-card">
-                <div className="rep-k">🍽️ 우리 취향</div>
+                <div className="rep-k">우리 취향</div>
                 <div className="rep-stack">
                   {shown.map((t) => <span key={t.key} style={{ flexGrow: t.ratio, background: tasteColor(t) }} />)}
                   {rest > 0 && <span style={{ flexGrow: rest, background: '#ddd6d2' }} />}
@@ -536,7 +527,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
                   ))}
                   {rest > 0.005 && <span><i style={{ background: '#ddd6d2' }} />그 밖 {Math.round(rest * 100)}%</span>}
                 </div>
-                {r.taste && <p className="rep-line">우리는 <b>{r.taste}파</b> 🙌</p>}
+                {r.taste && <p className="rep-line">우리는 <b>{r.taste}파</b></p>}
               </div>
             )}
           </>
@@ -548,7 +539,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
         <div className="rep-pair">
           {r.regions && (
             <div className="rep-card">
-              <div className="rep-k">🗺️ 가 본 지역</div>
+              <div className="rep-k">가 본 지역</div>
               <div className="rep-big"><b>{r.regions.sidos}</b>개 시·도</div>
               <div className="rep-big"><b>{r.regions.sigungus}</b>개 구·시·군</div>
               {r.regions.farthest && (
@@ -560,7 +551,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
           )}
           {r.areas.length > 0 && (
             <div className="rep-card">
-              <div className="rep-k">📍 자주 간 동네</div>
+              <div className="rep-k">자주 간 동네</div>
               {r.areas.map((a, i) => (
                 <div key={a.key} className="rep-row compact">
                   <span className="rep-rank">{i + 1}</span>
@@ -575,7 +566,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
 
       {r.bestRated.length > 0 && (
         <div className="rep-card">
-          <div className="rep-k">⭐ 맛집 별점 TOP {r.avgRating != null && <em>평균 {r.avgRating.toFixed(1)}</em>}</div>
+          <div className="rep-k">맛집 별점 TOP {r.avgRating != null && <em>평균 {r.avgRating.toFixed(1)}</em>}</div>
           {r.bestRated.map((b, i) => (
             <button key={b.place.id} className="rep-row" onClick={() => onOpenPlace(b.place)}>
               <span className="rep-rank">{i + 1}</span>
@@ -588,7 +579,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
 
       {r.regulars.length > 0 && (
         <div className="rep-card">
-          <div className="rep-k">🔁 우리 단골</div>
+          <div className="rep-k">우리 단골</div>
           {r.regulars.map((x, i) => (
             <button key={x.place.id} className="rep-row" onClick={() => onOpenPlace(x.place)}>
               <span className="rep-rank">{i + 1}</span>
@@ -602,7 +593,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
 
       </div>
       <div className="rep-group rep-g-wish">
-      {(r.wishRate || r.wishTags || r.watchRate || r.watchTags || r.monthWishes?.length > 0) && <div className="rep-sec">🌱 위시</div>}
+      {(r.wishRate || r.wishTags || r.watchRate || r.watchTags || r.monthWishes?.length > 0) && <div className="rep-sec">위시</div>}
       {r.monthWishes?.length > 0 && (
         // 월별: 그 달에 해본 것·본 것 (아이콘은 타임라인과 같은 보라 배지 / 청록 TV)
         <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
@@ -620,12 +611,12 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
         <>
           {r.wishRate && (
             <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
-              <div className="rep-k">🎯 할 것 달성</div>
+              <div className="rep-k">할 것 달성</div>
               <Progress done={r.wishRate.done} total={r.wishRate.total} />
               <p className="rep-line"><b>{r.wishRate.done}</b>/{r.wishRate.total}개 해 봤어요</p>
             </button>
           )}
-          {r.wishTags && <TagTaste title="🏷️ 할 것 취향" t={r.wishTags} doneWord="해 본" />}
+          {r.wishTags && <TagTaste title="할 것 취향" t={r.wishTags} doneWord="해 본" />}
         </>
       )}
       {/* 볼 것(영화·드라마): 할 것 달성률엔 안 섞고 따로 같이 본 것 → 볼 것 취향 */}
@@ -633,12 +624,12 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
         <>
           {r.watchRate && (
             <div className="rep-card">
-              <div className="rep-k">🎬 같이 본 것</div>
+              <div className="rep-k">같이 본 것</div>
               <Progress done={r.watchRate.done} total={r.watchRate.total} />
               <p className="rep-line"><b>{r.watchRate.done}</b>/{r.watchRate.total}편 봤어요</p>
             </div>
           )}
-          {r.watchTags && <TagTaste title="🍿 볼 것 취향" t={r.watchTags} doneWord="본" />}
+          {r.watchTags && <TagTaste title="볼 것 취향" t={r.watchTags} doneWord="본" />}
         </>
       )}
       </div>

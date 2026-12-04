@@ -197,13 +197,8 @@ button.mem-fact { padding: 0; }
 }
 .mem-month-step button:disabled { opacity: .3; }
 
-/* 월별 '언제 만났을까' 카드 아래 지난달과 비교 */
-.rep-compare { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #eee6e1; }
-.rep-compare-k { font-size: 12.5px; font-weight: 700; color: var(--sub); margin-bottom: 2px; }
 
-.rep-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
-.rep-cmp { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; background: #faf7f5; }
-.rep-cmp-k { font-size: 12px; color: var(--sub); }
-.rep-cmp-v { display: flex; align-items: baseline; gap: 6px; }
-.rep-cmp-v b { font-size: 18px; font-weight: 800; }
-.rep-cmp-v b small { font-size: 12px; font-weight: 600; margin-left: 1px; }
+/* 월별 리포트: 위 요약 카드 숫자 아래 '지난달 +2' (늘면 주황 · 줄면 파랑) */
+.mem-stats .mem-stat-diff { font-size: 11.5px; font-weight: 700; color: #b0a39d; }
+.mem-stats .mem-stat-diff.up { color: #ff7a59; }
+.mem-stats .mem-stat-diff.down { color: #228be6; }
