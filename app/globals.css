@@ -1023,13 +1023,11 @@ html.kb-open .backdrop { bottom: 0; }
 .wish-ico .ico { width: 14px; height: 14px; stroke-width: 2.2; }
 
 /* 지도 '뽑기방' 버튼(내 위치 ◎ 왼쪽). 뽑기방 핀은 우리 핀(.pin)과 같은 모양·색만 분홍(MapView CLAW_COLOR) */
-/* 뽑기방 핀은 고르기 전엔 늘(가까이 봐도) 이름표 없는 작은 동그라미 — 많이 뜨면 우리 핀을 덮어 지저분해서.
-   누르면(.on) 우리 핀처럼 이름표 달린 큰 물방울로 */
-.pin.claw:not(.on) { transform: translateY(15px); }
+/* 뽑기방 핀은 고르기 전엔 이름표 없이 물방울만 (많이 뜨면 이름표가 지저분해서). 누르면(.on) 이름표도 */
 .pin.claw:not(.on) .label { display: none; }
-.pin.claw:not(.on) .bubble { width: 20px; height: 20px; border-radius: 50%; transform: none; border-width: 2px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
-.pin.claw:not(.on) .bubble span { transform: none; }
-.pin.claw:not(.on) .bubble svg { width: 12px; height: 12px; }
+/* 카드가 떠 있을 땐 ◎처럼 카드 위로 (◎ 왼쪽). PC 오른쪽 칸일 땐 칸 왼쪽 ◎ 옆 */
+.map-card .peek-card .fab-claw { right: 62px; bottom: calc(100% + 14px); }
+@media (min-width: 900px) { .map-card .side-panel .fab-claw { right: calc(100% + 66px); bottom: 10px; } }
 /* 뽑기방을 켜 둔 동안 우리 핀은 흐리게 (고른 핀은 그대로) */
 .map.claw-on .pin:not(.claw):not(.on) { opacity: .4; }
 .pin { transition: opacity .2s; }

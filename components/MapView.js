@@ -552,6 +552,20 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   const nearScroll = useRef(null);
   useEffect(() => { nearScroll.current?.scrollTo({ left: 0, behavior: 'smooth' }); }, [peekId]);
 
+  // 내 위치 ◎ + 그 왼쪽 뽑기방 버튼: 미니 카드·묶음 목록·상세 칸이 떠 있어도 같이 따라다님
+  // (예전엔 카드가 뜨면 뽑기방 버튼이 숨어서 켜 둔 걸 끌 수가 없었음)
+  const clawOn = !!claw && claw !== 'busy';
+  const locBtns = (
+    <>
+      <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+      <button className={`fab-claw ${clawOn ? 'on' : ''}`} onClick={toggleClaw} disabled={claw === 'busy'}
+        aria-pressed={clawOn} aria-label="근처 뽑기방 보기">
+        <ClawIcon size={16} color={clawOn ? '#fff' : CLAW_COLOR} />
+        {claw === 'busy' ? '찾는 중…' : clawOn ? <>뽑기방 {claw.length} <span className="fab-claw-x">✕</span></> : '뽑기방'}
+      </button>
+    </>
+  );
+
   return (
     <div className="screen home-screen">
       {header}
@@ -582,21 +596,14 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
             이 화면엔 고른 곳이 없어요 · <b>다 보기 ›</b>
           </button>
         )}
-        {!peek && !clusterPlaces.length && !clawPick && <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>}
-        {!peek && !clusterPlaces.length && !clawPick && (
-          <button className={`fab-claw ${claw && claw !== 'busy' ? 'on' : ''}`} onClick={toggleClaw} disabled={claw === 'busy'}
-            aria-pressed={!!claw && claw !== 'busy'} aria-label="근처 뽑기방 보기">
-            <ClawIcon size={16} color={claw && claw !== 'busy' ? '#fff' : CLAW_COLOR} />
-            {claw === 'busy' ? '찾는 중…' : claw ? <>뽑기방 {claw.length} <span className="fab-claw-x">✕</span></> : '뽑기방'}
-          </button>
-        )}
+        {!peek && !clusterPlaces.length && !clawPick && locBtns}
         {clawPick && !peek && (() => {
           const d = clawPick;
           const from = myPos.current;
           const km = from ? distanceKm(from.lat, from.lng, Number(d.y), Number(d.x)) : null;
           return (
             <div className="peek-card">
-              <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+              {locBtns}
               <div className="peek-top">
                 <span className="em" style={{ background: CLAW_COLOR + '22' }}><ClawIcon size={20} color={CLAW_COLOR} /></span>
                 <div className="body">
@@ -616,7 +623,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         })()}
         {!peek && clusterPlaces.length > 0 && (
           <div className="peek-card cluster-card side-panel">
-            <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+            {locBtns}
             <button className="peek-x cluster-x" onClick={() => setClusterIds(null)} aria-label="닫기">✕</button>
             <div className="cluster-head">이 근처 {clusterPlaces.length}곳</div>
             <div className="cluster-list">
@@ -633,7 +640,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
         )}
         {peek && wide && (
           <div className="peek-card side-panel detail-panel">
-            <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+            {locBtns}
             <DetailSheet key={`panel-${peek.id}`} panel place={peek} members={members}
               visits={visitsOf(peek.id)} visitsReady={visitsReady}
               onClose={() => setPeekId(null)} onChanged={onChanged} onVisit={onVisit}
@@ -649,7 +656,7 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
           return (
             <div className="peek-card">
               {/* 미니 카드가 떠 있을 땐 내 위치 버튼을 카드 바로 위로 올림 */}
-              <button className="fab-loc" onClick={locate} aria-label="내 위치">◎</button>
+              {locBtns}
               <div className="peek-top">
                 <span className="em" style={{ background: t.color + '22' }}><ThemeIcon theme={peek.theme} size={20} /></span>
                 <div className="body">
