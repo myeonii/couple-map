@@ -166,7 +166,7 @@ export async function drawReport(r, m) {
   const section = (t) => blocks.push({ h: 32, draw: (y) => text(t, PAD + 2, y + 22, `800 15px ${SANS}`, '#6b625b') });
 
   // 맨 위 숫자 네 칸
-  // 월별이면 숫자 아래 '지난달 +2' (늘면 주황 · 줄면 파랑)
+  // 월별이면 숫자 아래 '지난달 대비 +2'
   const nums = [['함께한 날', r.days, '일', 'days'], ['만난 날', r.met, '일', 'met'], ['다녀온 곳', r.places, '곳', 'places'], ['해본 위시', r.wishes, '개', 'wishes']];
   const cmp = (key) => r.compare?.find((c) => c.key === key);
   const NH = r.compare?.length ? 92 : 74;
@@ -184,7 +184,12 @@ export async function drawReport(r, m) {
         text(u, cx - (vw + uw + 2) / 2 + vw + 2, y + 36, `600 11px ${SANS}`, SUB);
         text(k, cx, y + 58, `12px ${SANS}`, SUB, 'center');
         const c = cmp(key);
-        if (c) text(`지난달 ${c.diff === 0 ? '그대로' : diffWord(c.diff, '')}`, cx, y + 76, `700 11px ${SANS}`, c.diff > 0 ? POINT : c.diff < 0 ? '#228be6' : '#b3a79c', 'center');
+        if (c) { // '지난달 대비'는 회색, 숫자만 연한 빨강(늘면)·연한 파랑(줄면)
+          const lab = '지난달 대비 ', d = c.diff === 0 ? '그대로' : diffWord(c.diff, '');
+          const lw = width(lab, `11px ${SANS}`), dw = width(d, `700 11px ${SANS}`), x0 = cx - (lw + dw) / 2;
+          text(lab, x0, y + 76, `11px ${SANS}`, '#b3a79c');
+          text(d, x0 + lw, y + 76, `700 11px ${SANS}`, c.diff > 0 ? '#ff8787' : c.diff < 0 ? '#74c0fc' : '#b3a79c');
+        }
       });
     },
   });

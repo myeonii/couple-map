@@ -198,7 +198,8 @@ button.mem-fact { padding: 0; }
 .mem-month-step button:disabled { opacity: .3; }
 
 
-/* 월별 리포트: 위 요약 카드 숫자 아래 '지난달 +2' (늘면 주황 · 줄면 파랑) */
-.mem-stats .mem-stat-diff { font-size: 11.5px; font-weight: 700; color: #b0a39d; }
-.mem-stats .mem-stat-diff.up { color: #ff7a59; }
-.mem-stats .mem-stat-diff.down { color: #228be6; }
+/* 월별 리포트: 위 요약 카드 숫자 아래 '지난달 대비 +2' (글자 회색 · 늘면 연한 빨강 · 줄면 연한 파랑) */
+.mem-stats .mem-stat-diff { font-size: 11.5px; color: #b0a39d; }
+.mem-stats .mem-stat-diff b { font-size: 11.5px; font-weight: 700; color: #b0a39d; letter-spacing: 0; }
+.mem-stats .mem-stat-diff b.up { color: #ff8787; }
+.mem-stats .mem-stat-diff b.down { color: #74c0fc; }

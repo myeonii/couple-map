@@ -5,7 +5,7 @@ import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
 import { bothOffDays, addDays, weekday, monthGrid } from '@/lib/calendar';
 import { readLastPos } from './lastPos';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, newPlacesIn, diffWord, prevMonthKey, nextMonthKey, monthEnd } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, diffWord, prevMonthKey, nextMonthKey, monthEnd } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
@@ -62,7 +62,14 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   const [picked, setPicked] = useState(null); // null = 올해 기록이 있으면 올해, 없으면 전체 / 'YYYY-MM' = 월별(리포트에서만)
   const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
   // '월별'은 리포트 칩이라 타임라인으로 돌아가면 기본(올해)으로
-  const year = (picked && (report || picked.length !== 7) ? picked : null) ?? (years.includes(thisYear) ? thisYear : 'all');
+  // 기본: 타임라인은 올해(없으면 전체). 리포트도 올해지만 1~2월이거나 올해 함께한 날이 5일 안 되면 전체 (연초엔 올해가 텅 비어서)
+  const thinYear = useMemo(() => {
+    if (+today.slice(5, 7) <= 2) return true;
+    const ds = new Set(inYear(all, thisYear).filter((i) => i.date && !i.approx && i.kind !== 'ticket').map((i) => i.date));
+    return ds.size < 5;
+  }, [all, thisYear, today]);
+  const defaultYear = !years.includes(thisYear) || (report && thinYear) ? 'all' : thisYear;
+  const year = (picked && (report || picked.length !== 7) ? picked : null) ?? defaultYear;
   const isMonth = year.length === 7;
   const items = inYear(all, year);
   const s = summarize(items);
@@ -92,7 +99,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
     // '지금까지' 기준 카드(가고 싶은 곳·할 것 달성·같이 본 것·위시 취향)는 매달 같아서, 취향은 한 달치론 적어서 뺌
     // 대신 그 달에 해본 것·본 것 목록 (monthWishes)
     return {
-      ...r, month: year, peakMonth: null, compare: monthCompare(r, buildReport(inYear(all, prevMonthKey(year)))), newPlaces: newPlacesIn(all, year),
+      ...r, month: year, peakMonth: null, compare: monthCompare(r, buildReport(inYear(all, prevMonthKey(year)))),
       backlog: null, tasteMix: [], tasteRest: 0, taste: null, themes: [],
       wishRate: null, wishTags: null, watchRate: null, watchTags: null,
       monthWishes: items.filter((i) => i.kind === 'wish').map((i) => i.wish),
@@ -104,7 +111,8 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   // 월별 칩을 처음 누르면: 이번 달에 기록이 있으면 이번 달, 없으면(월초) 지난달
   const firstMonth = all.reduce((m, i) => (i.date && (!m || i.date < m) ? i.date : m), null)?.slice(0, 7) || thisMonth;
   const monthStart = inYear(all, thisMonth).length ? thisMonth : prevMonthKey(thisMonth);
-  const yearChips = [...(report ? [[isMonth ? year : monthStart, '월별']] : []), ...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체']];
+  // '월별'은 리포트일 때만 맨 뒤에 (리포트를 켜고 꺼도 기존 칩 자리가 안 밀리게)
+  const yearChips = [...years.map((y) => [y, y === thisYear ? '올해' : `${y}`]), ['all', '전체'], ...(report ? [[isMonth ? year : monthStart, '월별']] : [])];
 
   return (
     <div className="screen">
@@ -154,13 +162,12 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
             <div className="mem-hero">
               <div className="mem-hero-title">{heroTitle}</div>
               {/* 만난 날 = 캘린더 하트 찍은 날 수. 숫자를 누르면 그 내용으로: 만난 날 → 캘린더, 다녀온 곳 → 목록 '다녀온 곳', 위시 → 위시 '해본 것' */}
-              {/* 월별 리포트면 숫자 아래에 지난달과 비교 (늘면 주황 · 줄면 파랑) + 방문 아래 '새로 간 곳' */}
+              {/* 월별 리포트면 숫자 아래에 '지난달 대비 +2' (글자는 회색, 늘면 연한 빨강 · 줄면 연한 파랑) */}
               <div className="mem-stats">
                 <button onClick={() => onOpenCalendar()}><b>{s.days}<small>일</small></b><span>데이트</span>{statDiff(rep, 'met')}</button>
                 <button onClick={onOpenVisited}>
                   <b>{s.places}<small>곳</small></b><span>방문</span>
                   {s.visits > s.places && <span className="mem-stat-sub">또 간 것까지 {s.visits}번</span>}
-                  {rep?.month && rep.newPlaces > 0 && <span className="mem-stat-sub">새로 간 곳 {rep.newPlaces}곳</span>}
                   {statDiff(rep, 'places')}
                 </button>
                 <button onClick={onOpenDoneWishes}><b>{s.wishes}<small>개</small></b><span>위시달성</span>{statDiff(rep, 'wishes')}</button>
@@ -398,11 +405,15 @@ function Progress({ done, total }) {
   );
 }
 
-// 월별 리포트 위 요약 카드 숫자 아래 '지난달 +2' (지난달 기록이 없으면 안 띄움)
+// 월별 리포트 위 요약 카드 숫자 아래 '지난달 대비 +2' (지난달 기록이 없으면 안 띄움)
 function statDiff(rep, key) {
   const c = rep?.compare?.find((x) => x.key === key);
   if (!c) return null;
-  return <span className={`mem-stat-diff ${c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}`}>지난달 {c.diff === 0 ? '그대로' : diffWord(c.diff, '')}</span>;
+  return (
+    <span className="mem-stat-diff">
+      지난달 대비 <b className={c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}>{c.diff === 0 ? '그대로' : diffWord(c.diff, '')}</b>
+    </span>
+  );
 }
 
 // 이번 달 리포트 '언제 만났을까': 이번 달 달력 (하트 찍은 날 진하게, 그 밖에 함께한 날 옅게)
