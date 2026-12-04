@@ -110,8 +110,11 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     const b = peekId && pinNodes.current.get(peekId);
     if (b) { b.node.classList.add('on'); b.ov.setZIndex(100); } // 고른 핀을 다른 핀들 위로
     peekIdRef.current = peekId;
-    if (peekId) setClawPick(null); // 우리 핀을 고르면 뽑기방 고른 것은 풀림
+    // 우리 핀(음식점 등)을 고르면 뽑기방 보기는 꺼짐 (핀·버튼 상태 다 풀림)
+    if (peekId && clawCenter.current) clearClaw();
   }, [peekId]);
+  // 우리 묶음을 눌러 목록이 떠도 마찬가지
+  useEffect(() => { if (clusterIds && clawCenter.current) clearClaw(); /* eslint-disable-next-line */ }, [clusterIds]);
 
   // 뽑기방을 켜 두면 우리 핀은 흐리게 (뽑기방이 눈에 들어오게. 고른 우리 핀은 그대로) → CSS .map.claw-on
   useEffect(() => { el.current?.classList.toggle('claw-on', !!claw && claw !== 'busy'); }, [claw]);
