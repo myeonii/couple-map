@@ -144,6 +144,15 @@ export default function ListView({ places, allPlaces, filters, setFilters, onSel
             </SelectChip>
           )}
           <div className="filter-right">
+            {/* 필터 초기화: 지역·정렬·완료·테마 중 하나라도 바꿨을 때만 (목록 탭을 다시 누른 것과 같음) */}
+            {(filtered || sort !== sorts[0] || themeOn) && (
+              <button className="fold-all-ico filter-reset" aria-label="필터 초기화" title="필터 초기화"
+                onClick={() => { setFilters(DEFAULT_FILTERS); if (themeOn) onClearTheme?.(); }}>
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" />
+                </svg>
+              </button>
+            )}
             {/* 모두 접기(지역별일 때만)를 앞에, 다녀온 곳은 맨 오른쪽 끝 */}
             {foldBtn}
             {/* 다녀온 곳을 켜면 정렬은 최근 다녀온 순, 끄면 가까운순으로 */}

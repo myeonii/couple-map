@@ -112,11 +112,11 @@ function NoteReplies({ couple, userId, members, replies, repliesOk, onChanged })
       ))}
       {repliesOk && (
         <div className="note-row" style={{ marginTop: 8 }}>
-          <input className="input" maxLength={REPLY_MAX} placeholder="답글 달기" value={text} enterKeyHint="send"
+          <input className="input" maxLength={REPLY_MAX} placeholder="답글 남기기" value={text} enterKeyHint="send"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
           <button className="btn dark note-save" disabled={busy || !text.trim()} onClick={send}>
-            {busy ? <span className="spinner" /> : '달기'}
+            {busy ? <span className="spinner" /> : '보내기'}
           </button>
         </div>
       )}
@@ -154,7 +154,7 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
       if (data && !data.length) await supabase.from('notes').insert({ couple_id: couple.id, body: v, note_at: at, created_by: couple.note_by || userId });
     } else if (v) await supabase.from('notes').insert({ couple_id: couple.id, body: v, note_at: at, created_by: userId });
     setBusy(false);
-    onSaved(!v ? '쪽지를 뗐어요' : editing ? '쪽지를 고쳤어요 📝' : '쪽지를 붙였어요 📝');
+    onSaved(!v ? '쪽지를 뗐어요' : editing ? '쪽지를 수정했어요 📝' : '쪽지를 붙였어요 📝');
   }
 
   return (
@@ -166,7 +166,7 @@ function NoteSheet({ couple, userId, writer, members, replies, repliesOk, onRepl
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy && text.trim() !== (couple.note || '')) save(text); } }}
           onChange={(e) => setText(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))} />
         <button className="btn primary note-save" disabled={busy || text.trim() === (couple.note || '')} onClick={() => save(text)}>
-          {busy ? <span className="spinner" /> : editing ? '고치기' : '붙이기'}
+          {busy ? <span className="spinner" /> : editing ? '수정' : '붙이기'}
         </button>
       </div>
       <div className="hint note-meta">

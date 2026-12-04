@@ -144,7 +144,8 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
               )}
             </div>
 
-            {rep ? <Report r={rep} onOpenPlace={onOpenPlace} onOpenDay={onOpenDay} onOpenDoneWishes={onOpenDoneWishes} /> : (<>
+            {rep ? <Report r={rep} onOpenPlace={onOpenPlace} onOpenDay={onOpenDay} onOpenDoneWishes={onOpenDoneWishes}
+              cover={{ year, thisYear, today, startedOn, names: members.map((m) => m.nickname).filter(Boolean) }} /> : (<>
             {(year === thisYear || year === 'all') && <Upcoming days={upcoming} onOpenDay={onOpenDay} />}
             {items.length === 0 && <div className="mem-none small">이 해에는 아직 기록이 없어요</div>}
             {months.slice(0, shown).map((g) => {
@@ -361,10 +362,10 @@ function Progress({ done, total }) {
 const FOOD_COLORS = { korean: '#ff7a59', chinese: '#e8590c', japanese: '#ffa94d', western: '#f783ac', asian: '#ffc078', bar: '#c2255c', snack: '#ffd43b', chicken: '#fab005', etc: '#ffb8a3' };
 const tasteColor = (t) => (t.food ? FOOD_COLORS[t.food] || FOOD_COLORS.etc : (THEMES[t.theme] || THEMES.etc).color);
 const TAG_COLORS = ['#f08a6c', '#f6b26b', '#8cc7a1', '#7fb3e0', '#b39ddb']; // 위시 취향 막대 색 (많은 순)
-// 위시 취향 카드 (반 칸): #태그 비율 막대 + 많은 순 3개만 이름, 나머지는 회색 '그 밖'으로 합침
+// 위시 취향 카드: #태그 비율 막대 + 많은 순 5개 이름, 나머지는 회색 '그 밖'
 function TagTaste({ title, t, doneWord }) {
-  const shown = t.top.slice(0, 3);
-  const rest = t.rest + t.top.slice(3).reduce((n, x) => n + x.ratio, 0);
+  const shown = t.top;
+  const rest = t.rest;
   return (
     <div className="rep-card">
       <div className="rep-k">{title}</div>
@@ -380,10 +381,40 @@ function TagTaste({ title, t, doneWord }) {
     </div>
   );
 }
-function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
+// 영수증 모양 리포트: 위 표지(OUR REPORT · 연도 · 둘 이름 · 기간) → 섹션마다 '── 💕 만남 ──' 구분선 → 카드는 흰 상자 대신 점선으로 나눔
+// → 맨 아래 TOTAL(함께한 날)·바코드. 위아래 가장자리는 영수증처럼 톱니
+const dot = (ymd) => ymd.replaceAll('-', '.');
+function ReceiptHead({ cover }) {
+  const { year, thisYear, today, names } = cover;
+  const period = year === 'all' ? (cover.startedOn ? `${dot(cover.startedOn)} – ${dot(today)}` : `~ ${dot(today)}`)
+    : `${year}.01.01 – ${year === thisYear ? dot(today) : `${year}.12.31`}`;
+  return (
+    <div className="rcpt-head">
+      <div className="rcpt-brand">OUR REPORT</div>
+      <div className="rcpt-year">{year === 'all' ? 'ALL TIME' : year}</div>
+      <div className="rcpt-names">{names.length ? names.join(' ♥ ') : '우리 둘'}</div>
+      <div className="rcpt-meta"><span>기간</span><span>{period}</span></div>
+      <div className="rcpt-meta"><span>발행</span><span>{dot(today)}</span></div>
+    </div>
+  );
+}
+function ReceiptFoot({ r, cover }) {
+  const since = cover.startedOn && cover.startedOn <= cover.today
+    ? Math.round((Date.parse(cover.today) - Date.parse(cover.startedOn)) / 86400000) + 1 : null;
+  return (
+    <div className="rcpt-foot">
+      <div className="rcpt-total"><span>TOTAL 함께한 날</span><b>{r.days}일</b></div>
+      {since && <div className="rcpt-meta"><span>사귄 지</span><span>D+{since}</span></div>}
+      <div className="rcpt-barcode" aria-hidden="true" />
+      <div className="rcpt-thanks">다음 장도 같이 채워요 💕</div>
+    </div>
+  );
+}
+function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
   return (
-    <div className="rep">
+    <div className="rep receipt">
+      {cover && <ReceiptHead cover={cover} />}
       {/* 만남 → 장소 → 위시 순으로 묶어서, 묶음마다 작은 제목 */}
       {(r.days > 0 || r.gaps || r.restDays) && <div className="rep-sec">💕 만남</div>}
       {r.days > 0 && (
@@ -427,12 +458,12 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
 
       {(r.themes.length > 0 || r.regions || r.areas.length > 0 || r.bestRated.length > 0 || r.regulars.length > 0 || r.backlog) && <div className="rep-sec">📍 장소</div>}
       {(r.backlog || r.tasteMix.length > 0) && (() => {
-        // [가고 싶은 곳 | 우리 취향] 좌우 반 칸 (하나뿐이면 한 줄 다)
-        // 취향: 음식점은 종류(한식·일식…)로 쪼개서 → 음식점 한 색으로 몰리지 않게. 반 칸이라 많은 순 3개만 이름, 나머지는 '그 밖'
-        const shown = r.tasteMix.slice(0, 3);
-        const rest = r.tasteRest + r.tasteMix.slice(3).reduce((n, t) => n + t.ratio, 0);
+        // 가고 싶은 곳 → 우리 취향 (위아래, 한 줄씩 다)
+        // 취향: 음식점은 종류(한식·일식…)로 쪼개서 → 음식점 한 색으로 몰리지 않게
+        const shown = r.tasteMix;
+        const rest = r.tasteRest;
         return (
-          <div className="rep-pair">
+          <>
             {r.backlog && (
               // 가고 싶은 곳 소화율 (연도 상관없이 지금까지)
               <div className="rep-card">
@@ -457,7 +488,7 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
                 {r.taste && <p className="rep-line">우리는 <b>{r.taste}파</b> 🙌</p>}
               </div>
             )}
-          </div>
+          </>
         );
       })()}
 
@@ -519,9 +550,9 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
 
 
       {(r.wishRate || r.wishTags || r.watchRate || r.watchTags) && <div className="rep-sec">✍️ 위시</div>}
-      {/* 할 것: [달성 | 취향] 좌우 반 칸 */}
+      {/* 할 것: 달성 → 취향 (위아래) */}
       {(r.wishRate || r.wishTags) && (
-        <div className="rep-pair">
+        <>
           {r.wishRate && (
             <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
               <div className="rep-k">🎯 할 것 달성</div>
@@ -530,11 +561,11 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
             </button>
           )}
           {r.wishTags && <TagTaste title="🏷️ 할 것 취향" t={r.wishTags} doneWord="해 본" />}
-        </div>
+        </>
       )}
-      {/* 볼 것(영화·드라마): 할 것 달성률엔 안 섞고 따로 [같이 본 것 | 볼 것 취향] */}
+      {/* 볼 것(영화·드라마): 할 것 달성률엔 안 섞고 따로 같이 본 것 → 볼 것 취향 */}
       {(r.watchRate || r.watchTags) && (
-        <div className="rep-pair">
+        <>
           {r.watchRate && (
             <div className="rep-card">
               <div className="rep-k">🎬 같이 본 것</div>
@@ -543,8 +574,9 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
             </div>
           )}
           {r.watchTags && <TagTaste title="🍿 볼 것 취향" t={r.watchTags} doneWord="본" />}
-        </div>
+        </>
       )}
+      {cover && <ReceiptFoot r={r} cover={cover} />}
     </div>
   );
 }
