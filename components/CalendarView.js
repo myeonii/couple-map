@@ -13,6 +13,7 @@ import AutoTextarea from './AutoTextarea';
 import { Stars } from './VisitSheet';
 import { visitsOnDay, planCoversPlace } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
+import WishIcon from './WishIcon';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const SETUP_MSG = "캘린더 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '캘린더' 블록을 실행해 주세요";
@@ -79,7 +80,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     ...places.filter((p) => !placeIds.includes(p.id) && !usedPlaces.has(p.id) && `${p.name} ${p.address || ''}`.toLowerCase().includes(q)).slice(0, 3)
       .map((p) => ({ kind: 'place', id: p.id, label: `📍 ${p.name}`, sub: p.region_sigungu || '' })),
     ...wishes.filter((w) => !wishIds.includes(w.id) && !usedWishes.has(w.id) && w.content.toLowerCase().includes(q)).slice(0, 3)
-      .map((w) => ({ kind: 'wish', id: w.id, label: `${w.done ? '✓' : '✍️'} ${short(wishLine(w.content), 30)}` })),
+      .map((w) => ({ kind: 'wish', id: w.id, label: <><WishIcon w={w} /> {short(wishLine(w.content), 30)}</> })),
   ].slice(0, 5);
   const nick = (m) => (m.user_id === userId ? '나' : m.nickname || '상대');
   const placeOf = (id) => places.find((p) => p.id === id);
@@ -185,7 +186,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     toast(on ? '데이트 날로 표시했어요 💕' : '데이트 날 표시를 뺐어요');
   }
 
-  // 같이 할 일 한 줄: 붙은 게 하나거나 제목이 붙인 것 이름 그대로면 제목을 눌러 그 상세로(앞에 ✍️/📍 하나)
+  // 같이 할 일 한 줄: 붙은 게 하나거나 제목이 붙인 것 이름 그대로면 제목을 눌러 그 상세로(앞에 위시 아이콘/📍 하나)
   // 그 밖에 붙은 위시·장소는 제목 아래 칩마다 눌러서 각 상세로 (제목과 같은 칩은 다시 안 띄움)
   // hidePlaces: 읽기 화면에서 그날 다녀온 곳 id들 → 그 장소는 일정 줄에서 빼고 '다녀온 곳'에만 (별점과 함께)
   const planRow = (p, editable, hidePlaces = null) => {
@@ -200,11 +201,11 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
     const mainWish = ws.find((w) => norm(wishLine(w.content)) === tt) || null;
     const mainPlace = mainWish ? null : ps.find((pl) => norm(pl.name) === tt) || null;
     const main = mainWish
-      ? { icon: '✍️', open: () => openWish(mainWish) }
+      ? { icon: <WishIcon w={mainWish} />, open: () => openWish(mainWish) }
       : mainPlace
         ? { icon: '📍', open: () => onOpenPlace(mainPlace) }
         : ps.length + ws.length === 1
-          ? (ws[0] ? { icon: '✍️', open: () => openWish(ws[0]) } : { icon: '📍', open: () => onOpenPlace(ps[0]) })
+          ? (ws[0] ? { icon: <WishIcon w={ws[0]} />, open: () => openWish(ws[0]) } : { icon: '📍', open: () => onOpenPlace(ps[0]) })
           : null;
     const restW = main && ps.length + ws.length === 1 ? [] : ws.filter((w) => w !== mainWish);
     const restP = main && ps.length + ws.length === 1 ? [] : ps.filter((pl) => pl !== mainPlace);
@@ -217,7 +218,7 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
             : <span>{p.title}</span>}
           {restW.length + restP.length > 0 && (
             <div className="cal-plan-links">
-              {restW.map((w) => <button key={w.id} className="cal-plan-chip" onClick={() => openWish(w)}>✍️ {short(wishLine(w.content), 14)} ›</button>)}
+              {restW.map((w) => <button key={w.id} className="cal-plan-chip" onClick={() => openWish(w)}><WishIcon w={w} /> {short(wishLine(w.content), 14)} ›</button>)}
               {restP.map((pl) => <button key={pl.id} className="cal-plan-chip" onClick={() => onOpenPlace(pl)}>📍 {short(pl.name, 14)} ›</button>)}
             </div>
           )}
@@ -435,12 +436,12 @@ function DaySheet({ day, coupleId, userId, members, shiftWorkerIds = [], baseOf 
       <div className="field">
         <label>우리 일정</label>
         {together.map((p) => planRow(p, true))}
-        {/* 한 줄: 할 일 + 📍 장소 · ✍️ 위시 (아이콘을 누르면 폰 기본 고르기 창) + 추가 */}
+        {/* 한 줄: 할 일 + 📍 장소 · 위시 (아이콘을 누르면 폰 기본 고르기 창) + 추가 */}
         {/* 입력칸 안에 붙인 장소·위시 칩 + 글자 (칩의 ✕로 빼기, 글자가 비었을 때 지우기 키로도 빠짐) */}
         <div className="todo-add">
           <div className="input todo-input">
             {placeIds.map((id) => <span key={id} className="place-chip">📍 {short(placeOf(id)?.name || '', 10)}<button className="chip-x" aria-label="장소 빼기" onClick={() => setPlaceIds(placeIds.filter((x) => x !== id))}>✕</button></span>)}
-            {wishIds.map((id) => <span key={id} className="place-chip wish-link">✍️ {short(wishLine(wishOf(id)?.content), 10)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishIds(wishIds.filter((x) => x !== id))}>✕</button></span>)}
+            {wishIds.map((id) => <span key={id} className="place-chip wish-link"><WishIcon w={wishOf(id)} /> {short(wishLine(wishOf(id)?.content), 10)}<button className="chip-x" aria-label="위시 빼기" onClick={() => setWishIds(wishIds.filter((x) => x !== id))}>✕</button></span>)}
             <input maxLength={60} placeholder={placeIds.length || wishIds.length ? `${todoWord} (비우면 붙인 이름으로) · 더 붙이려면 이름 입력` : `${todoWord} 적기`} value={title}
               onChange={(e) => setTitle(e.target.value)} enterKeyHint="done"
               onKeyDown={(e) => {
@@ -664,13 +665,13 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
         {picked ? (
           <div className="input propose-picked">
             <span className="propose-picked-text">
-              {pickedPlace ? <ThemeIcon theme={pickedPlace.theme} size={15} /> : pickedWish?.kind === 'watch' ? '🎬' : '✍️'} {pickedText}
+              {pickedPlace ? <ThemeIcon theme={pickedPlace.theme} size={15} /> : <WishIcon w={pickedWish} />} {pickedText}
             </span>
             <button className="chip-x" aria-label="고른 것 풀기"
               onClick={() => setPick(viaWish ? { kind: 'wish', id: viaWish.id } : null)}>✕</button>
           </div>
         ) : null}
-        {viaWish && <div className="hint propose-hint">✍️ '{wishText(viaWish)}' 위시에서 고른 곳이에요</div>}
+        {viaWish && <div className="hint propose-hint"><WishIcon w={viaWish} /> '{wishText(viaWish)}' 위시에서 고른 곳이에요</div>}
         {picked && wishPlaces.length > 0 ? (
           <div className="propose-at">
             <div className="hint">어디서? <span>(고르면 그 장소로 제안해요 · 안 골라도 돼요)</span></div>
@@ -691,7 +692,7 @@ export function ProposeSheet({ coupleId, userId, places = [], wish = null, toast
               <div className="todo-search">
                 {suggestions.map((r) => (
                   <button key={r.kind + r.id} className="todo-search-item" onClick={() => { setPick({ kind: r.kind, id: r.id }); setTitle(''); }}>
-                    <span>{r.kind === 'place' ? <ThemeIcon theme={r.theme} size={14} /> : r.watch ? '🎬' : '✍️'} {r.label}</span>
+                    <span>{r.kind === 'place' ? <ThemeIcon theme={r.theme} size={14} /> : <WishIcon w={{ kind: r.watch ? 'watch' : 'do' }} />} {r.label}</span>
                     {r.sub && <span className="sub">{r.sub}</span>}
                   </button>
                 ))}
@@ -750,7 +751,7 @@ function ProposeBar({ coupleId, userId, members, places, refreshKey, toast, onCh
       if (error) return { error };
     }
     return supabase.from('plans').delete().in('id', g.ids);
-  }, '위시에 넣어 뒀어요 ✍️');
+  }, '위시에 넣어 뒀어요');
   const cancel = (g) => run(() => supabase.from('plans').delete().in('id', g.ids), '제안을 취소했어요');
   // 거절하기: 위시에도 안 넣고 제안만 지움 (붙어 있던 위시는 그대로)
   const reject = (g) => run(() => supabase.from('plans').delete().in('id', g.ids), '제안을 거절했어요');

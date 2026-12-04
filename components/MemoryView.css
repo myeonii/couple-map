@@ -176,9 +176,9 @@ button.mem-fact { padding: 0; }
 .rep-group:empty { display: none; }
 
 /* 이번 달 리포트: 지난달 비교 · 이번 달 달력 */
-.rep-diff { flex: none; min-width: 48px; text-align: right; font-size: 12.5px; font-weight: 700; color: var(--sub); }
+.rep-diff { flex: none; font-size: 12.5px; font-weight: 700; color: var(--sub); }
 .rep-diff.up { color: #ff7a59; }
-.rep-diff.down { color: #868e96; }
+.rep-diff.down { color: #228be6; }
 .rep-mcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 12px; }
 .rep-mcal-w { text-align: center; font-size: 11px; color: var(--sub); }
 .rep-mcal-d {
@@ -200,3 +200,10 @@ button.mem-fact { padding: 0; }
 /* 월별 '언제 만났을까' 카드 아래 지난달과 비교 */
 .rep-compare { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #eee6e1; }
 .rep-compare-k { font-size: 12.5px; font-weight: 700; color: var(--sub); margin-bottom: 2px; }
+
+.rep-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.rep-cmp { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; background: #faf7f5; }
+.rep-cmp-k { font-size: 12px; color: var(--sub); }
+.rep-cmp-v { display: flex; align-items: baseline; gap: 6px; }
+.rep-cmp-v b { font-size: 18px; font-weight: 800; }
+.rep-cmp-v b small { font-size: 12px; font-weight: 600; margin-left: 1px; }

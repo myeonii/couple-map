@@ -728,7 +728,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
             setView('todo');
             await Promise.all([load(), loadPlans()]);
             if (opts?.booking) { setEditingId(id); setBookingSheet({ wish_id: id }); } // 그 위시를 열고 티켓 창
-            else toast('위시를 추가했어요 ✍️');
+            else toast('위시를 추가했어요');
           }} />
       )}
       {bookingSheet && (

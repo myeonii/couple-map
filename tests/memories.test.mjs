@@ -211,7 +211,7 @@ test('추억 꺼내기 문구: 날짜 표현과 종류별 한 줄 (위시 태그
   const t = '2026-12-03';
   assert.equal(memoryLine({ kind: 'date', date: '2025-12-03', plan: { title: '데이트' } }, t), '1년 전 오늘, 우리 만났던 날이에요 💕');
   assert.equal(memoryLine({ kind: 'visit', date: '2026-05-01', place: { name: '라멘집' }, review: '국물 최고' }, t), '5월 1일, 📍 라멘집 갔던 거 기억나요? "국물 최고"');
-  assert.equal(memoryLine({ kind: 'wish', date: '2025-04-02', wish: { content: '캠핑 #여행' } }, t), '2025년 4월 2일, ✍️ 캠핑 해 봤어요');
+  assert.equal(memoryLine({ kind: 'wish', date: '2025-04-02', wish: { content: '캠핑 #여행' } }, t), '2025년 4월 2일, 캠핑 해 봤어요');
   assert.equal(memoryLine({ kind: 'plan', date: '2026-11-30', plan: { title: '집들이' } }, t), '11월 30일, 🗓️ 집들이 했던 날이에요');
 });
 
@@ -442,10 +442,10 @@ test('이번 달 리포트: 지난달 비교 · 달 키', async () => {
   const { monthCompare, diffWord, prevMonthKey } = await import('../lib/memories.js');
   assert.equal(prevMonthKey('2026-12'), '2026-11');
   assert.equal(prevMonthKey('2027-01'), '2026-12');
-  const cur = { met: 5, days: 7, places: 3, visits: 4, wishes: 0 };
+  const cur = { met: 5, days: 7, places: 3, visits: 4, wishes: 1, newPlaces: 2 };
   assert.deepEqual(monthCompare(cur, { met: 0, days: 0, places: 0, visits: 0, wishes: 0 }), []); // 지난달 기록 없음
-  const rows = monthCompare(cur, { met: 3, days: 7, places: 4, visits: 4, wishes: 0 });
-  assert.deepEqual(rows.map((x) => [x.key, x.now, x.diff]), [['met', 5, 2], ['days', 7, 0], ['places', 3, -1]]);
+  const rows = monthCompare(cur, { met: 3, days: 7, places: 4, visits: 4, wishes: 0, newPlaces: 3 });
+  assert.deepEqual(rows.map((x) => [x.key, x.now, x.diff]), [['met', 5, 2], ['days', 7, 0], ['places', 3, -1], ['newPlaces', 2, -1]]);
   assert.equal(diffWord(2, '일'), '+2일');
   assert.equal(diffWord(-1, '곳'), '-1곳');
   assert.equal(diffWord(0, '일'), '같아요');
@@ -480,4 +480,13 @@ test('월별 리포트: 달 끝 날 · 다음 달', async () => {
   assert.equal(monthEnd('2026-11'), '2026-11-30');
   assert.equal(nextMonthKey('2026-12'), '2027-01');
   assert.equal(nextMonthKey('2026-09'), '2026-10');
+});
+
+test('월별 리포트: 그 달에 처음 가 본 곳', async () => {
+  const { newPlacesIn } = await import('../lib/memories.js');
+  const v = (id, date) => ({ kind: 'visit', date, place: { id } });
+  const items = [v('a', '2026-12-02'), v('a', '2026-11-20'), v('b', '2026-12-05'), v('c', '2026-12-06'), v('c', '2026-12-09'), { kind: 'date', date: '2026-12-01' }];
+  assert.equal(newPlacesIn(items, '2026-12'), 2); // a는 11월에 처음 → 빠짐
+  assert.equal(newPlacesIn(items, '2026-11'), 1);
+  assert.equal(newPlacesIn(items, '2026-10'), 0);
 });

@@ -5,7 +5,7 @@ import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
 import { bothOffDays, addDays, weekday, monthGrid } from '@/lib/calendar';
 import { readLastPos } from './lastPos';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, diffWord, prevMonthKey, nextMonthKey, monthEnd } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, newPlacesIn, diffWord, prevMonthKey, nextMonthKey, monthEnd } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
@@ -14,6 +14,7 @@ import { Stars } from './VisitSheet';
 import ReceiptSheet from './ReceiptSheet';
 import { tasteColor, TAG_COLORS } from './reportColors';
 import './MemoryView.css';
+import WishIcon from './WishIcon';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 // 달마다 묶어 보여 주니 날짜는 '2일(월)'만
@@ -91,7 +92,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
     // '지금까지' 기준 카드(가고 싶은 곳·할 것 달성·같이 본 것·위시 취향)는 매달 같아서, 취향은 한 달치론 적어서 뺌
     // 대신 그 달에 해본 것·본 것 목록 (monthWishes)
     return {
-      ...r, month: year, peakMonth: null, compare: monthCompare(r, buildReport(inYear(all, prevMonthKey(year)))),
+      ...r, month: year, peakMonth: null, compare: monthCompare({ ...r, newPlaces: newPlacesIn(all, year) }, { ...buildReport(inYear(all, prevMonthKey(year))), newPlaces: newPlacesIn(all, prevMonthKey(year)) }),
       backlog: null, tasteMix: [], tasteRest: 0, taste: null, themes: [],
       wishRate: null, wishTags: null, watchRate: null, watchTags: null,
       monthWishes: items.filter((i) => i.kind === 'wish').map((i) => i.wish),
@@ -448,7 +449,8 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
           {r.days > 0 && <>
             {r.month ? <MonthDots ym={r.month} dates={r.dates} metDates={r.metDates} />
               : <Bars values={r.months} labels={MONTH_SHORT} peak={r.peakMonth ? r.peakMonth - 1 : -1} />}
-            <WeekDots values={r.weekdays} peak={r.topWeekday ?? -1} />
+            {/* 요일 줄은 월별엔 안 띄움 (달력 칸이 이미 요일별) */}
+            {!r.month && <WeekDots values={r.weekdays} peak={r.topWeekday ?? -1} />}
           </>}
           {/* 'OO요일파'·'제일 자주 만난 달'은 1년 넘게 모아야 뜻이 있어서 월별엔 안 띄움 */}
           {!r.month && (r.peakMonth || r.topWeekday != null) && (
@@ -459,15 +461,20 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
             </p>
           )}
           {r.compare?.length > 0 && (
+            // 지난달과 비교: 2×2 작은 칸 (이름 / 숫자 + 늘어난 만큼 주황 · 줄어든 만큼 파랑)
             <div className="rep-compare">
               <div className="rep-compare-k">지난달과 비교</div>
-              {r.compare.map((c) => (
-                <div key={c.key} className="rep-row compact">
-                  <span className="rep-name">{c.label}</span>
-                  <span className="rep-val"><b>{c.now}{c.unit}</b></span>
-                  <span className={`rep-diff ${c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}`}>{diffWord(c.diff, c.unit)}</span>
-                </div>
-              ))}
+              <div className="rep-compare-grid">
+                {r.compare.map((c) => (
+                  <div key={c.key} className="rep-cmp">
+                    <span className="rep-cmp-k">{c.label}</span>
+                    <span className="rep-cmp-v">
+                      <b>{c.now}<small>{c.unit}</small></b>
+                      <span className={`rep-diff ${c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}`}>{c.diff === 0 ? '그대로' : diffWord(c.diff, '')}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -595,14 +602,14 @@ function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
 
       </div>
       <div className="rep-group rep-g-wish">
-      {(r.wishRate || r.wishTags || r.watchRate || r.watchTags || r.monthWishes?.length > 0) && <div className="rep-sec">✍️ 위시</div>}
+      {(r.wishRate || r.wishTags || r.watchRate || r.watchTags || r.monthWishes?.length > 0) && <div className="rep-sec">🌱 위시</div>}
       {r.monthWishes?.length > 0 && (
-        // 월별: 그 달에 해본 것·본 것
+        // 월별: 그 달에 해본 것·본 것 (아이콘은 타임라인과 같은 보라 배지 / 청록 TV)
         <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
-          <div className="rep-k">✅ 이 달 해본 것 <em>{r.monthWishes.length}개</em></div>
+          <div className="rep-k">이 달 해본 것 <em>{r.monthWishes.length}개</em></div>
           {r.monthWishes.map((w) => (
             <div key={w.id} className="rep-row compact">
-              <span className="rep-rank">{w.kind === 'watch' ? '🎬' : '✓'}</span>
+              <WishIcon w={w} />
               <span className="rep-name">{wishLine(w.content)}</span>
             </div>
           ))}

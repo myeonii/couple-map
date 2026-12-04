@@ -1016,3 +1016,8 @@ html.kb-open .backdrop { bottom: 0; }
 .propose-at-chips .chip { display: inline-flex; align-items: center; gap: 4px; }
 .wish-foot-btns { display: flex; gap: 8px; }
 .wish-foot-btns .btn { flex: 1; }
+
+/* 위시 작은 아이콘 (WishIcon): 타임라인과 같은 선 아이콘. 할 것 보라 배지 · 볼 것 청록 TV */
+.wish-ico { display: inline-flex; vertical-align: -2px; color: #7048e8; flex: none; }
+.wish-ico.watch { color: #0ca678; }
+.wish-ico .ico { width: 14px; height: 14px; stroke-width: 2.2; }

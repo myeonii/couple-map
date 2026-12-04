@@ -9,6 +9,7 @@ import PlacePicker from './PlacePicker';
 import AutoTextarea from './AutoTextarea';
 import useAddSignal from './useAddSignal';
 import { wishLine } from '@/lib/tags';
+import WishIcon from './WishIcon';
 
 const EMPTY = { mode: 'until', used: false, kind: 'voucher', title: '', starts_on: '', ends_on: '', start_time: '', code: '', url: '', memo: '', place_ids: [], wish_id: null };
 
@@ -45,7 +46,7 @@ function WishPicker({ wishes, value, onChange, disabled }) {
       {current ? (
         <div className="wish-tags" style={{ margin: 0 }}>
           <span className="place-chip wish-link">
-            ✍️ {wishTitle(current)}
+            <WishIcon w={current} /> {wishTitle(current)}
             <button className="chip-x" disabled={disabled} aria-label="위시 연결 해제" onClick={() => onChange(null)}>✕</button>
           </span>
         </div>
@@ -56,7 +57,7 @@ function WishPicker({ wishes, value, onChange, disabled }) {
           <input className="input" placeholder="위시 내용으로 찾기 (예: 제주)" value={q} onChange={(e) => setQ(e.target.value)} />
           {matches.map((w) => (
             <button key={w.id} className="cand" style={{ marginTop: 8 }} disabled={disabled} onClick={() => { onChange(w.id); setQ(''); }}>
-              <div><div className="name">{w.done ? '✓ ' : '✍️ '}{wishTitle(w)}</div></div>
+              <div><div className="name"><WishIcon w={w} /> {wishTitle(w)}</div></div>
             </button>
           ))}
           {query && matches.length === 0 && <p className="hint">맞는 위시가 없어요</p>}
@@ -253,7 +254,7 @@ function Card({ b, today, places, wishes, onOpen, onOpenPlace, toast }) {
         <div className="meta">{formatRange(b)}</div>
         {(wish || hasMore) && (
           <div className="wish-tags">
-            {wish && <span className="place-chip wish-link">✍️ {wishTitle(wish)}</span>}
+            {wish && <span className="place-chip wish-link"><WishIcon w={wish} /> {wishTitle(wish)}</span>}
             {hasMore && (
               <button className="booking-more" onClick={(e) => { e.stopPropagation(); setOpen(!open); }} aria-expanded={open}>
                 {open ? '접기 ▴' : '더보기 ▾'}
