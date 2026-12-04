@@ -73,6 +73,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   };
 
   const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
+  const [receipt, setReceipt] = useState(false); // 연말정산·리포트 이미지 창 (리포트일 때 '타임라인' 아래 버튼)
   const rep = useMemo(() => {
     if (!report) return null;
     // 둘 다 쉬는 날: 고른 해(전체면 근무표 첫날부터) ~ 오늘. 교대 근무하는 사람 = 모닝·야간 칸이 있는 사람
@@ -93,9 +94,14 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
         <div className="plan-head mem-head">
           <h1 className="title-with-art">추억 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickRecall} /></h1>
           {all.length > 0 && (
-            <button className={`mem-report-btn ${report ? 'on' : ''}`} aria-pressed={report} onClick={() => setReport(!report)}>
-              {report ? '📔 타임라인' : '💌 우리 리포트'}
-            </button>
+            <div className="mem-head-r">
+              <button className={`mem-report-btn ${report ? 'on' : ''}`} aria-pressed={report} onClick={() => { setReport(!report); setReceipt(false); }}>
+                {report ? '📔 타임라인' : '💌 우리 리포트'}
+              </button>
+              {rep && (rep.days || rep.visits || rep.wishes) ? (
+                <button className="mem-save-btn" onClick={() => setReceipt(true)}>📥 이미지로 저장</button>
+              ) : null}
+            </div>
           )}
         </div>
         {years.length > 0 && (
@@ -146,8 +152,9 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
               )}
             </div>
 
-            {rep ? <Report r={rep} onOpenPlace={onOpenPlace} onOpenDay={onOpenDay} onOpenDoneWishes={onOpenDoneWishes}
-              cover={{ year, thisYear, today, startedOn, names: members.map((m) => m.nickname).filter(Boolean) }} /> : (<>
+            {rep && receipt && <ReceiptSheet r={rep} onClose={() => setReceipt(false)}
+              cover={{ year, thisYear, today, startedOn, names: members.map((m) => m.nickname).filter(Boolean) }} />}
+            {rep ? <Report r={rep} onOpenPlace={onOpenPlace} onOpenDay={onOpenDay} onOpenDoneWishes={onOpenDoneWishes} /> : (<>
             {(year === thisYear || year === 'all') && <Upcoming days={upcoming} onOpenDay={onOpenDay} />}
             {items.length === 0 && <div className="mem-none small">이 해에는 아직 기록이 없어요</div>}
             {months.slice(0, shown).map((g) => {
@@ -379,18 +386,11 @@ function TagTaste({ title, t, doneWord }) {
     </div>
   );
 }
-// cover: 연말정산 머리(연도·이름·사귄 날) → 맨 위 버튼으로 화면 가득 '우리 한 장' (ReceiptSheet: 영수증 | 리포트 전체 한 장, 이미지로 저장)
-function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes, cover }) {
-  const [receipt, setReceipt] = useState(false);
+// 이미지로 저장(연말정산 영수증 | 리포트 전체 한 장, ReceiptSheet)은 헤더 '타임라인' 버튼 아래에서 엶
+function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
   return (
     <div className="rep">
-      {cover && (
-        <button className="rep-receipt-btn" onClick={() => setReceipt(true)}>
-          🧾 {cover.year === 'all' ? '지금까지 정산' : `${cover.year} 연말정산`} · 리포트 이미지로 저장
-        </button>
-      )}
-      {receipt && <ReceiptSheet r={r} cover={cover} onClose={() => setReceipt(false)} />}
       {/* 만남 → 장소 → 위시 순으로 묶어서, 묶음마다 작은 제목 */}
       {/* 만남 → 장소 → 위시 묶음 */}
       <div className="rep-group rep-g-meet">
