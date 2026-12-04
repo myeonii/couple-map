@@ -113,6 +113,9 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
     if (peekId) setClawPick(null); // 우리 핀을 고르면 뽑기방 고른 것은 풀림
   }, [peekId]);
 
+  // 뽑기방을 켜 두면 우리 핀은 흐리게 (뽑기방이 눈에 들어오게. 고른 우리 핀은 그대로) → CSS .map.claw-on
+  useEffect(() => { el.current?.classList.toggle('claw-on', !!claw && claw !== 'busy'); }, [claw]);
+
   // 고른 뽑기방 핀도 우리 핀처럼 크게(.on)·맨 위로
   const clawPickRef = useRef(null);
   useEffect(() => {
