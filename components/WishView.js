@@ -7,6 +7,7 @@ import { ProposeSheet } from './CalendarView';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
 import useAddSignal from './useAddSignal';
+import TabIcon from './TabIcon';
 import PlacePicker from './PlacePicker';
 import { BookingSheet } from './BookingView';
 import { bookingStatus, badgeText, KINDS } from '@/lib/booking';
@@ -315,8 +316,8 @@ function EditSheet({ wish, isNew = false, initialKind = 'do', onCreated, allTags
       )}>
       {/* 종류: 할 것(같이 나가서 할 일) | 볼 것(영화·드라마 등). 새 위시는 글을 보고 미리 골라 둠 */}
       <div className="seg wish-kind-seg">
-        <button type="button" className={!watch ? 'on' : ''} disabled={busy} onClick={() => changeKind('do')}>✍️ 할 것</button>
-        <button type="button" className={watch ? 'on' : ''} disabled={busy} onClick={() => changeKind('watch')}>🎬 볼 것</button>
+        <button type="button" className={!watch ? 'on' : ''} disabled={busy} onClick={() => changeKind('do')}><TabIcon name="wish" />할 것</button>
+        <button type="button" className={watch ? 'on' : ''} disabled={busy} onClick={() => changeKind('watch')}><TabIcon name="tv" />볼 것</button>
       </div>
       {/* 키보드는 칸을 눌렀을 때만 (＋로 창이 열릴 때 저절로 올라오지 않게) */}
       <TagTextarea minRows={2} className="wish-input" value={text} onValue={onText} allTags={allTags}
@@ -567,6 +568,7 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
   // 할 것 / 볼 것 중 지금 보는 쪽만
   const ofKind = wishes.filter((w) => (kind === 'watch') === isWatch(w));
   const watchN = wishes.filter((w) => isWatch(w) && !w.done).length;
+  const doN = wishes.filter((w) => !isWatch(w) && !w.done).length;
   // 할 것: 할 날이 정해진 것(임박한 순)을 위로, 나머지는 원래 순서(최근에 적은 순)
   const nextDay = (w) => plans[w.id]?.[0]?.day || '';
   const todo = ofKind.filter((w) => !w.done)
@@ -603,23 +605,20 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
     <div className="screen">
       <div className="topbar">
         {switcher || <h1>위시리스트</h1>}
-        {/* 평소엔 할 것만. '🎬 볼 것'을 켜면 영화·드라마 등만, '완료'를 켜면 해본(본) 것만 (목록 탭 '다녀온 곳'과 같은 방식) */}
+        {/* 할 것·볼 것은 같은 급이라 탭으로 나란히 (숫자는 아직 안 한 것). '완료'는 그 탭 안에서 해본(본) 것만 켜고 끄기 */}
         <div className="wish-filter-row">
-          <span className="wish-count">
-            {kind === 'watch'
-              ? (view === 'todo' ? `볼 것 ${todo.length}` : `본 것 ${done.length}`)
-              : (view === 'todo' ? `할 것 ${todo.length}` : `해본 것 ${done.length}`)}
-          </span>
-          <span className="wish-filter-btns">
-            <button className={`visited-toggle watch ${kind === 'watch' ? 'on' : ''}`} aria-pressed={kind === 'watch'}
-              onClick={() => setKind(kind === 'watch' ? 'do' : 'watch')}>
-              🎬 볼 것 <span className="n">{watchN}</span>
+          <div className="seg wish-kind-tabs" role="tablist">
+            <button role="tab" aria-selected={kind === 'do'} className={kind === 'do' ? 'on' : ''} onClick={() => setKind('do')}>
+              <TabIcon name="wish" />할 것 <span className="n">{doN}</span>
             </button>
-            <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
-              onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
-              ✓ 완료 <span className="n">{done.length}</span>
+            <button role="tab" aria-selected={kind === 'watch'} className={kind === 'watch' ? 'on' : ''} onClick={() => setKind('watch')}>
+              <TabIcon name="tv" />볼 것 <span className="n">{watchN}</span>
             </button>
-          </span>
+          </div>
+          <button className={`visited-toggle ${view === 'done' ? 'on' : ''}`} aria-pressed={view === 'done'}
+            onClick={() => setView(view === 'done' ? 'todo' : 'done')}>
+            ✓ 완료 <span className="n">{done.length}</span>
+          </button>
         </div>
         {/* 많이 쓴 태그 TOP_TAGS개만 줄에, 나머지는 '태그 전부' 창. 고른 태그는 줄 밖이어도 맨 앞에 */}
         {tagCounts.length > 0 && (

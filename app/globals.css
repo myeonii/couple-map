@@ -603,10 +603,17 @@ html.kb-open .propose-quick { display: none; }
 .visited-toggle.ticket.on { background: #6741d9; }
 /* 위시: 개수 + 오른쪽 '해본 것' 칩 */
 .wish-filter-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.wish-filter-btns { display: flex; gap: 6px; }
-.visited-toggle.watch.on { background: #364fc7; }
+/* 할 것 | 볼 것 탭 (왼쪽), 오른쪽엔 '완료' */
+.seg.wish-kind-tabs { flex: 1; max-width: 220px; margin: 0 8px 0 0; }
+.seg.wish-kind-tabs button { height: 30px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+/* 지도|목록 탭과 같은 선 아이콘 */
+.seg.wish-kind-tabs button .ico { width: 16px; height: 16px; stroke-width: 2; flex: none; }
+.seg.wish-kind-tabs button.on .ico { stroke-width: 2.3; }
+.seg.wish-kind-tabs .n { font-size: 12px; opacity: .6; margin-left: 2px; }
 /* 위시 종류 고르기 (수정·추가 창 맨 위) */
 .wish-kind-seg { margin-bottom: 10px; }
+.wish-kind-seg button { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.wish-kind-seg button .ico { width: 15px; height: 15px; stroke-width: 2; flex: none; }
 /* 위시 카드 밀어서 지우기: 뒤에 빨간 '삭제', 앞 카드를 왼쪽으로 밀어 드러냄 */
 .wish-swipe { position: relative; margin-bottom: 8px; border-radius: var(--radius); overflow: hidden; }
 .wish-swipe .wish { margin-bottom: 0; }
