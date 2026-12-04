@@ -121,3 +121,26 @@ test('bothOffDays: 기간 안 둘 다 쉬는 날 모두 (교대 근무 칸이 �
   assert.deepEqual(bothOffDays(shifts, ['A', 'B'], ['A'], '2026-12-01', '2026-12-07'), ['2026-12-05', '2026-12-06']);
   assert.deepEqual(bothOffDays(shifts, ['A'], ['A'], '2026-12-01', '2026-12-07'), []); // 혼자면 없음
 });
+
+test('rangeDays: 기간 날짜 목록', async () => {
+  const { rangeDays } = await import('../lib/calendar.js');
+  assert.deepEqual(rangeDays('2026-12-30', '2027-01-02'), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  assert.deepEqual(rangeDays('2026-12-05', ''), ['2026-12-05']);
+  assert.deepEqual(rangeDays('2026-12-05', '2026-12-01'), ['2026-12-05']);
+  assert.equal(rangeDays('2026-01-01', '2026-12-31', 14).length, 14);
+});
+
+test('groupProposals: 한 번에 보낸 날짜들을 한 제안으로', async () => {
+  const { groupProposals } = await import('../lib/calendar.js');
+  const at = '2026-12-04T10:00:00Z';
+  const g = groupProposals([
+    { id: 'b', day: '2026-12-06', title: '공주여행', created_by: 'u1', created_at: at },
+    { id: 'a', day: '2026-12-05', title: '공주여행', created_by: 'u1', created_at: at },
+    { id: 'c', day: '2026-12-01', title: '피크닉', created_by: 'u2', created_at: at },
+    { id: 'd', day: '2026-12-07', title: '공주여행', created_by: 'u1', created_at: '2026-12-04T11:00:00Z' },
+  ]);
+  assert.equal(g.length, 3);
+  assert.deepEqual([g[0].title, g[0].from, g[0].to], ['피크닉', '2026-12-01', '2026-12-01']);
+  assert.deepEqual([g[1].from, g[1].to, g[1].ids.sort(), g[1].first.id], ['2026-12-05', '2026-12-06', ['a', 'b'], 'a']);
+  assert.equal(g[2].from, '2026-12-07');
+});

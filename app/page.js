@@ -48,6 +48,42 @@ export default function Home() {
   const [placeView, setPlaceView] = useState('map'); // 장소 탭에서 마지막으로 본 쪽 (지도 | 목록)
   const [calFocus, setCalFocus] = useState(null); // 캘린더를 열자마자 띄울 날짜 (추억에서 날짜를 누르면)
   const clearCalFocus = useCallback(() => setCalFocus(null), []);
+  const [memDay, setMemDay] = useState(null); // 추억에서 누른 날짜: 탭은 그대로 두고 그날 창만
+  useEffect(() => { if (tab !== 'memory') setMemDay(null); }, [tab]);
+  // 폰에서 글자 칸에 키보드가 올라오면 하단 탭을 숨김 (탭이 키보드 위에 떠서 창을 위로 밀어 제목이 잘렸음)
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    const typing = () => {
+      const el = document.activeElement;
+      const on = !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable
+        || (el.tagName === 'INPUT' && !['date', 'time', 'month', 'checkbox', 'radio', 'range', 'button', 'submit', 'file', 'color'].includes(el.type)));
+      document.documentElement.classList.toggle('kb-open', on);
+    };
+    const later = () => setTimeout(typing, 0); // 다른 칸으로 옮길 땐 focusout 다음 focusin이 와서 한 박자 뒤에 봄
+    // iOS는 키보드가 올라오면 페이지를 위로 밀어 올리는데, 얼마나 밀지는 누른 칸 위치마다 달라서
+    // 창을 아래에 붙여 두면 위가 잘리거나(많이 밀 때) 아래가 키보드에 가림(조금 밀 때).
+    // 그래서 키보드가 떠 있는 동안엔 창을 '실제로 보이는 칸'(visualViewport)에 꽉 맞춤: 위 끝·높이를 CSS 변수로
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!vv) return;
+      const root = document.documentElement.style;
+      root.setProperty('--vv-h', `${vv.height}px`);
+      root.setProperty('--vv-top', `${vv.offsetTop}px`); // iOS가 페이지를 밀어 올린 만큼 (보이는 칸의 위 끝)
+      // 창 높이가 줄어든 뒤, 누른 칸이 창 안에서 키보드에 가리지 않게 보이는 곳으로 스크롤
+      const el = document.activeElement;
+      if (el && el.closest?.('.sheet')) setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 50);
+    };
+    fit();
+    vv?.addEventListener('resize', fit);
+    vv?.addEventListener('scroll', fit);
+    document.addEventListener('focusin', typing);
+    document.addEventListener('focusout', later);
+    return () => {
+      document.removeEventListener('focusin', typing); document.removeEventListener('focusout', later);
+      vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit);
+      document.documentElement.classList.remove('kb-open');
+    };
+  }, []);
   const [memKey, setMemKey] = useState(0); // 추억 탭을 다시 누르면 올림 → 처음 상태(올해·맨 위)로
   const [listKey, setListKey] = useState(0); // 올리면 목록을 새로 그림 (내 위치 다시 받기·맨 위로·접은 묶음 풀기)
   const [adding, setAdding] = useState(null);   // null | { text, thenVisit? } (thenVisit: 저장하면 지도 대신 방문 기록 창)
@@ -268,9 +304,17 @@ export default function Home() {
       {tab === 'memory' && (
         <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings} members={members}
           onOpenPlace={(p) => setSelectedId(p.id)}
-          onOpenCalendar={(day) => { setCalFocus(day || null); setTab('calendar'); }}
+          onOpenDay={setMemDay}
+          onOpenCalendar={() => { setCalFocus(null); setTab('calendar'); }}
           onOpenVisited={() => { clearThemes(); setFilters({ ...DEFAULT_FILTERS, status: 'visited', sort: 'visited' }); setListKey((n) => n + 1); showPlaces('list'); }}
           onOpenDoneWishes={() => { setPlanMode('wish'); setWishStart('done'); setTab('wish'); }} />
+      )}
+      {tab === 'memory' && memDay && (
+        <CalendarView key={`memday-${memDay}`} dayOnly onDayClose={() => setMemDay(null)}
+          coupleId={couple.id} userId={session.user.id} members={members} places={places}
+          visits={visitsOrLegacy(visits, places)} focusDay={memDay}
+          nextDate={couple.next_date} startedOn={couple.started_on} toast={toast} onOpenPlace={(p) => setSelectedId(p.id)}
+          onOpenWish={(id) => { setMemDay(null); setPlanMode('wish'); setFocusWishId(id); setTab('wish'); }} />
       )}
       {tab === 'calendar' && (
         <CalendarView coupleId={couple.id} userId={session.user.id} members={members} places={places}

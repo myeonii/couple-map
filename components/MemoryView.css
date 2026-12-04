@@ -140,3 +140,21 @@ button.rep-row:active { background: var(--bg2); }
 .rep-pair .rep-far { white-space: normal; }
 /* '별점 최고 맛집' 줄은 버튼이라 브라우저 기본 안쪽 여백이 붙어 오른쪽으로 밀렸음 → '자주 간 동네' 줄과 같게 0 */
 button.mem-fact { padding: 0; }
+
+/* 다가오는 우리: 추억과 안 섞이게 점선 테두리 회색 한 줄 (기본 접힘) */
+.mem-up { border: 1px dashed var(--line); border-radius: 12px; margin: 0 0 14px; color: var(--sub); }
+.mem-up-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; font-size: 13px; text-align: left; }
+.mem-up-head em { font-style: normal; font-weight: 700; margin-left: 2px; }
+.mem-up-peek { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; opacity: .8; }
+.mem-up.open .mem-up-head { justify-content: space-between; }
+.mem-up-arrow { font-size: 11px; margin-left: auto; }
+.mem-up-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; font-size: 13px; text-align: left; border-top: 1px dashed var(--line); }
+.mem-up-row:last-child { padding-bottom: 8px; }
+.mem-up-dday { flex: none; width: 40px; font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mem-up-date { flex: none; width: 66px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; } /* 12.5(토)·12.10(목) 길이가 달라도 오른쪽 글이 한 줄에 맞게 */
+.mem-up-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.mem-up-heart { color: #f06595; margin-right: 4px; }
+
+/* 리포트 묶음 제목 (만남 · 장소 · 위시) */
+.rep-sec { font-size: 13px; font-weight: 700; color: var(--sub); margin: 8px 4px -4px; } /* .rep 칸 사이 gap 10px이 이미 있어서 아래는 당김 */
+.rep-sec:first-child { margin-top: 0; }

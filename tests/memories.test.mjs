@@ -239,6 +239,10 @@ test('우리 리포트: 함께한 날·달·요일·취향·단골·별점', () 
   assert.equal(r.themes[0].key, 'food');
   assert.equal(r.themes[0].ratio, 0.75);
   assert.equal(r.taste, '한식');
+  // 우리 취향 막대: 음식점은 종류로 쪼갬
+  assert.ok(r.tasteMix.every((t) => t.key !== 'food'));
+  assert.ok(r.tasteMix.some((t) => t.food === 'korean' && t.label === '한식'));
+  assert.ok(Math.abs(r.tasteMix.reduce((n, t) => n + t.ratio, 0) + r.tasteRest - 1) < 1e-9);
   assert.deepEqual(r.areas[0], { key: '서울 마포구', count: 3 });
   assert.equal(r.regulars[0].place.id, 'a');
   assert.equal(r.regulars[0].count, 2);
@@ -353,4 +357,39 @@ test('wishDoneRange: 할 날이 있으면 그 날(이어진 며칠이면 기간 
   assert.equal(doneRangeLabel('2026-12-01', '2026-12-03'), '12.1~3');
   assert.equal(doneRangeLabel('2026-11-30', '2026-12-02'), '11.30~12.2');
   assert.equal(doneRangeLabel('2026-12-01', null), null);
+});
+
+test('upcomingDays: 오늘 뒤 우리 일정만 날짜마다 한 줄, 가까운 순', async () => {
+  const { upcomingDays } = await import('../lib/memories.js');
+  const today = '2026-12-04';
+  const r = upcomingDays([
+    { day: '2026-12-04', title: '오늘 것' },
+    { day: '2026-12-10', title: '공주여행' },
+    { day: '2026-12-05', is_date: true, title: '데이트' },
+    { day: '2026-12-10', title: '러닝' },
+    { day: '2026-12-10', is_date: true, title: '데이트' },
+    { day: '2026-12-06', title: '내 약속', for_user: 'u1' },
+    { day: '2026-12-07', title: '제안', pending: true },
+  ], today);
+  assert.deepEqual(r.map((d) => [d.date, d.dday, d.heart, d.titles]), [
+    ['2026-12-05', 1, true, ['데이트']],
+    ['2026-12-10', 6, true, ['공주여행', '러닝']],
+  ]);
+  assert.equal(upcomingDays([{ day: '2026-12-05', title: 'a' }, { day: '2026-12-06', title: 'b' }], today, 1).length, 1);
+});
+
+test('우리 리포트: 위시 취향은 #태그 비율 (많은 순 5개 + 그 밖)', () => {
+  const ws = [
+    { content: '공주 #여행', done: true }, { content: '부산 #여행 #바다', done: false },
+    { content: '보드게임 #실내', done: true }, { content: '태그 없음', done: false },
+    { content: '#a', done: false }, { content: '#b', done: false }, { content: '#c', done: false }, { content: '#d', done: false },
+  ];
+  const r = buildReport([], { wishes: ws });
+  assert.equal(r.wishTags.top[0].tag, '여행');
+  assert.equal(r.wishTags.top[0].count, 2);
+  assert.equal(r.wishTags.top.length, 5);
+  assert.ok(Math.abs(r.wishTags.top[0].ratio - 2 / 8) < 1e-9);
+  assert.ok(Math.abs(r.wishTags.rest - 2 / 8) < 1e-9);
+  assert.equal(r.wishTags.mostDone, '여행'); // 여행 1 · 실내 1 → 같으면 많이 쓴 태그가 먼저
+  assert.equal(buildReport([], { wishes: [{ content: '태그 없음' }] }).wishTags, null);
 });

@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { THEMES } from '@/lib/places';
 import { todayYmd } from '@/lib/dday';
-import { bothOffDays } from '@/lib/calendar';
+import { bothOffDays, addDays, weekday } from '@/lib/calendar';
 import { readLastPos } from './lastPos';
-import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport } from '@/lib/memories';
+import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
@@ -26,12 +26,13 @@ const PAGE_MONTHS = 3; // 처음에 보여 줄 달 수 ('지난 달 더 보기'�
 // 추억 탭: 위에 '올해 우리는' 요약, 아래에 만난 날·다녀온 곳·해본 위시·다 쓴 티켓을 하루씩, 달마다 묶은 타임라인
 // 캘린더 하트(데이트 날)·같이 한 일정도 넣어서 장소·위시 없이 만난 날(배달 시켜 먹은 날 등)도 남음
 // onOpenPlace는 '별점 최고' 줄에서만 (타임라인 줄은 모두 캘린더로)
-export default function MemoryView({ places, visits, bookings, members = [], onOpenPlace, onOpenVisited, onOpenDoneWishes, onOpenCalendar }) {
+export default function MemoryView({ places, visits, bookings, members = [], onOpenPlace, onOpenVisited, onOpenDoneWishes, onOpenCalendar, onOpenDay }) {
   // 위시·캘린더 일정·근무표는 여기서만 써서 이 화면이 열릴 때 읽음
   // 위시는 전부 읽음 (타임라인엔 해본 것만, 리포트 달성률엔 전체가 필요)
   const [wishes, setWishes] = useState([]);
   const [plans, setPlans] = useState([]);
   const [shifts, setShifts] = useState([]); // 리포트 '둘 다 쉬는 날' 계산용
+  const [upcoming, setUpcoming] = useState([]);
   const [startedOn, setStartedOn] = useState(null); // 사귄 첫날 (리포트 만남 간격은 이날부터)
   const today = todayYmd();
   useEffect(() => {
@@ -39,6 +40,9 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
       .then(({ data }) => setWishes(data || []));
     supabase.from('plans').select('*').lte('day', today)
       .then(({ data }) => setPlans(data || []));
+    // 다가오는 우리: 오늘 뒤 석 달 안 우리 일정 (타임라인과 따로, 접어 둔 한 줄)
+    supabase.from('plans').select('day, title, is_date, for_user, pending').gt('day', today).lte('day', addDays(today, 90)).order('day')
+      .then(({ data }) => setUpcoming(upcomingDays(data || [], today)));
     supabase.from('shifts').select('user_id, day, kind').lte('day', today)
       .then(({ data }) => setShifts(data || []));
     supabase.from('couples').select('started_on').limit(1).maybeSingle()
@@ -63,7 +67,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   const pickRecall = () => {
     const i = pickMemory(all, today);
     if (!i) return { text: '아직 꺼낼 추억이 없어요. ＋로 하나 남겨 볼까요?' };
-    return { text: memoryLine(i, today), action: { label: '그날 보기', onClick: () => onOpenCalendar(i.date) } };
+    return { text: memoryLine(i, today), action: { label: '그날 보기', onClick: () => onOpenDay(i.date) } };
   };
 
   const [report, setReport] = useState(false); // true면 아래를 '우리 리포트' 대시보드로
@@ -140,7 +144,8 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
               )}
             </div>
 
-            {rep ? <Report r={rep} onOpenPlace={onOpenPlace} onOpenCalendar={onOpenCalendar} onOpenDoneWishes={onOpenDoneWishes} /> : (<>
+            {rep ? <Report r={rep} onOpenPlace={onOpenPlace} onOpenDay={onOpenDay} onOpenDoneWishes={onOpenDoneWishes} /> : (<>
+            {(year === thisYear || year === 'all') && <Upcoming days={upcoming} onOpenDay={onOpenDay} />}
             {items.length === 0 && <div className="mem-none small">이 해에는 아직 기록이 없어요</div>}
             {months.slice(0, shown).map((g) => {
               const days = groupByDay(g.items);
@@ -149,7 +154,7 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
                   <div className="mem-month-title"><span>{monthLabel(g.month, thisYear)}</span>{g.month && <span className="mem-month-n">{days.length}일</span>}</div>
                   <div className="mem-line">
                     {days.map((d) => (
-                      <Day key={d.date || 'none'} d={d} onOpenCalendar={onOpenCalendar} />
+                      <Day key={d.date || 'none'} d={d} onOpenDay={onOpenDay} />
                     ))}
                   </div>
                 </section>
@@ -166,20 +171,44 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
   );
 }
 
+// 타임라인 위 '다가오는 우리': 추억과 섞이지 않게 기본은 접힌 회색 한 줄 (화면이 다시 열리면 접힘)
+function Upcoming({ days, onOpenDay }) {
+  const [open, setOpen] = useState(false); // 탭을 옮겼다 오면 늘 접힌 채로
+  if (!days.length) return null;
+  const toggle = () => setOpen((v) => !v);
+  return (
+    <div className={`mem-up ${open ? 'open' : ''}`}>
+      <button className="mem-up-head" onClick={toggle} aria-expanded={open}>
+        <span>다가오는 우리 <em>{days.length}</em></span>
+        {!open && <span className="mem-up-peek">D-{days[0].dday} {days[0].titles[0]}</span>}
+        <span className="mem-up-arrow" aria-hidden>{open ? '▴' : '▾'}</span>
+      </button>
+      {/* 아래 타임라인(최근 → 옛날)과 한 줄로 이어지게 먼 날 → 가까운 날. 가장 가까운 날이 타임라인 바로 위 */}
+      {open && [...days].reverse().map((d) => (
+        <button key={d.date} className="mem-up-row" onClick={() => onOpenDay(d.date)}>
+          <span className="mem-up-dday">D-{d.dday}</span>
+          <span className="mem-up-date">{+d.date.slice(5, 7)}.{+d.date.slice(8)}({WEEK[weekday(d.date)]})</span>
+          <span className="mem-up-t">{d.heart && <span className="mem-up-heart">♥</span>}{d.titles.join(' · ')}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const isPlainDate = (p) => !p.title || p.title.trim() === '데이트';
 
 // 하루: 날짜는 첫 줄에만
 // 제목이 그냥 '데이트'인 하트는 따로 줄을 안 만듦 (그날 다른 기록이 없을 때만 '만났어요' 한 줄)
 // 타임라인 줄은 뭘 눌러도 그 날짜 캘린더 창으로 (날짜 없는 건 캘린더 이번 달)
 // 캘린더 날짜 메모는 타임라인에 안 띄움 (캘린더 그날 창에서만)
-function Day({ d, onOpenCalendar }) {
+function Day({ d, onOpenDay }) {
   // 같은 날 한 일은 한 줄로: 일정 아래에 붙인 장소 방문·위시, 위시 아래에 붙인 장소 방문
   const merged = mergeDay(d.items);
   const rows = merged.filter((i) => !(i.kind === 'date' && isPlainDate(i.plan) && merged.length > 1));
   return (
     <div className="mem-dayblock">
       {rows.map((i, n) => (
-        <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} onOpenCalendar={onOpenCalendar} />
+        <Item key={i.key} i={i} day={n === 0 ? dayLabel(d.date) : ''} onOpenDay={onOpenDay} />
       ))}    </div>
   );
 }
@@ -223,12 +252,12 @@ function SubLines({ items = [] }) {
   });
 }
 
-function Item({ i, day, onOpenCalendar }) {
+function Item({ i, day, onOpenDay }) {
   const dayCol = <span className="mem-day">{day}</span>;
   if (i.kind === 'date' || i.kind === 'plan') {
     const plain = i.kind === 'date' && isPlainDate(i.plan);
     return (
-      <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
+      <button className="mem-item" onClick={() => onOpenDay(i.date)}>
         {dayCol}
         {/* 붙인 위시를 해본 일정은 위시 달성 아이콘으로 (위시 줄을 따로 안 띄우니) */}
         <span className={`mem-dot mem-k-${i.kind === 'plan' && i.done ? 'wish' : i.kind}`}>
@@ -245,7 +274,7 @@ function Item({ i, day, onOpenCalendar }) {
   if (i.kind === 'visit') {
     const t = THEMES[i.place.theme] || THEMES.etc;
     return (
-      <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
+      <button className="mem-item" onClick={() => onOpenDay(i.date)}>
         {dayCol}
         <span className="mem-dot" style={{ color: t.color }}><ThemeIcon theme={i.place.theme} size={17} /></span>
         {/* 장소 이름(너비 고정) 옆에 ★ 숫자만 (한줄평은 캘린더 그날 창·장소 상세에서) */}
@@ -258,7 +287,7 @@ function Item({ i, day, onOpenCalendar }) {
   }
   if (i.kind === 'wish') {
     return (
-      <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
+      <button className="mem-item" onClick={() => onOpenDay(i.date)}>
         {dayCol}
         <span className="mem-dot mem-k-wish"><TabIcon name="badge" /></span>
         <span className="mem-body">
@@ -272,7 +301,7 @@ function Item({ i, day, onOpenCalendar }) {
     );
   }
   return (
-    <button className="mem-item" onClick={() => onOpenCalendar(i.date)}>
+    <button className="mem-item" onClick={() => onOpenDay(i.date)}>
       {dayCol}
       <span className="mem-dot mem-k-ticket"><TabIcon name="ticket" /></span>
       <span className="mem-body"><span className="mem-name">{i.ticket.title}</span></span>
@@ -328,11 +357,16 @@ function Progress({ done, total }) {
 // '우리 리포트': 고른 해의 숫자를 카드로 (계산은 lib/memories.js buildReport)
 // 별점·단골 줄은 누르면 장소 상세, 처음 줄은 그날 캘린더
 // 맨 위 숫자(데이트·방문·위시)는 타임라인과 같이 쓰는 요약 카드에 있어서 여기선 그 아래 내용만
-function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
+// 음식 종류 색: 음식점 주황 계열을 종류마다 조금씩 다르게 (테마는 THEMES 색)
+const FOOD_COLORS = { korean: '#ff7a59', chinese: '#e8590c', japanese: '#ffa94d', western: '#f783ac', asian: '#ffc078', bar: '#c2255c', snack: '#ffd43b', chicken: '#fab005', etc: '#ffb8a3' };
+const tasteColor = (t) => (t.food ? FOOD_COLORS[t.food] || FOOD_COLORS.etc : (THEMES[t.theme] || THEMES.etc).color);
+const TAG_COLORS = ['#f08a6c', '#f6b26b', '#8cc7a1', '#7fb3e0', '#b39ddb']; // 위시 취향 막대 색 (많은 순)
+function Report({ r, onOpenPlace, onOpenDay, onOpenDoneWishes }) {
   if (!r.days && !r.visits && !r.wishes) return <div className="mem-none small">이 해에는 아직 기록이 없어요</div>;
   return (
     <div className="rep">
-
+      {/* 만남 → 장소 → 위시 순으로 묶어서, 묶음마다 작은 제목 */}
+      {(r.days > 0 || r.gaps || r.restDays) && <div className="rep-sec">💕 만남</div>}
       {r.days > 0 && (
         <div className="rep-card">
           {/* 한 카드에: 달마다는 막대, 요일은 진하기로 보여 주는 동그라미 줄 */}
@@ -355,7 +389,7 @@ function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
               <div className="rep-k">⏱️ 만남 간격</div>
               <div className="rep-big"><b>{r.gaps.avg}</b>일마다</div>
               {r.gaps.longest && r.gaps.longest.days > 1 && (
-                <button className="rep-far" onClick={() => onOpenCalendar(r.gaps.longest.to)}>
+                <button className="rep-far" onClick={() => onOpenDay(r.gaps.longest.to)}>
                   제일 오래 못 본 건 <b>{r.gaps.longest.days}일</b>
                   <span className="rep-far-sub">{fmtDay(r.gaps.longest.from)} ~ {fmtDay(r.gaps.longest.to)}</span>
                 </button>
@@ -372,24 +406,31 @@ function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
         </div>
       )}
 
-      {r.themes.length > 0 && (
+      {(r.themes.length > 0 || r.regions || r.areas.length > 0 || r.bestRated.length > 0 || r.regulars.length > 0 || r.backlog) && <div className="rep-sec">📍 장소</div>}
+      {r.backlog && (
+        // 가고 싶은 곳 소화율 (연도 상관없이 지금까지)
+        <div className="rep-card">
+          <div className="rep-k">💭 가고 싶은 곳</div>
+          <Progress done={r.backlog.visited} total={r.backlog.total} />
+          <p className="rep-line"><b>{r.backlog.visited}</b>/{r.backlog.total}곳 가 봤어요</p>
+        </div>
+      )}
+
+      {r.tasteMix.length > 0 && (
+        // 우리 취향: 음식점은 종류(한식·일식…)로 쪼개서 → 음식점 한 색으로 몰리지 않게. 나머지 테마는 테마 색
         <div className="rep-card">
           <div className="rep-k">🍽️ 우리 취향</div>
           <div className="rep-stack">
-            {r.themes.map((t) => (
-              <span key={t.key} style={{ flexGrow: t.count, background: (THEMES[t.key] || THEMES.etc).color }} />
-            ))}
+            {r.tasteMix.map((t) => <span key={t.key} style={{ flexGrow: t.ratio, background: tasteColor(t) }} />)}
+            {r.tasteRest > 0 && <span style={{ flexGrow: r.tasteRest, background: '#ddd6d2' }} />}
           </div>
           <div className="rep-legend">
-            {r.themes.map((t) => (
-              <span key={t.key}><i style={{ background: (THEMES[t.key] || THEMES.etc).color }} />{(THEMES[t.key] || THEMES.etc).label} {Math.round(t.ratio * 100)}%</span>
+            {r.tasteMix.map((t) => (
+              <span key={t.key}><i style={{ background: tasteColor(t) }} />{t.label || (THEMES[t.theme] || THEMES.etc).label} {Math.round(t.ratio * 100)}%</span>
             ))}
+            {r.tasteRest > 0 && <span><i style={{ background: '#ddd6d2' }} />그 밖 {Math.round(r.tasteRest * 100)}%</span>}
           </div>
-          {r.foods.length > 0 && (
-            <p className="rep-line">
-              최애 음식은 <b>{r.taste}</b>{r.foods.length > 1 && <> · 그다음 {r.foods.slice(1).map((f) => f.label).join(', ')}</>}
-            </p>
-          )}
+          {r.taste && <p className="rep-line">우리는 <b>{r.taste}파</b> 🙌</p>}
         </div>
       )}
 
@@ -449,23 +490,28 @@ function Report({ r, onOpenPlace, onOpenCalendar, onOpenDoneWishes }) {
         </div>
       )}
 
-      {(r.wishRate || r.backlog) && (
-        // 위시 달성률 | 가고 싶은 곳 (좌우 반 칸씩, 지금까지 전체 기준)
-        <div className="rep-pair">
-          {r.wishRate && (
-            <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
-              <div className="rep-k">🎯 위시 달성</div>
-              <Progress done={r.wishRate.done} total={r.wishRate.total} />
-              <p className="rep-line"><b>{r.wishRate.done}</b>/{r.wishRate.total}개 해 봤어요</p>
-            </button>
-          )}
-          {r.backlog && (
-            <div className="rep-card">
-              <div className="rep-k">💭 가고 싶은 곳</div>
-              <Progress done={r.backlog.visited} total={r.backlog.total} />
-              <p className="rep-line"><b>{r.backlog.visited}</b>/{r.backlog.total}곳 가 봤어요</p>
-            </div>
-          )}
+
+      {(r.wishRate || r.wishTags) && <div className="rep-sec">✍️ 위시</div>}
+      {r.wishRate && (<>
+        <button className="rep-card rep-card-btn" onClick={onOpenDoneWishes}>
+          <div className="rep-k">🎯 위시 달성</div>
+          <Progress done={r.wishRate.done} total={r.wishRate.total} />
+          <p className="rep-line"><b>{r.wishRate.done}</b>/{r.wishRate.total}개 해 봤어요</p>
+        </button>
+      </>)}
+      {r.wishTags && (
+        // 위시 취향: #태그 비율 (태그마다 색을 돌려 씀, 나머지는 회색 '그 밖')
+        <div className="rep-card">
+          <div className="rep-k">🏷️ 우리 위시 취향</div>
+          <div className="rep-stack">
+            {r.wishTags.top.map((t, i) => <span key={t.tag} style={{ flexGrow: t.ratio, background: TAG_COLORS[i] }} />)}
+            {r.wishTags.rest > 0 && <span style={{ flexGrow: r.wishTags.rest, background: '#ddd6d2' }} />}
+          </div>
+          <div className="rep-legend">
+            {r.wishTags.top.map((t, i) => <span key={t.tag}><i style={{ background: TAG_COLORS[i] }} />#{t.tag} {Math.round(t.ratio * 100)}%</span>)}
+            {r.wishTags.rest > 0 && <span><i style={{ background: '#ddd6d2' }} />그 밖 {Math.round(r.wishTags.rest * 100)}%</span>}
+          </div>
+          {r.wishTags.mostDone && <p className="rep-line">제일 많이 해 본 건 <b>#{r.wishTags.mostDone}</b></p>}
         </div>
       )}
     </div>

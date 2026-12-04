@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import Sheet from './Sheet';
-import { planLinks, dayRuns, addDays, daysBetween } from '@/lib/calendar';
+import { planLinks, dayRuns, addDays, daysBetween, groupProposals } from '@/lib/calendar';
+import { ProposeSheet } from './CalendarView';
 import InstaLinks from './InstaLinks';
 import AddSheet from './AddSheet';
 import useAddSignal from './useAddSignal';
@@ -94,21 +95,9 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
   const today = todayYmd();
   // 제안(pending)은 '할 날'에 안 섞고 따로 '제안 중'으로
   const runs = dayRuns(isNew ? newDays : plans.filter((p) => !p.pending).map((p) => p.day));
-  const proposed = isNew ? [] : plans.filter((p) => p.pending);
-  // 이 위시로 바로 제안 보내기: 날짜만 고르면 캘린더 제안(plans.pending)으로
-  const [proposeDay, setProposeDay] = useState(null); // null: 닫힘 | '' 또는 날짜: 날짜 고르는 중
-  async function propose() {
-    if (!proposeDay || busy) return;
-    const title = stripTags(wish.content).replace(/\s+/g, ' ').trim().slice(0, 60) || '위시';
-    setBusy(true); setErr('');
-    const { error } = await supabase.from('plans')
-      .insert({ couple_id: coupleId, day: proposeDay, title, wish_id: wish.id, pending: true, created_by: userId });
-    setBusy(false);
-    if (error) { setErr(/pending/.test(error.message) ? "제안 DB 설정이 아직 안 됐어요. schema.sql 맨 아래 '제안' 블록을 실행해 주세요" : error.message); return; }
-    setProposeDay(null);
-    onPlanChanged();
-    toast('제안을 보냈어요 💌');
-  }
+  const proposed = isNew ? [] : groupProposals(plans.filter((p) => p.pending)); // 기간 제안은 한 칩으로
+  // 이 위시로 바로 제안 보내기: 아래 '💌 제안하기' → 캘린더와 같은 제안 창(이 위시를 미리 골라 둠, 하루·기간)
+  const [proposing, setProposing] = useState(false);
   const [addMode, setAddMode] = useState('one'); // one: 하루 | range: 기간
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -226,7 +215,12 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
     return (
       // 수정 버튼은 창 아래칸(footer)에 고정: 스크롤 끝에 묻히거나 아래쪽에 가리지 않게
       <Sheet side title={wish.done ? '해본 위시 ✓' : '위시'} onClose={() => onChanged(null)}
-        footer={<button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button>}>
+        footer={wish.done ? <button className="btn dark block" onClick={() => setMode('edit')}>✏️ 수정</button> : (
+          <div className="wish-foot-btns">
+            <button className="btn" onClick={() => setProposing(true)}>💌 제안하기</button>
+            <button className="btn dark" onClick={() => setMode('edit')}>✏️ 수정</button>
+          </div>
+        )}>
         {extractTags(wish.content).length > 0 && (
           <div className="wish-tags" style={{ margin: '0 0 8px' }}>
             {extractTags(wish.content).map((t) => <span key={t} className="wish-tag">#{t}</span>)}
@@ -244,25 +238,17 @@ function EditSheet({ wish, isNew = false, onCreated, allTags = [], places, coupl
             </div>
           </div>
         )}
-        {/* 이 위시로 상대에게 제안: 날짜 고르고 보내기 → 상대 캘린더 아래에 '좋아·다음에' */}
-        {!wish.done && (
+        {/* 보낸 제안: 읽기엔 칩만 (보내기는 아래 '💌 제안하기') */}
+        {!wish.done && proposed.length > 0 && (
           <div className="field">
-            {proposed.length > 0 && (
-              <div className="wish-runs" style={{ marginBottom: 8 }}>
-                {proposed.map((p) => <span key={p.id} className="wish-run proposed">💌 {shortYmd(p.day, today)} 제안 중</span>)}
-              </div>
-            )}
-            {proposeDay === null ? (
-              <button className="btn sm block add-new-place" disabled={busy} onClick={() => setProposeDay('')}>💌 이날 하자고 제안하기</button>
-            ) : (
-              <div className="wish-plan-row">
-                <input className="input" type="date" value={proposeDay} min={today} disabled={busy} aria-label="제안할 날"
-                  onChange={(e) => setProposeDay(e.target.value)} />
-                <button className="btn primary sm" disabled={busy || !proposeDay} onClick={propose}>보내기</button>
-                <button className="btn sm" disabled={busy} onClick={() => setProposeDay(null)}>취소</button>
-              </div>
-            )}
+            <div className="wish-runs">
+              {proposed.map((g) => <span key={g.key} className="wish-run proposed">💌 {runLabel(g, today)} 제안 중</span>)}
+            </div>
           </div>
+        )}
+        {proposing && (
+          <ProposeSheet coupleId={coupleId} userId={userId} places={places} wish={wish} toast={toast}
+            onClose={() => setProposing(false)} onSent={() => { setProposing(false); onPlanChanged(); }} />
         )}
         {wish.done && doneOn && (
           <div className="field wish-done-on">
@@ -603,9 +589,14 @@ export default function WishView({ coupleId, userId, members, places, onOpenPlac
                   </span>
                 )}
                 {w.done && w.done_on && <span className="wish-done-date">{doneRangeLabel(w.done_on, w.done_until) || shortYmd(w.done_on, today)}</span>}
+                {/* 확정된 할 날은 📅, 답을 기다리는 제안은 분홍 💌 (둘 다 있으면 둘 다) */}
                 {!w.done && plans[w.id]?.length > 0 && (() => {
-                  const rs = dayRuns(plans[w.id].map((p) => p.day));
-                  return <span className="wish-plan-date">📅 {runLabel(rs[0], today)}{rs.length > 1 ? ` 외 ${rs.length - 1}` : ''}</span>;
+                  const rs = dayRuns(plans[w.id].filter((p) => !p.pending).map((p) => p.day));
+                  const asks = groupProposals(plans[w.id].filter((p) => p.pending));
+                  return <>
+                    {asks.length > 0 && <span className="wish-plan-date ask">💌 {runLabel(asks[0], today)}{asks.length > 1 ? ` 외 ${asks.length - 1}` : ''}</span>}
+                    {rs.length > 0 && <span className="wish-plan-date">📅 {runLabel(rs[0], today)}{rs.length > 1 ? ` 외 ${rs.length - 1}` : ''}</span>}
+                  </>;
                 })()}
               </button>
             </div>
