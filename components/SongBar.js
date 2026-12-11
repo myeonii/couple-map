@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { youtubeId, musicUrl, songThumb } from '@/lib/songs';
+import { youtubeId, musicUrl, songThumb, koreanArtist, postedSong } from '@/lib/songs';
 import Sheet from './Sheet';
 import SwipeRow from './SwipeRow';
 import Marquee from './Marquee';
@@ -35,12 +35,12 @@ function useSongs(coupleId, where) {
   return [songs, load];
 }
 
-// 지도 탭 테마 칩 위 한 줄 '오늘의 선곡': 맨 마지막에 넣은 곡 하나만. 누르면 바로 유튜브 뮤직 앱으로 (앱 안 재생은 화면을 끄면 멈춰서 안 씀)
+// 지도 탭 테마 칩 위 한 줄 '오늘의 선곡': 플리에서 게시한 곡(없으면 맨 마지막에 넣은 곡) 하나만 (postedSong). 누르면 바로 유튜브 뮤직 앱으로 (앱 안 재생은 화면을 끄면 멈춰서 안 씀)
 // 목록 보기·넣기·빼기는 추억 탭 [플리]에서. 아직 곡이 없을 때만 눌러서 넣는 창을 엶
 export default function SongBar({ coupleId, members = [], toast }) {
   const [songs, load] = useSongs(coupleId, 'bar');
   const [open, setOpen] = useState(false);
-  const last = songs?.[0];
+  const last = postedSong(songs || []);
   if (!songs) return <div className="song-bar song-bar-wait" aria-hidden="true" />; // 불러오는 동안 자리만 (칩 줄이 안 튀게)
   if (last) {
     return (
@@ -50,7 +50,7 @@ export default function SongBar({ coupleId, members = [], toast }) {
         {/* 곡 이름만 넘치면 흐르고, 가수는 말줄임 */}
         <span className="song-bar-now">
           <Marquee className="song-bar-title">{last.title}</Marquee>
-          {last.artist && <span className="song-bar-artist">· {last.artist}</span>}
+          {last.artist && <span className="song-bar-artist">· {koreanArtist(last.artist)}</span>}
         </span>
         <span className="song-bar-play" aria-hidden="true">▶</span>
       </a>
@@ -90,6 +90,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
   const [swiped, setSwiped] = useState(null);
   const [results, setResults] = useState(null); // 검색 결과 (null: 검색 안 함 → 우리 목록)
   const [addingId, setAddingId] = useState(null);
+  const [postingId, setPostingId] = useState(null);
   const nick = (uid) => members.find((m) => m.user_id === uid)?.nickname || '';
   const linkId = youtubeId(draft); // 링크를 붙였으면 바로 추가, 글이면 검색
   const have = new Set(songs.map((s) => s.video_id));
@@ -144,6 +145,17 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
     try { await addById(r.id, { title: r.title, artist: r.artist }); } catch (e) { toast(e.message); } finally { setAddingId(null); }
   };
 
+  // 이 곡을 지도 위 '오늘의 선곡'으로 (둘 다에게 보임)
+  const posted = postedSong(songs);
+  const post = async (s) => {
+    setPostingId(s.id);
+    const { error } = await supabase.from('songs').update({ posted_at: new Date().toISOString() }).eq('id', s.id);
+    setPostingId(null);
+    if (error) { toast(/posted_at/.test(error.message || '') ? "schema.sql 맨 아래 '선곡 게시' 블록을 실행해 주세요" : error.message); return; }
+    onChanged();
+    toast(`'${s.title}' 오늘의 선곡으로 올렸어요 🎵`);
+  };
+
   const remove = async (s) => {
     setSwiped(null);
     const { error } = await supabase.from('songs').delete().eq('id', s.id);
@@ -194,15 +206,22 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
           {songs.map((s) => (
             <SwipeRow key={s.id} open={swiped === s.id} onOpen={() => setSwiped(s.id)} onClose={() => setSwiped(null)}
               onDelete={() => remove(s)}>
-              <a className="song-row" href={musicUrl(s.video_id)} target="_blank" rel="noopener noreferrer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="song-thumb" src={songThumb(s.video_id)} alt="" loading="lazy" />
-                <span className="song-text">
-                  <Marquee className="song-title">{s.title}</Marquee>
-                  <span className="song-sub">{[s.artist, nick(s.created_by) && `${nick(s.created_by)}의 선곡`].filter(Boolean).join(' · ')}</span>
-                </span>
-                <span className="song-play" aria-label="유튜브 뮤직에서 듣기">▶</span>
-              </a>
+              <div className={`song-row ${posted?.id === s.id ? 'is-posted' : ''}`}>
+                <a className="song-row-main" href={musicUrl(s.video_id)} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="song-thumb" src={songThumb(s.video_id)} alt="" loading="lazy" />
+                  <span className="song-text">
+                    <Marquee className="song-title">{s.title}</Marquee>
+                    <span className="song-sub">{[s.artist && koreanArtist(s.artist), nick(s.created_by) && `${nick(s.created_by)}의 선곡`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </a>
+                {/* 지도 위 '오늘의 선곡'에 띄울 곡 고르기 */}
+                <button className={`song-post ${posted?.id === s.id ? 'on' : ''}`} disabled={posted?.id === s.id || !!postingId}
+                  onClick={() => post(s)}>
+                  {postingId === s.id ? <span className="spinner dark" /> : posted?.id === s.id ? '게시 중' : '게시'}
+                </button>
+                <a className="song-play" href={musicUrl(s.video_id)} target="_blank" rel="noopener noreferrer" aria-label="유튜브 뮤직에서 듣기">▶</a>
+              </div>
             </SwipeRow>
           ))}
         </div>

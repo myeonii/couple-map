@@ -530,3 +530,9 @@ create policy songs_all on public.songs
   with check (couple_id = public.my_couple_id());
 
 do $$ begin alter publication supabase_realtime add table public.songs; exception when others then null; end $$;
+
+-- =========================================================
+-- 선곡 게시 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   플리에서 '게시'를 누른 곡이 지도 위 '오늘의 선곡'에. 고른 시각(posted_at)과 넣은 시각 중 늦은 쪽이 제일 최근인 곡을 띄움
+-- =========================================================
+alter table public.songs add column if not exists posted_at timestamptz;

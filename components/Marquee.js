@@ -21,7 +21,11 @@ export default function Marquee({ className = '', children }) {
     const ro = new ResizeObserver(measure);
     if (box.current) ro.observe(box.current);
     if (copy.current) ro.observe(copy.current);
-    return () => ro.disconnect();
+    // 창이 올라오는 중이거나 글꼴이 늦게 오면 처음 잰 값이 틀릴 수 있어서 한 번씩 더
+    const raf = requestAnimationFrame(measure);
+    const t = setTimeout(measure, 450);
+    document.fonts?.ready?.then(measure).catch(() => {});
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(t); };
   }, []);
 
   return (

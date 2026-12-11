@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { youtubeId, musicUrl, splitSongMeta, preferHangul, koreanArtist, parseYoutubeSearch, rankSongResults, mergeSongSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop, musicAlbumTracks, guessMusicMeta, nextVideoInfo } from '../lib/songs.js';
+import { youtubeId, musicUrl, splitSongMeta, preferHangul, koreanArtist, parseYoutubeSearch, rankSongResults, mergeSongSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop, musicAlbumTracks, guessMusicMeta, nextVideoInfo, postedSong } from '../lib/songs.js';
 
 test('유튜브 링크에서 영상 번호', () => {
   assert.equal(youtubeId('https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=abc'), 'dQw4w9WgXcQ');
@@ -176,6 +176,11 @@ test('koreanArtist: 가수 이름은 한글만', () => {
   assert.equal(koreanArtist('아이유'), '아이유');
   assert.equal(koreanArtist('NewJeans'), 'NewJeans');
   assert.equal(koreanArtist('박종민 및 로이킴'), '박종민 및 로이킴');
+  assert.equal(koreanArtist('로이킴 Roy Kim, 김선재 Kim Sun Jae'), '로이킴, 김선재');
+  assert.equal(koreanArtist('Roy Kim 로이킴'), '로이킴');
+  assert.equal(koreanArtist('아이유(IU) & 이적 Lee Juck'), '아이유 & 이적');
+  assert.equal(koreanArtist('NewJeans, 아이유'), 'NewJeans, 아이유');
+  assert.equal(koreanArtist('Earth, Wind & Fire'), 'Earth, Wind & Fire');
 });
 
 test('가수 이름 한 낱말로 찾으면: 가수 본인 채널 음원을 맨 위로, 같은 가수 음원만 10개까지', () => {
@@ -238,4 +243,13 @@ test('유튜브 뮤직에 못 물어볼 때 짐작: 앨범 수록곡·Provided t
   assert.deepEqual(guessMusicMeta({ album: true, raw: '숲', by: '최유리 (Choi Yu Ree)' }), { title: '숲', artist: '최유리', atv: true });
   assert.deepEqual(guessMusicMeta({ music: true, raw: 'Through the Night (밤편지)', channel: '아이유 - Topic' }), { title: '밤편지', artist: '아이유', atv: true });
   assert.equal(guessMusicMeta({ raw: '[MV] IU(아이유) _ Through the Night(밤편지)', channel: '1theK (원더케이)' }), null);
+});
+
+test('오늘의 선곡: 게시 누른 시각·넣은 시각 중 늦은 쪽이 제일 최근인 곡', () => {
+  const a = { id: 'a', created_at: '2026-12-01T00:00:00Z' };
+  const b = { id: 'b', created_at: '2026-12-05T00:00:00Z' };
+  assert.equal(postedSong([b, a]).id, 'b');
+  assert.equal(postedSong([b, { ...a, posted_at: '2026-12-10T00:00:00Z' }]).id, 'a');
+  assert.equal(postedSong([{ ...b, created_at: '2026-12-11T00:00:00Z' }, { ...a, posted_at: '2026-12-10T00:00:00Z' }]).id, 'b');
+  assert.equal(postedSong([]), null);
 });
