@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { youtubeId, musicUrl, songThumb } from '@/lib/songs';
 import Sheet from './Sheet';
 import SwipeRow from './SwipeRow';
+import Marquee from './Marquee';
 
 const NEED_SQL = "schema.sql 맨 아래 '우리의 선곡' 블록을 실행해 주세요";
 const noTable = (e) => e && (e.code === '42P01' || e.code === 'PGRST205' || /songs/.test(e.message || ''));
@@ -46,8 +47,10 @@ export default function SongBar({ coupleId, members = [], toast }) {
       <a className="song-bar" href={musicUrl(last.video_id)} target="_blank" rel="noopener noreferrer"
         aria-label={`오늘의 선곡 ${last.title} 유튜브 뮤직에서 듣기`}>
         <span className="song-bar-label"><NoteIcon size={13} /></span>
+        {/* 곡 이름만 넘치면 흐르고, 가수는 말줄임 */}
         <span className="song-bar-now">
-          {last.title}{last.artist && <span className="song-bar-artist"> · {last.artist}</span>}
+          <Marquee className="song-bar-title">{last.title}</Marquee>
+          {last.artist && <span className="song-bar-artist">· {last.artist}</span>}
         </span>
         <span className="song-bar-play" aria-hidden="true">▶</span>
       </a>
@@ -103,10 +106,10 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
     return d;
   };
 
-  // 영상 번호로 곡 이름·가수를 받아 저장 (링크 붙여넣기·검색 결과 ＋ 둘 다)
-  const addById = async (id) => {
+  // 영상 번호로 곡 이름·가수를 받아 저장 (링크 붙여넣기). 검색 결과 ＋는 보이는 이름 그대로(known) — 다시 물으면 배포 서버에선 막힐 수 있어서
+  const addById = async (id, known) => {
     if (have.has(id)) { toast('이미 넣은 곡이에요'); return false; }
-    const meta = await api({ id });
+    const meta = known?.title ? known : await api({ id });
     const { error } = await supabase.from('songs').insert({
       couple_id: coupleId, video_id: id,
       title: (meta.title || '제목 없는 곡').slice(0, 200), artist: meta.artist ? meta.artist.slice(0, 200) : null,
@@ -138,7 +141,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
 
   const addResult = async (r) => {
     setAddingId(r.id);
-    try { await addById(r.id); } catch (e) { toast(e.message); } finally { setAddingId(null); }
+    try { await addById(r.id, { title: r.title, artist: r.artist }); } catch (e) { toast(e.message); } finally { setAddingId(null); }
   };
 
   const remove = async (s) => {
@@ -173,7 +176,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="song-thumb" src={songThumb(r.id)} alt="" loading="lazy" />
               <span className="song-text">
-                <span className="song-title">{r.title}</span>
+                <Marquee className="song-title">{r.title}</Marquee>
                 <span className="song-sub">{[r.artist, r.length].filter(Boolean).join(' · ')}</span>
               </span>
               <span className={`song-play ${have.has(r.id) ? 'done' : ''}`} aria-label={have.has(r.id) ? '넣은 곡' : '넣기'}>
@@ -195,7 +198,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className="song-thumb" src={songThumb(s.video_id)} alt="" loading="lazy" />
                 <span className="song-text">
-                  <span className="song-title">{s.title}</span>
+                  <Marquee className="song-title">{s.title}</Marquee>
                   <span className="song-sub">{[s.artist, nick(s.created_by) && `${nick(s.created_by)}의 선곡`].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="song-play" aria-label="유튜브 뮤직에서 듣기">▶</span>

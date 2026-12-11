@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { splitSongMeta, parseYoutubeSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop, musicAlbumIds, musicAlbumTracks } from '@/lib/songs';
+import { splitSongMeta, parseYoutubeSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop, musicAlbumIds, musicAlbumTracks, guessMusicMeta, nextVideoInfo } from '@/lib/songs';
 
 export const runtime = 'nodejs';
 
@@ -38,10 +38,14 @@ export async function POST(req) {
 
 // 유튜브 뮤직에 영상 하나를 한국어로 물어 곡 이름·가수 (유튜브 뮤직 앱에 보이는 그 이름). 실패하면 null
 // 검색·oEmbed는 올린 사람이 쓴 기본 제목('No Words Can Say')인데, 여기선 '달리 표현할 수 없어요'로 옴
+// 배포 서버(Vercel)에선 player가 봇 확인으로 막혀서 next(재생 목록 화면)에 한 번 더 물음 — 이름·음원 여부가 같이 옴
 async function musicMeta(id) {
   try {
     const d = await ytm('player', { videoId: id });
-    return d.videoDetails?.videoId === id ? metaFromMusic(d.videoDetails) : null;
+    if (d.videoDetails?.videoId === id) return metaFromMusic(d.videoDetails);
+  } catch { /* next로 */ }
+  try {
+    return metaFromMusic(nextVideoInfo(await ytm('next', { videoId: id }), id));
   } catch {
     return null;
   }
@@ -99,10 +103,14 @@ async function ytm(endpoint, body) {
 }
 
 // 후보마다 유튜브 뮤직에 물어 곡 정보 (verified: 가수 본인 채널 — artist는 유튜브 뮤직 가수 이름으로 덮임)
+// 배포 서버(Vercel)에선 유튜브가 player를 봇 확인으로 막아 전부 null → '찾는 곡이 없어요'만 떴음.
+// 그땐 앨범 수록곡·'Provided to YouTube by' 표시로 음원인지 짐작 (앨범 수록곡은 가수 본인 것이라 verified)
 async function check(list) {
   const checked = await Promise.all(list.map(async (v) => {
     const m = await musicMeta(v.id);
-    return m && { ...v, verified: v.artist, ...m };
+    if (m) return { ...v, verified: v.artist, ...m };
+    const g = guessMusicMeta(v);
+    return g && { ...v, verified: v.artist || !!v.album, ...g };
   }));
   return checked.filter(Boolean);
 }

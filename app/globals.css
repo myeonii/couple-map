@@ -1052,6 +1052,9 @@ html.kb-open .backdrop { bottom: 0; }
 }
 .song-bar-now { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .song-bar-artist { color: var(--sub); font-weight: 400; }
+.song-bar-now .song-bar-title { flex: 0 1 auto; }
+.song-bar-now:has(.song-bar-title) { display: flex; align-items: baseline; gap: 4px; text-overflow: clip; }
+.song-bar-now .song-bar-title + .song-bar-artist { flex: 0 0 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-bar-play {
   flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
   background: var(--point); color: #fff; font-size: 10px; line-height: 1; padding-left: 1px;
@@ -1077,3 +1080,13 @@ html.kb-open .backdrop { bottom: 0; }
 .song-result { width: 100%; text-align: left; margin-bottom: 6px; }
 .song-result:disabled { opacity: 1; cursor: default; }
 .song-play.done { background: var(--bg2); color: var(--sub); }
+
+/* 넘치는 한 줄 글이 왼쪽으로 흐름 (Marquee) — 처음 잠깐 멈췄다가, 같은 글을 이어 붙여 끊김 없이 */
+.marquee { display: block; min-width: 0; overflow: hidden; white-space: nowrap; }
+.marquee-in { display: inline-flex; }
+.marquee-copy { flex: none; }
+.marquee-gap { flex: none; }
+.marquee.on .marquee-in { animation: marquee-run var(--mq-dur, 8s) linear infinite; will-change: transform; }
+.marquee.on { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 12px), transparent); }
+@keyframes marquee-run { 0%, 15% { transform: translateX(0); } 100% { transform: translateX(calc(-1 * var(--mq-dist, 0px))); } }
+@media (prefers-reduced-motion: reduce) { .marquee.on .marquee-in { animation: none; } }

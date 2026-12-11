@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { youtubeId, musicUrl, splitSongMeta, preferHangul, koreanArtist, parseYoutubeSearch, rankSongResults, mergeSongSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop } from '../lib/songs.js';
+import { youtubeId, musicUrl, splitSongMeta, preferHangul, koreanArtist, parseYoutubeSearch, rankSongResults, mergeSongSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop, musicAlbumTracks, guessMusicMeta, nextVideoInfo } from '../lib/songs.js';
 
 test('유튜브 링크에서 영상 번호', () => {
   assert.equal(youtubeId('https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=abc'), 'dQw4w9WgXcQ');
@@ -205,4 +205,37 @@ test('가수 이름 한 낱말로 찾으면: 가수 본인 채널 음원을 맨 
   assert.deepEqual(pickMusicTop([
     c('6744glqD6lk', '밤편지', '아이유(IU)'), c('xxxxxxxxxxx', '라일락', '아이유(IU)'), c('yyyyyyyyyyy', '밤 편지', '자장가', false),
   ], '밤편지').map((x) => x.id), ['6744glqD6lk', 'yyyyyyyyyyy']);
+});
+
+test('유튜브 뮤직 앨범 화면 → 수록곡에 가수·길이까지 (가수는 앨범 머리, 수록곡에 따로 있으면 그것)', () => {
+  const col = (t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: t ? { runs: [{ text: t }] } : undefined } });
+  const track = (id, title, who, len) => ({ musicResponsiveListItemRenderer: {
+    playlistItemData: { videoId: id }, flexColumns: [col(title), col(who)],
+    fixedColumns: [{ musicResponsiveListItemFixedColumnRenderer: { text: { runs: [{ text: len }] } } }],
+  } });
+  const json = { header: { musicResponsiveHeaderRenderer: { straplineTextOne: { runs: [{ text: '최유리 (Choi Yu Ree)' }] } } },
+    list: [track('aaaaaaaaaaa', '숲', '', '4:21'), track('bbbbbbbbbbb', '함께 부른 곡', '최유리, 하현상', '3:30')] };
+  assert.deepEqual(musicAlbumTracks(json), [
+    { id: 'aaaaaaaaaaa', raw: '숲', channel: '', length: '4:21', album: true, by: '최유리 (Choi Yu Ree)' },
+    { id: 'bbbbbbbbbbb', raw: '함께 부른 곡', channel: '', length: '3:30', album: true, by: '최유리, 하현상' },
+  ]);
+});
+
+test('next(재생 목록 화면) 응답 → 곡 이름·가수·음원 여부 (player가 막힐 때)', () => {
+  const json = { contents: { panel: [{ playlistPanelVideoRenderer: {
+    videoId: '6744glqD6lk', title: { runs: [{ text: '밤편지' }] },
+    longBylineText: { runs: [{ text: '아이유(IU)' }, { text: ' • ' }, { text: 'Palette' }, { text: ' • ' }, { text: '2017년' }] },
+    navigationEndpoint: { watchEndpoint: { watchEndpointMusicSupportedConfigs: { watchEndpointMusicConfig: { musicVideoType: 'MUSIC_VIDEO_TYPE_ATV' } } } },
+  } }] } };
+  const info = nextVideoInfo(json, '6744glqD6lk');
+  assert.deepEqual(info, { title: '밤편지', author: '아이유(IU)', musicVideoType: 'MUSIC_VIDEO_TYPE_ATV' });
+  assert.deepEqual(metaFromMusic(info), { title: '밤편지', artist: '아이유', atv: true });
+  assert.equal(nextVideoInfo(json, 'zzzzzzzzzzz'), null);
+  assert.equal(metaFromMusic(nextVideoInfo({}, 'x')), null);
+});
+
+test('유튜브 뮤직에 못 물어볼 때 짐작: 앨범 수록곡·Provided to YouTube만 음원으로', () => {
+  assert.deepEqual(guessMusicMeta({ album: true, raw: '숲', by: '최유리 (Choi Yu Ree)' }), { title: '숲', artist: '최유리', atv: true });
+  assert.deepEqual(guessMusicMeta({ music: true, raw: 'Through the Night (밤편지)', channel: '아이유 - Topic' }), { title: '밤편지', artist: '아이유', atv: true });
+  assert.equal(guessMusicMeta({ raw: '[MV] IU(아이유) _ Through the Night(밤편지)', channel: '1theK (원더케이)' }), null);
 });
