@@ -9,6 +9,7 @@ import DetailSheet from '@/components/DetailSheet';
 import CourseSheet from '@/components/CourseSheet';
 import Settings from '@/components/Settings';
 import WishView from '@/components/WishView';
+import SongBar from '@/components/SongBar';
 import HomeHeader, { CoupleEditSheet } from '@/components/HomeHeader';
 import BookingView from '@/components/BookingView';
 import VisitSheet from '@/components/VisitSheet';
@@ -258,7 +259,8 @@ export default function Home() {
   return (
     <div className="app">
       {tab === 'map' && (
-        <MapView places={mapPlaces} allPlaces={places} members={members} chips={themeChips} chipKey={chipKey} themeOn={themeOn}
+        <MapView places={mapPlaces} allPlaces={places} members={members}
+          chips={<><SongBar coupleId={couple.id} members={members} toast={toast} />{themeChips}</>} chipKey={chipKey} themeOn={themeOn}
           focusId={focusId} onFocused={() => setFocusId(null)}
           onSelect={(p) => setSelectedId(p.id)}
           onChanged={(m) => { loadPlaces(); toast(m); }} onVisit={openVisit} visitsOf={visitsOf} visitsReady={visits !== null}
@@ -304,7 +306,7 @@ export default function Home() {
         );
       })()}
       {tab === 'memory' && (
-        <MemoryView key={`mem-${memKey}`} places={places} visits={visits} bookings={bookings} members={members}
+        <MemoryView key={`mem-${memKey}`} coupleId={couple.id} toast={toast} places={places} visits={visits} bookings={bookings} members={members}
           onOpenPlace={(p) => setSelectedId(p.id)}
           onOpenDay={setMemDay}
           onOpenCalendar={() => { setCalFocus(null); setTab('calendar'); }}

@@ -1040,3 +1040,40 @@ html.kb-open .backdrop { bottom: 0; }
 .fab-claw-x { font-size: 10px; opacity: .6; margin-left: 2px; }
 .fab-claw:disabled { color: var(--sub); }
 
+
+/* 우리의 선곡: 지도 탭 테마 칩 위 얇은 한 줄 (누르면 플레이리스트 창, 곡은 유튜브 뮤직 앱으로) */
+.song-bar {
+  flex: none; display: flex; align-items: center; gap: 8px; margin: 6px 18px 0; padding: 6px 10px 6px 6px;
+  border-radius: 14px; background: var(--bg2); font-size: 13px; text-align: left; min-width: 0;
+}
+.song-bar-label {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 10px;
+  background: #fff; color: var(--point); font-size: 12px; font-weight: 700;
+}
+.song-bar-now { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.song-bar-artist { color: var(--sub); font-weight: 400; }
+.song-bar-play {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--point); color: #fff; font-size: 10px; line-height: 1; padding-left: 1px;
+}
+.song-bar-wait { height: 36px; } /* 곡 불러오는 동안 같은 높이로 자리만 */
+.song-bar + .home-chips { padding-top: 6px !important; }
+@media (min-width: 900px) { .song-bar { margin-left: 28px; margin-right: 28px; } }
+.song-hint { margin: -4px 2px 12px; font-size: 12px; color: var(--sub); }
+.song-none { margin: 24px 0; text-align: center; color: var(--sub); font-size: 14px; }
+.song-list .wish-swipe { margin-bottom: 6px; }
+.song-row {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: var(--radius);
+  background: #fff; border: 1px solid var(--line);
+}
+.song-thumb { flex: none; width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: var(--bg2); }
+.song-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.song-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song-sub { font-size: 12.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song-play { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--point-soft); color: var(--point); font-size: 12px; }
+/* 우리의 선곡 검색 결과: 줄을 누르면 넣기 */
+.song-results-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; font-size: 13px; color: var(--sub); font-weight: 600; }
+.song-results-x { font-size: 12.5px; color: var(--sub); padding: 4px 6px; }
+.song-result { width: 100%; text-align: left; margin-bottom: 6px; }
+.song-result:disabled { opacity: 1; cursor: default; }
+.song-play.done { background: var(--bg2); color: var(--sub); }

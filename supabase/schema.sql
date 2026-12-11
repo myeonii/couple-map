@@ -506,3 +506,27 @@ alter table public.wishes add constraint wishes_done_until_check
 alter table public.wishes add column if not exists kind text not null default 'do';
 alter table public.wishes drop constraint if exists wishes_kind_check;
 alter table public.wishes add constraint wishes_kind_check check (kind in ('do', 'watch'));
+
+-- =========================================================
+-- 우리의 선곡 · 이미 위를 실행했다면 이 아래만 실행해도 돼요
+--   둘이 쌓는 플레이리스트. 유튜브 뮤직 링크의 영상 번호로 저장하고, 누르면 유튜브 뮤직 앱으로 열림
+-- =========================================================
+create table if not exists public.songs (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  video_id    text not null check (video_id ~ '^[A-Za-z0-9_-]{11}$'),
+  title       text not null check (char_length(title) between 1 and 200),
+  artist      text check (artist is null or char_length(artist) <= 200),
+  created_by  uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  unique (couple_id, video_id)
+);
+create index if not exists songs_couple_created_idx on public.songs (couple_id, created_at desc);
+
+alter table public.songs enable row level security;
+drop policy if exists songs_all on public.songs;
+create policy songs_all on public.songs
+  for all using (couple_id = public.my_couple_id())
+  with check (couple_id = public.my_couple_id());
+
+do $$ begin alter publication supabase_realtime add table public.songs; exception when others then null; end $$;

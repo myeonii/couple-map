@@ -7,6 +7,7 @@ import { bothOffDays, addDays, weekday, monthGrid } from '@/lib/calendar';
 import { readLastPos } from './lastPos';
 import { visitsOrLegacy, buildTimeline, timelineYears, inYear, groupByMonth, groupByDay, mergeDay, doneRangeLabel, summarize, monthLabel, pickMemory, memoryLine, buildReport, upcomingDays, monthCompare, diffWord, prevMonthKey, nextMonthKey, monthEnd } from '@/lib/memories';
 import ThemeIcon from './ThemeIcon';
+import { PlaylistButton } from './SongBar';
 import EasterArt from './EasterArt';
 import TabIcon from './TabIcon';
 import { wishLine } from '@/lib/tags';
@@ -29,7 +30,7 @@ const PAGE_MONTHS = 3; // 처음에 보여 줄 달 수 ('지난 달 더 보기'�
 // 추억 탭: 위에 '올해 우리는' 요약, 아래에 만난 날·다녀온 곳·해본 위시·다 쓴 티켓을 하루씩, 달마다 묶은 타임라인
 // 캘린더 하트(데이트 날)·같이 한 일정도 넣어서 장소·위시 없이 만난 날(배달 시켜 먹은 날 등)도 남음
 // onOpenPlace는 '별점 최고' 줄에서만 (타임라인 줄은 모두 캘린더로)
-export default function MemoryView({ places, visits, bookings, members = [], onOpenPlace, onOpenVisited, onOpenDoneWishes, onOpenCalendar, onOpenDay }) {
+export default function MemoryView({ coupleId, toast, places, visits, bookings, members = [], onOpenPlace, onOpenVisited, onOpenDoneWishes, onOpenCalendar, onOpenDay }) {
   // 위시·캘린더 일정·근무표는 여기서만 써서 이 화면이 열릴 때 읽음
   // 위시는 전부 읽음 (타임라인엔 해본 것만, 리포트 달성률엔 전체가 필요)
   const [wishes, setWishes] = useState([]);
@@ -120,11 +121,15 @@ export default function MemoryView({ places, visits, bookings, members = [], onO
         {/* 오른쪽 '우리 리포트': 누르면 아래가 타임라인 ↔ 대시보드로 바뀜 (연도 칩은 그대로 같이 씀) */}
         <div className="plan-head mem-head">
           <h1 className="title-with-art">추억 <EasterArt bouncy className="list-art" src="/rabbit.png" width={36} height={52} onTap={pickRecall} /></h1>
+          <div className="mem-head-btns">
+          {/* 지도 탭 '우리의 선곡'과 같은 곡 목록을 창으로 */}
+          {coupleId && <PlaylistButton coupleId={coupleId} members={members} toast={toast} />}
           {all.length > 0 && (
             <button className={`mem-report-btn ${report ? 'on' : ''}`} aria-pressed={report} onClick={() => { setReport(!report); setReceipt(false); }}>
               {report ? '📔 타임라인' : '💌 우리 리포트'}
             </button>
           )}
+          </div>
         </div>
         {years.length > 0 && (
           // 리포트일 때 연도 칩 줄 오른쪽 끝에 '🖨️ 출력' (연말정산 영수증 | 리포트 한 장 → 이미지로 저장)
