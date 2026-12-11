@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { youtubeId, musicUrl, splitSongMeta, preferHangul, koreanArtist, parseYoutubeSearch, rankSongResults, mergeSongSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop, musicAlbumTracks, guessMusicMeta, nextVideoInfo, postedSong } from '../lib/songs.js';
+import { youtubeId, musicUrl, splitSongMeta, preferHangul, koreanArtist, parseYoutubeSearch, rankSongResults, mergeSongSearch, musicQuery, metaFromMusic, musicCandidates, pickMusicTop, musicAlbumTracks, guessMusicMeta, nextVideoInfo, postedSong, playlistOrder, addedOn } from '../lib/songs.js';
 
 test('유튜브 링크에서 영상 번호', () => {
   assert.equal(youtubeId('https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=abc'), 'dQw4w9WgXcQ');
@@ -252,4 +252,20 @@ test('오늘의 선곡: 게시 누른 시각·넣은 시각 중 늦은 쪽이 �
   assert.equal(postedSong([b, { ...a, posted_at: '2026-12-10T00:00:00Z' }]).id, 'a');
   assert.equal(postedSong([{ ...b, created_at: '2026-12-11T00:00:00Z' }, { ...a, posted_at: '2026-12-10T00:00:00Z' }]).id, 'b');
   assert.equal(postedSong([]), null);
+});
+
+test('플리 순서: 게시 중인 곡 맨 위, 나머지는 그대로', () => {
+  const a = { id: 'a', created_at: '2026-12-05T00:00:00Z' };
+  const b = { id: 'b', created_at: '2026-12-03T00:00:00Z', posted_at: '2026-12-10T00:00:00Z' };
+  const c = { id: 'c', created_at: '2026-12-01T00:00:00Z' };
+  assert.deepEqual(playlistOrder([a, b, c]).map((s) => s.id), ['b', 'a', 'c']);
+  assert.deepEqual(playlistOrder([a, c]).map((s) => s.id), ['a', 'c']);
+  assert.deepEqual(playlistOrder([]), []);
+});
+
+test('오늘 넣은 곡인지 (기기 날짜 기준)', () => {
+  const at = new Date(2026, 11, 11, 23, 30).toISOString(); // 이 기기 시각 2026-12-11 23:30
+  assert.equal(addedOn({ created_at: at }, '2026-12-11'), true);
+  assert.equal(addedOn({ created_at: at }, '2026-12-12'), false);
+  assert.equal(addedOn({}, '2026-12-11'), false);
 });

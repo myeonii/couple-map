@@ -391,17 +391,30 @@ export default function MapView({ places, allPlaces, members = [], chips, chipKe
   function showMyLocation({ level, silent, move = true, fresh = false, force = false }) {
     if (!navigator.geolocation || !mapRef.current) return;
     const seq = nearSeq.current;
-    navigator.geolocation.getCurrentPosition((pos) => {
+    const got = (pos) => {
       if (!mapRef.current) return;
       const ll = drawMyDot(pos.coords.latitude, pos.coords.longitude);
       // 조용히 부른 경우, 그 사이 장소 이동·테마 칩이 있었으면 화면은 건드리지 않음
       if (!move || (silent && !force && (focusRef.current || seq !== nearSeq.current))) return;
       mapRef.current.setLevel(level);
       mapRef.current.setCenter(ll);
-    }, () => { if (!silent) alert('위치 권한을 허용해 주세요'); },
+    };
+    // 실패 알림은 이유대로: 권한 거절(1)만 권한 안내. 실내·LTE에서 GPS를 제때 못 잡은 것(2·3)까지
+    // '권한을 허용해 주세요'라고 해서 헷갈렸음
+    const fail = (err) => {
+      if (silent) return;
+      alert(err?.code === 1
+        ? '위치 권한이 꺼져 있어요. 설정에서 이 앱(브라우저)의 위치 접근을 허용해 주세요'
+        : '지금 위치를 못 잡았어요. 잠시 뒤 다시 눌러 주세요');
+    };
+    navigator.geolocation.getCurrentPosition(got, (err) => {
+      // ◎(정확한 위치)가 8초 안에 안 잡히면 덜 정확해도 빨리 오는 위치(5분 안)로 한 번 더
+      if (silent || err?.code === 1) { fail(err); return; }
+      navigator.geolocation.getCurrentPosition(got, fail, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+    },
     // 처음 열 때는 최근 위치(10분 안)를 재사용해서 빠르게
     // fresh: 지도 탭을 다시 눌렀을 때는 30초 안 위치만 재사용
-    silent ? { enableHighAccuracy: false, timeout: 6000, maximumAge: fresh ? 30000 : 600000 } : { enableHighAccuracy: true, timeout: 8000 });
+    silent ? { enableHighAccuracy: false, timeout: 6000, maximumAge: fresh ? 30000 : 600000 } : { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 });
   }
 
   // 내 위치 버튼: 열려 있던 미니 카드·상세 칸·묶음 카드는 닫고 내 위치로

@@ -1100,3 +1100,5 @@ html.kb-open .backdrop { bottom: 0; }
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 12px), transparent); }
 @keyframes marquee-run { 0%, 15% { text-indent: 0; } 100% { text-indent: calc(-1 * var(--mq-dist, 0px)); } }
 @media (prefers-reduced-motion: reduce) { .marquee.on { animation: none; } }
+/* 플리에서 오늘 넣은 곡 표시 */
+.song-today { display: inline-block; margin-right: 5px; padding: 0 5px; border-radius: 6px; background: #e7f5ff; color: #1971c2; font-size: 11px; font-weight: 700; line-height: 17px; vertical-align: 1px; }

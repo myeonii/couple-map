@@ -350,7 +350,8 @@ export default function HomeHeader({ couple, members, userId, onNoteSaved, onOpe
           {days != null && days > 0 && (
             <span className="home-days" title={`${formatYmd(couple.started_on)}부터`}>{days.toLocaleString()}일</span>
           )}
-          <button className={`next-date ${next ? '' : 'unset'}`} onClick={onOpenCalendar}>
+          {/* 다음 데이트가 있으면 캘린더에서 그날 창까지 바로 (그날을 누른 것처럼) */}
+          <button className={`next-date ${next ? '' : 'unset'}`} onClick={() => onOpenCalendar?.(next ? nextDay : null)}>
             {next
               ? <>다음 데이트 {next.date} <b>{next.when}</b></>
               : '캘린더에서 데이트 날 정하기 ›'}

@@ -238,7 +238,7 @@ export default function Home() {
   // 지도·목록 위쪽은 똑같이 (헤더 + 테마 칩 + [지도|목록]) → 바꿔도 위쪽이 흔들리지 않음
   const placesHeader = couple && session && (
     <HomeHeader couple={couple} members={members} userId={session.user.id}
-      onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={() => setTab('calendar')} />
+      onNoteSaved={(m) => { loadCouple(); toast(m); }} onOpenCalendar={(day) => { setCalFocus(day || null); setTab('calendar'); }} />
   );
   // [목록]을 누르면(지도에서 와도, 목록에서 또 눌러도) 내 주변으로 새로고침. 테마 칩은 지도와 같이 쓰니 그대로
   // [지도]를 목록에서 또 누르면 내 위치로

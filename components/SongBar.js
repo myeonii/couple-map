@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { youtubeId, musicUrl, songThumb, koreanArtist, postedSong } from '@/lib/songs';
+import { youtubeId, musicUrl, songThumb, koreanArtist, postedSong, playlistOrder, addedOn } from '@/lib/songs';
+import { todayYmd } from '@/lib/dday';
 import Sheet from './Sheet';
 import SwipeRow from './SwipeRow';
 import Marquee from './Marquee';
@@ -94,6 +95,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
   const nick = (uid) => members.find((m) => m.user_id === uid)?.nickname || '';
   const linkId = youtubeId(draft); // 링크를 붙였으면 바로 추가, 글이면 검색
   const have = new Set(songs.map((s) => s.video_id));
+  const today = todayYmd();
 
   const api = async (body) => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -203,7 +205,8 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
         <p className="song-none">아직 넣은 곡이 없어요</p>
       ) : (
         <div className="song-list">
-          {songs.map((s) => (
+          {/* 게시 중인 곡 맨 위, 오늘 넣은 곡은 '오늘' 표시 */}
+          {playlistOrder(songs).map((s) => (
             <SwipeRow key={s.id} open={swiped === s.id} onOpen={() => setSwiped(s.id)} onClose={() => setSwiped(null)}
               onDelete={() => remove(s)}>
               <div className={`song-row ${posted?.id === s.id ? 'is-posted' : ''}`}>
@@ -212,7 +215,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
                   <img className="song-thumb" src={songThumb(s.video_id)} alt="" loading="lazy" />
                   <span className="song-text">
                     <span className="song-title">{s.title}</span>
-                    <span className="song-sub">{[s.artist && koreanArtist(s.artist), nick(s.created_by) && `${nick(s.created_by)}의 선곡`].filter(Boolean).join(' · ')}</span>
+                    <span className="song-sub">{addedOn(s, today) && <span className="song-today">오늘</span>}{[s.artist && koreanArtist(s.artist), nick(s.created_by) && `${nick(s.created_by)}의 선곡`].filter(Boolean).join(' · ')}</span>
                   </span>
                 </a>
                 {/* 지도 위 '오늘의 선곡'에 띄울 곡 고르기 */}
