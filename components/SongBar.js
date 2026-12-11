@@ -188,7 +188,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="song-thumb" src={songThumb(r.id)} alt="" loading="lazy" />
               <span className="song-text">
-                <Marquee className="song-title">{r.title}</Marquee>
+                <span className="song-title">{r.title}</span>
                 <span className="song-sub">{[r.artist, r.length].filter(Boolean).join(' · ')}</span>
               </span>
               <span className={`song-play ${have.has(r.id) ? 'done' : ''}`} aria-label={have.has(r.id) ? '넣은 곡' : '넣기'}>
@@ -211,7 +211,7 @@ function SongSheet({ title = '우리의 선곡', songs, members, coupleId, toast
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img className="song-thumb" src={songThumb(s.video_id)} alt="" loading="lazy" />
                   <span className="song-text">
-                    <Marquee className="song-title">{s.title}</Marquee>
+                    <span className="song-title">{s.title}</span>
                     <span className="song-sub">{[s.artist && koreanArtist(s.artist), nick(s.created_by) && `${nick(s.created_by)}의 선곡`].filter(Boolean).join(' · ')}</span>
                   </span>
                 </a>
